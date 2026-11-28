@@ -1,24 +1,100 @@
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { getServiceRoleClient } from "@/lib/internalAdmin/serviceClient";
 import {
   ENGAGEMENT_ADMIN_CACHE_SECONDS,
   getEngagementAdminSnapshot,
   getEngagementAdminUserTableRows,
+  getEngagementAllTimeBundle,
 } from "@/lib/internalAdmin/engagementAdminSnapshot";
+import { getSeasonBySlug } from "@/lib/leagueSeasons";
 import {
-  ENGAGEMENT_PERIOD_KEYS,
+  ENGAGEMENT_ALL_TIME,
+  ENGAGEMENT_ALL_TIME_PERIOD_KEYS,
   ENGAGEMENT_PERIOD_LABELS,
-  eventOccurredInPeriod,
+  ENGAGEMENT_SEASON_PERIOD_KEYS,
   engagementPeriodBounds,
   parseEngagementPeriodKey,
+  type EngagementPeriodKey,
 } from "@/lib/internalAdmin/engagementPeriods";
 import type { EngagementRow } from "@/lib/internalAdmin/engagementStats";
+import {
+  activeDayBuckets,
+  describeLastActive,
+  isActiveInWindow,
+  medianActiveDays,
+  summarizeSeasonMemberActivity,
+  type ActivityAudience,
+  type SeasonMemberActivity,
+} from "@/lib/internalAdmin/engagementUserActivity";
 
 export const metadata = {
-  title: "Season engagement — Site admin",
+  title: "Engagement — Site admin",
 };
 
-type Row = EngagementRow;
+type ListedUser = SeasonMemberActivity & {
+  name: string;
+  email: string | null;
+  teamsLabel: string | null;
+};
+
+const SINGLE_DAY_PERIODS = new Set<EngagementPeriodKey>(["today", "yesterday"]);
+
+type SeasonMenuItem = { slug: string; label: string };
+
+function seasonYearLabel(years: number[]): string {
+  return [...years]
+    .sort((a, b) => a - b)
+    .map((year) => `'${String(year).slice(-2)}`)
+    .join(", ");
+}
+
+function seasonMenuYear(slug: string, start: string, end: string): number | null {
+  const startYear = Number(start.slice(0, 4));
+  const endYear = Number(end.slice(0, 4));
+  const namedForEndingEvent = getSeasonBySlug(slug)?.crossesCalendarYear === true;
+  const year =
+    namedForEndingEvent && Number.isInteger(endYear) && endYear >= 2000
+      ? endYear
+      : Number.isInteger(startYear) && startYear >= 2000
+        ? startYear
+        : endYear;
+  return Number.isInteger(year) && year >= 2000 ? year : null;
+}
+
+function buildSeasonMenu(
+  rows: { season_slug?: string | null; start_date?: string | null; end_date?: string | null }[]
+): SeasonMenuItem[] {
+  const bySlug = new Map<string, { years: Set<number>; latestStart: string }>();
+  for (const row of rows) {
+    const slug = (row.season_slug ?? "").trim();
+    if (!slug) continue;
+    const start = (row.start_date ?? "").trim();
+    const end = (row.end_date ?? "").trim();
+    const year = seasonMenuYear(slug, start, end);
+    const entry = bySlug.get(slug) ?? { years: new Set<number>(), latestStart: "" };
+    if (year != null) entry.years.add(year);
+    if (start > entry.latestStart) entry.latestStart = start;
+    bySlug.set(slug, entry);
+  }
+  return [...bySlug.entries()]
+    .map(([slug, entry]) => {
+      const name = getSeasonBySlug(slug)?.name ?? slug;
+      const yearList = [...entry.years];
+      const labelYears =
+        getSeasonBySlug(slug)?.crossesCalendarYear === true && yearList.length > 0
+          ? [Math.max(...yearList)]
+          : yearList;
+      const years = seasonYearLabel(labelYears);
+      return {
+        slug,
+        label: years ? `${name} ${years}` : name,
+        latestStart: entry.latestStart,
+      };
+    })
+    .sort((a, b) => b.latestStart.localeCompare(a.latestStart) || a.label.localeCompare(b.label))
+    .map(({ slug, label }) => ({ slug, label }));
+}
 
 function formatComputedAt(iso: string): string {
   const d = new Date(iso);
@@ -34,13 +110,34 @@ function formatComputedAt(iso: string): string {
   });
 }
 
+function parseAudience(raw: string | undefined): ActivityAudience {
+  if (raw === "inactive" || raw === "all") return raw;
+  return "active";
+}
+
+function periodForScope(raw: string | undefined, allTime: boolean): EngagementPeriodKey {
+  const parsed = parseEngagementPeriodKey(raw);
+  if (allTime) {
+    if (parsed === "full_season" || parsed === "season_to_date") return "all_time";
+    return parsed;
+  }
+  if (parsed === "all_time") return "full_season";
+  return parsed;
+}
+
+function defaultSortFor(who: ActivityAudience): { sort: string; dir: "asc" | "desc" } {
+  if (who === "inactive") return { sort: "lastActive", dir: "asc" };
+  if (who === "all") return { sort: "lastActive", dir: "desc" };
+  return { sort: "activeDays", dir: "desc" };
+}
+
 async function getEmailByUserIds(
-  admin: ReturnType<typeof getServiceRoleClient>,
+  admin: NonNullable<ReturnType<typeof getServiceRoleClient>>,
   userIds: string[]
 ): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   const remaining = new Set(userIds);
-  if (!admin || remaining.size === 0) return out;
+  if (remaining.size === 0) return out;
 
   for (let page = 1; page <= 25; page += 1) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 100 });
@@ -58,22 +155,56 @@ async function getEmailByUserIds(
   return out;
 }
 
+async function listAllLeagueMembers(
+  admin: NonNullable<ReturnType<typeof getServiceRoleClient>>
+): Promise<Array<{ user_id: string; team_name?: string | null }>> {
+  const rows: Array<{ user_id: string; team_name?: string | null }> = [];
+  for (let from = 0; from < 20000; from += 1000) {
+    const { data, error } = await admin
+      .from("league_members")
+      .select("user_id, team_name")
+      .range(from, from + 999);
+    if (error || !data?.length) break;
+    rows.push(...(data as Array<{ user_id: string; team_name?: string | null }>));
+    if (data.length < 1000) break;
+  }
+  return rows;
+}
+
+async function getProfileNames(
+  admin: NonNullable<ReturnType<typeof getServiceRoleClient>>,
+  userIds: string[]
+): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (let i = 0; i < userIds.length; i += 100) {
+    const chunk = userIds.slice(i, i + 100);
+    const { data } = await admin.from("profiles").select("id, display_name").in("id", chunk);
+    for (const row of (data ?? []) as { id?: string; display_name?: string | null }[]) {
+      const name = (row.display_name ?? "").trim();
+      if (row.id && name) out.set(row.id, name);
+    }
+  }
+  return out;
+}
+
 export default async function InternalAdminEngagementPage({
   searchParams,
 }: {
-  searchParams: Promise<{ season?: string; period?: string; sort?: string; dir?: string }>;
+  searchParams: Promise<{ season?: string; period?: string; who?: string; sort?: string; dir?: string; q?: string }>;
 }) {
   const {
     season: seasonParam = "",
     period: periodParam = "",
-    sort: sortParam = "total",
-    dir: dirParam = "desc",
+    who: whoParam = "",
+    sort: sortParam = "",
+    dir: dirParam = "",
+    q: searchParam = "",
   } = await searchParams;
   const admin = getServiceRoleClient();
   if (!admin) {
     return (
       <div>
-        <h1 style={{ marginTop: 0 }}>Season engagement</h1>
+        <h1 style={{ marginTop: 0 }}>Engagement</h1>
         <p style={{ color: "var(--color-text-muted)" }}>
           Set <code>SUPABASE_SERVICE_ROLE_KEY</code> to read engagement analytics.
         </p>
@@ -83,216 +214,170 @@ export default async function InternalAdminEngagementPage({
 
   const { data: seasonRows } = await admin
     .from("leagues")
-    .select("season_slug")
+    .select("season_slug, start_date, end_date")
     .not("season_slug", "is", null)
-    .order("created_at", { ascending: false })
-    .limit(2000);
-  const seasons = Array.from(
-    new Set(
-      ((seasonRows ?? []) as { season_slug?: string | null }[])
-        .map((r) => (r.season_slug ?? "").trim())
-        .filter(Boolean)
-    )
+    .limit(4000);
+  const seasons = buildSeasonMenu(
+    (seasonRows ?? []) as { season_slug?: string | null; start_date?: string | null; end_date?: string | null }[]
   );
-  const season = seasonParam && seasons.includes(seasonParam) ? seasonParam : (seasons[0] ?? "");
-  const period = parseEngagementPeriodKey(periodParam);
+  const requestedSeason = seasons.find((item) => item.slug === seasonParam) ?? null;
+  const allTime = !requestedSeason;
+  const season = requestedSeason?.slug ?? ENGAGEMENT_ALL_TIME;
+  const period = periodForScope(periodParam, allTime);
+  const who = parseAudience(whoParam);
+  const search = searchParam.trim();
+  const sortDefault = defaultSortFor(who);
+  const sortKey = sortParam || sortDefault.sort;
+  const sortDir: "asc" | "desc" = dirParam === "asc" || dirParam === "desc" ? dirParam : sortDefault.dir;
 
-  const snapshot = season ? await getEngagementAdminSnapshot(season) : null;
-  const userTable = season ? await getEngagementAdminUserTableRows(season) : null;
+  const allTimeBundle = allTime ? await getEngagementAllTimeBundle() : null;
+  const snapshot = allTime
+    ? (allTimeBundle?.snapshot ?? null)
+    : season
+      ? await getEngagementAdminSnapshot(season)
+      : null;
+  const userTable = !allTime && season ? await getEngagementAdminUserTableRows(season) : null;
   const periodSnapshot = snapshot?.periods[period] ?? null;
-  const periodBounds = snapshot
-    ? engagementPeriodBounds(period, snapshot.seasonCalendar)
-    : {};
+  const periodBounds = snapshot ? engagementPeriodBounds(period, allTime ? null : snapshot.seasonCalendar) : {};
+  const lookbackDays = allTime ? null : (userTable?.lookbackDays ?? 120);
+  const now = snapshot ? new Date(snapshot.computedAt) : new Date();
 
-  const sortKey = String(sortParam || "total");
-  const sortDir: "asc" | "desc" = dirParam === "asc" ? "asc" : "desc";
-
-  const rows: Row[] = (userTable?.seasonRows ?? []).filter((r) =>
-    eventOccurredInPeriod(r.occurred_at, periodBounds)
-  );
-  const contentRows: Row[] = (userTable?.contentRows ?? []).filter((r) =>
-    eventOccurredInPeriod(r.occurred_at, periodBounds)
-  );
-  const dailyRows = snapshot?.dailyTrend ?? [];
-
-  const kpi = periodSnapshot
-    ? {
-        signIns: periodSnapshot.kpis.signIns,
-        signInsUnique: periodSnapshot.signInUniqueUsers,
-        faAdds: periodSnapshot.kpis.faAdds,
-        drops: periodSnapshot.kpis.drops,
-        tradesProposed: periodSnapshot.kpis.tradesProposed,
-        tradesExecuted: periodSnapshot.kpis.tradesExecuted,
-        myFactionViews: periodSnapshot.kpis.myFactionViews,
-        freeAgentsViews: periodSnapshot.kpis.freeAgentsViews,
-        leadersViews: periodSnapshot.kpis.leadersViews,
-        loggedInViews: periodSnapshot.kpis.loggedInViews,
-        sessionStarts: periodSnapshot.kpis.sessionStarts,
-        articleViews: periodSnapshot.kpis.articleViews,
-        articleViewsUnique: periodSnapshot.articleViewUniqueUsers,
-        resultsViews: periodSnapshot.kpis.resultsViews,
-        resultsViewsUnique: periodSnapshot.resultsViewUniqueUsers,
-        activeUsers: periodSnapshot.activeUsers,
-      }
-    : null;
-
-  const { data: leaguesInSeason } = season
+  const { data: leaguesInSeason } = !allTime && season
     ? await admin.from("leagues").select("id").eq("season_slug", season).limit(4000)
-    : await admin.from("leagues").select("id").limit(0);
+    : { data: [] };
   const seasonLeagueIds = ((leaguesInSeason ?? []) as { id?: string }[])
     .map((r) => r.id ?? "")
     .filter(Boolean);
-
-  const { data: membersRows } =
-    seasonLeagueIds.length > 0
-      ? await admin
-          .from("league_members")
-          .select("user_id, display_name, team_name, league_id")
-          .in("league_id", seasonLeagueIds)
-      : { data: [] };
-
+  const membersRows = allTime
+    ? await listAllLeagueMembers(admin)
+    : seasonLeagueIds.length > 0
+      ? (
+          await admin
+            .from("league_members")
+            .select("user_id, team_name, league_id")
+            .in("league_id", seasonLeagueIds)
+        ).data
+      : [];
   const seasonMembers = (membersRows ?? []) as Array<{
     user_id: string;
-    display_name?: string | null;
     team_name?: string | null;
-    league_id?: string | null;
   }>;
   const seasonUserIds = Array.from(new Set(seasonMembers.map((m) => m.user_id).filter(Boolean)));
-  const eventUserIds = Array.from(
-    new Set(rows.map((r) => r.user_id).filter((id): id is string => Boolean(id)))
-  );
-  const contentEventUserIds = Array.from(
-    new Set(contentRows.map((r) => r.user_id).filter((id): id is string => Boolean(id)))
-  );
-  const allUserIds = Array.from(new Set([...seasonUserIds, ...eventUserIds, ...contentEventUserIds]));
-
-  const memberNameByUser = new Map<string, string>();
-  for (const m of seasonMembers) {
-    if (!m.user_id) continue;
-    const preferred = (m.team_name ?? "").trim() || (m.display_name ?? "").trim();
-    if (preferred && !memberNameByUser.has(m.user_id)) memberNameByUser.set(m.user_id, preferred);
+  const teamsByUser = new Map<string, string[]>();
+  for (const member of seasonMembers) {
+    const team = (member.team_name ?? "").trim();
+    if (!member.user_id || !team) continue;
+    const list = teamsByUser.get(member.user_id) ?? [];
+    if (!list.includes(team)) list.push(team);
+    teamsByUser.set(member.user_id, list);
   }
-  const emailByUser = await getEmailByUserIds(admin, allUserIds);
 
-  type UserAgg = {
-    userId: string;
-    displayName: string | null;
-    email: string | null;
-    total: number;
-    signIns: number;
-    faAdds: number;
-    drops: number;
-    tradesProposed: number;
-    tradesExecuted: number;
-    myFactionViews: number;
-    freeAgentsViews: number;
-    leadersViews: number;
-    loggedInViews: number;
-    sessionStarts: number;
-    articleViews: number;
-    resultsViews: number;
-    lastSeen: string | null;
-  };
+  const allTimeActivity = new Map(
+    (allTimeBundle?.activityByPeriod[period] ?? []).map((row) => [row.userId, row])
+  );
+  const activity = allTime
+    ? seasonUserIds.map(
+        (userId) =>
+          allTimeActivity.get(userId) ?? {
+            userId,
+            activeDays: 0,
+            lastActiveAt: null,
+            signIns: 0,
+            rosterMoves: 0,
+          }
+      )
+    : summarizeSeasonMemberActivity(
+        seasonUserIds,
+        [...(userTable?.seasonRows ?? []), ...(userTable?.contentRows ?? [])] as EngagementRow[],
+        periodBounds
+      );
+  const [emailByUser, profileByUser] = await Promise.all([
+    getEmailByUserIds(admin, seasonUserIds),
+    getProfileNames(admin, seasonUserIds),
+  ]);
 
-  const userAggMap = new Map<string, UserAgg>();
-  function ensureUserAgg(userId: string): UserAgg {
-    const existing = userAggMap.get(userId);
-    if (existing) return existing;
-    const created: UserAgg = {
-      userId,
-      displayName: memberNameByUser.get(userId) ?? null,
-      email: emailByUser.get(userId) ?? null,
-      total: 0,
-      signIns: 0,
-      faAdds: 0,
-      drops: 0,
-      tradesProposed: 0,
-      tradesExecuted: 0,
-      myFactionViews: 0,
-      freeAgentsViews: 0,
-      leadersViews: 0,
-      loggedInViews: 0,
-      sessionStarts: 0,
-      articleViews: 0,
-      resultsViews: 0,
-      lastSeen: null,
+  const listed: ListedUser[] = activity.map((row) => {
+    const email = emailByUser.get(row.userId) ?? null;
+    const teams = teamsByUser.get(row.userId) ?? [];
+    const profileName = profileByUser.get(row.userId) ?? "";
+    const name = profileName || teams[0] || email || "User";
+    const extraTeams = teams.filter((team) => team.toLowerCase() !== name.toLowerCase());
+    return {
+      ...row,
+      name,
+      email,
+      teamsLabel: extraTeams.length > 0 ? extraTeams.join(", ") : null,
     };
-    userAggMap.set(userId, created);
-    return created;
-  }
-
-  for (const userId of allUserIds) ensureUserAgg(userId);
-  for (const r of rows) {
-    if (!r.user_id) continue;
-    const agg = ensureUserAgg(r.user_id);
-    agg.total += 1;
-    if (!agg.lastSeen || r.occurred_at > agg.lastSeen) agg.lastSeen = r.occurred_at;
-    if (r.event_name === "auth.sign_in") agg.signIns += 1;
-    if (r.event_name === "league.fa_add") agg.faAdds += 1;
-    if (r.event_name === "league.drop") agg.drops += 1;
-    if (r.event_name === "league.trade_proposed") agg.tradesProposed += 1;
-    if (r.event_name === "league.trade_executed") agg.tradesExecuted += 1;
-    if (r.event_name === "page.my_faction_view") agg.myFactionViews += 1;
-    if (r.event_name === "page.free_agents_view") agg.freeAgentsViews += 1;
-    if (r.event_name === "page.league_leaders_view") agg.leadersViews += 1;
-    if (r.event_name === "page.logged_in_view") agg.loggedInViews += 1;
-    if (r.event_name === "session.logged_in_start") agg.sessionStarts += 1;
-  }
-  for (const r of contentRows) {
-    if (!r.user_id) continue;
-    const agg = ensureUserAgg(r.user_id);
-    agg.total += 1;
-    if (!agg.lastSeen || r.occurred_at > agg.lastSeen) agg.lastSeen = r.occurred_at;
-    if (r.event_name === "page.news_article_view") agg.articleViews += 1;
-    if (r.event_name === "page.event_results_view") agg.resultsViews += 1;
-  }
-
-  const userRows = Array.from(userAggMap.values());
-  const noEngagementCount = userRows.filter((u) => u.total === 0).length;
-  const engagedCount = userRows.length - noEngagementCount;
-
-  const sortValue = (u: UserAgg): string | number => {
-    switch (sortKey) {
-      case "name":
-        return (u.displayName ?? u.email ?? "").toLowerCase();
-      case "signIns":
-        return u.signIns;
-      case "faAdds":
-        return u.faAdds;
-      case "drops":
-        return u.drops;
-      case "tradesExecuted":
-        return u.tradesExecuted;
-      case "loggedInViews":
-        return u.loggedInViews;
-      case "articleViews":
-        return u.articleViews;
-      case "resultsViews":
-        return u.resultsViews;
-      case "lastSeen":
-        return u.lastSeen ?? "";
-      default:
-        return u.total;
-    }
-  };
-  userRows.sort((a, b) => {
-    const av = sortValue(a);
-    const bv = sortValue(b);
-    let cmp = 0;
-    if (typeof av === "number" && typeof bv === "number") cmp = av - bv;
-    else cmp = String(av).localeCompare(String(bv));
-    return sortDir === "asc" ? cmp : -cmp;
   });
 
-  function queryHref(overrides: { period?: string; sort?: string; dir?: string }) {
-    const q = new URLSearchParams();
-    if (season) q.set("season", season);
-    q.set("period", overrides.period ?? period);
+  const activeCount = listed.filter(isActiveInWindow).length;
+  const inactiveCount = listed.length - activeCount;
+  const medianDays = medianActiveDays(listed);
+  const buckets = activeDayBuckets(listed);
+  const singleDay = SINGLE_DAY_PERIODS.has(period);
+  const rosterMoves = listed.reduce((sum, row) => sum + row.rosterMoves, 0);
+
+  const needle = search.toLowerCase();
+  const visible = listed.filter((row) => {
+    if (who === "active" && !isActiveInWindow(row)) return false;
+    if (who === "inactive" && isActiveInWindow(row)) return false;
+    if (!needle) return true;
+    const haystack = [row.name, row.email ?? "", row.teamsLabel ?? "", row.userId].join(" ").toLowerCase();
+    return haystack.includes(needle);
+  });
+
+  const sortValue = (row: ListedUser): string | number => {
+    switch (sortKey) {
+      case "name":
+        return row.name.toLowerCase();
+      case "status":
+        return isActiveInWindow(row) ? 1 : 0;
+      case "signIns":
+        return row.signIns;
+      case "rosterMoves":
+        return row.rosterMoves;
+      case "lastActive":
+        return row.lastActiveAt ? Date.parse(row.lastActiveAt) || 0 : 0;
+      default:
+        return row.activeDays;
+    }
+  };
+  visible.sort((a, b) => {
+    const av = sortValue(a);
+    const bv = sortValue(b);
+    const cmp = typeof av === "number" && typeof bv === "number" ? av - bv : String(av).localeCompare(String(bv));
+    if (cmp !== 0) return sortDir === "asc" ? cmp : -cmp;
+    return a.name.localeCompare(b.name);
+  });
+
+  function queryHref(overrides: {
+    period?: string;
+    who?: ActivityAudience;
+    sort?: string;
+    dir?: "asc" | "desc";
+    q?: string;
+  }) {
+    const params = new URLSearchParams();
+    if (season && season !== ENGAGEMENT_ALL_TIME) params.set("season", season);
+    const nextPeriod = overrides.period ?? period;
+    const defaultPeriod = allTime ? "all_time" : "season_to_date";
+    if (nextPeriod !== defaultPeriod) params.set("period", nextPeriod);
+    const nextWho = overrides.who ?? who;
+    if (nextWho !== "active") params.set("who", nextWho);
     const nextSort = overrides.sort ?? sortKey;
     const nextDir = overrides.dir ?? sortDir;
-    if (nextSort !== "total") q.set("sort", nextSort);
-    if (nextDir !== "desc") q.set("dir", nextDir);
-    return `/internal-admin/engagement?${q.toString()}`;
+    const defaults = defaultSortFor(nextWho);
+    if (nextSort !== defaults.sort) params.set("sort", nextSort);
+    if (nextDir !== defaults.dir) params.set("dir", nextDir);
+    const nextQ = overrides.q !== undefined ? overrides.q : search;
+    if (nextQ.trim()) params.set("q", nextQ.trim());
+    const qs = params.toString();
+    return qs ? `/internal-admin/engagement?${qs}` : "/internal-admin/engagement";
+  }
+
+  function whoHref(next: ActivityAudience) {
+    const defaults = defaultSortFor(next);
+    return queryHref({ who: next, sort: defaults.sort, dir: defaults.dir });
   }
 
   function sortHref(nextSort: string) {
@@ -300,72 +385,75 @@ export default async function InternalAdminEngagementPage({
     return queryHref({ sort: nextSort, dir: nextDir });
   }
 
-  const lookbackDays = userTable?.lookbackDays ?? 120;
-  const kpiCards: [string, string][] = kpi
+  function sortMark(key: string) {
+    if (sortKey !== key) return "";
+    return sortDir === "asc" ? " ↑" : " ↓";
+  }
+
+  const sinceMs = Date.parse(userTable?.sinceIso ?? "");
+  const windowStartsBeforeHistory =
+    !allTime &&
+    !Number.isNaN(sinceMs) &&
+    (!periodBounds.startInclusiveIso || Date.parse(periodBounds.startInclusiveIso) < sinceMs);
+  const periodKeys = allTime ? ENGAGEMENT_ALL_TIME_PERIOD_KEYS : ENGAGEMENT_SEASON_PERIOD_KEYS;
+
+  const listNoun =
+    who === "inactive" ? "inactive user" : who === "all" ? (allTime ? "member" : "season member") : "active user";
+  const listHeading = `${visible.length} ${visible.length === 1 ? listNoun : `${listNoun}s`}`;
+
+  const kpi = periodSnapshot
     ? [
-        ["Sign-ins", `${kpi.signIns} (${kpi.signInsUnique} users)`],
-        ["FA adds", String(kpi.faAdds)],
-        ["Drops", String(kpi.drops)],
-        ["Trades proposed", String(kpi.tradesProposed)],
-        ["Trades executed", String(kpi.tradesExecuted)],
-        ["My Faction views", String(kpi.myFactionViews)],
-        ["Free Agents views", String(kpi.freeAgentsViews)],
-        ["League Leaders views", String(kpi.leadersViews)],
-        ["Article views", `${kpi.articleViews} (${kpi.articleViewsUnique} users)`],
-        ["Results views", `${kpi.resultsViews} (${kpi.resultsViewsUnique} users)`],
-        ["Logged-in page views", String(kpi.loggedInViews)],
-        ["Logged-in sessions", String(kpi.sessionStarts)],
-        ["Active users (season events)", String(kpi.activeUsers)],
-        ["Season members", String(seasonUserIds.length)],
-        ["Engaged users (table)", String(engagedCount)],
-        ["No engagement (table)", String(noEngagementCount)],
+        ["Sign-ins", `${periodSnapshot.kpis.signIns} (${periodSnapshot.signInUniqueUsers} users)`],
+        ["FA adds", String(periodSnapshot.kpis.faAdds)],
+        ["Drops", String(periodSnapshot.kpis.drops)],
+        ["Trades proposed", String(periodSnapshot.kpis.tradesProposed)],
+        ["Trades executed", String(periodSnapshot.kpis.tradesExecuted)],
+        ["My Faction views", String(periodSnapshot.kpis.myFactionViews)],
+        ["Free Agents views", String(periodSnapshot.kpis.freeAgentsViews)],
+        ["League Leaders views", String(periodSnapshot.kpis.leadersViews)],
+        ["Article views", `${periodSnapshot.kpis.articleViews} (${periodSnapshot.articleViewUniqueUsers} users)`],
+        ["Results views", `${periodSnapshot.kpis.resultsViews} (${periodSnapshot.resultsViewUniqueUsers} users)`],
+        ["Logged-in page views", String(periodSnapshot.kpis.loggedInViews)],
+        ["Logged-in sessions", String(periodSnapshot.kpis.sessionStarts)],
       ]
     : [];
 
+  const cardStyle = (selected: boolean): CSSProperties => ({
+    display: "block",
+    textDecoration: "none",
+    color: "inherit",
+    border: `1px solid ${selected ? "var(--color-blue)" : "var(--color-border)"}`,
+    borderRadius: 10,
+    padding: "14px 16px",
+    background: selected ? "var(--color-blue-bg)" : "var(--color-bg-card)",
+    boxShadow: selected ? "inset 0 0 0 1px var(--color-blue)" : "none",
+  });
+
   return (
-    <div style={{ maxWidth: 980 }}>
+    <div>
       <p style={{ marginBottom: 12 }}>
         <Link href="/internal-admin" className="app-link">
           ← Site admin
         </Link>
       </p>
-      <h1 style={{ marginTop: 0, marginBottom: 8 }}>Season engagement</h1>
-      <p style={{ color: "var(--color-text-muted)", marginBottom: 16 }}>
-        KPI totals use exact database counts (not row caps). Article and Results views are site-wide (not
-        season-tagged). Stats refresh about every {Math.round(ENGAGEMENT_ADMIN_CACHE_SECONDS / 3600)} hour
-        {ENGAGEMENT_ADMIN_CACHE_SECONDS === 3600 ? "" : "s"}; first load after expiry may take a minute.
+      <h1 style={{ marginTop: 0, marginBottom: 8 }}>Engagement</h1>
+      <p style={{ color: "var(--color-text-muted)", marginTop: 0, marginBottom: 16, maxWidth: 720 }}>
+        {allTime
+          ? "Everyone who has joined a league, across every season. A member is active when they sign in, open the site, or make a roster move in the selected window."
+          : "Who showed up in this season, how many days they showed up, and who did not. A member is active when they sign in, open the site, or make a roster move in the selected window."}
       </p>
-
-      {snapshot ? (
-        <p
-          style={{
-            fontSize: 13,
-            color: "var(--color-text-muted)",
-            marginTop: 0,
-            marginBottom: 16,
-            padding: "10px 12px",
-            borderRadius: 8,
-            background: "var(--color-bg-elevated)",
-            border: "1px solid var(--color-border)",
-          }}
-        >
-          <strong>Snapshot:</strong> {formatComputedAt(snapshot.computedAt)} ·{" "}
-          {ENGAGEMENT_PERIOD_LABELS[period]} · season{" "}
-          {snapshot.seasonCalendar.startYmd
-            ? `${snapshot.seasonCalendar.startYmd} → ${snapshot.seasonCalendar.endYmd ?? "open"}`
-            : "dates unknown"}
-        </p>
-      ) : null}
 
       <form method="get" style={{ marginBottom: 14, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
         <input type="hidden" name="period" value={period} />
+        {who !== "active" ? <input type="hidden" name="who" value={who} /> : null}
         <label htmlFor="season" style={{ fontWeight: 600 }}>
-          Season
+          View
         </label>
-        <select id="season" name="season" defaultValue={season} className="app-input" style={{ maxWidth: 320 }}>
-          {seasons.map((s) => (
-            <option key={s} value={s}>
-              {s}
+        <select id="season" name="season" defaultValue={season} className="app-input" style={{ maxWidth: 420 }}>
+          <option value={ENGAGEMENT_ALL_TIME}>All time</option>
+          {seasons.map((item) => (
+            <option key={item.slug} value={item.slug}>
+              {item.label}
             </option>
           ))}
         </select>
@@ -374,11 +462,8 @@ export default async function InternalAdminEngagementPage({
         </button>
       </form>
 
-      <nav
-        aria-label="Time period"
-        style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 20 }}
-      >
-        {ENGAGEMENT_PERIOD_KEYS.map((key) => {
+      <nav aria-label="Time period" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 16 }}>
+        {periodKeys.map((key) => {
           const active = key === period;
           return (
             <Link
@@ -401,38 +486,115 @@ export default async function InternalAdminEngagementPage({
         })}
       </nav>
 
-      {!season ? (
+      {!allTime && !season ? (
         <p style={{ color: "var(--color-text-muted)" }}>No seasons found.</p>
-      ) : !snapshot || !kpi ? (
+      ) : !snapshot ? (
         <p style={{ color: "var(--color-text-muted)" }}>
-          Could not load engagement snapshot. Check service role and run{" "}
-          <code>supabase/engagement_admin_distinct_user_count.sql</code> for accurate unique-user counts.
+          Could not load engagement for {allTime ? "all time" : "this season"}.
         </p>
       ) : (
         <>
+          <p style={{ fontSize: 13, color: "var(--color-text-muted)", marginTop: 0, marginBottom: 14 }}>
+            {ENGAGEMENT_PERIOD_LABELS[period]}
+            {allTime && period !== "all_time" ? " · all members" : ""}
+            {!allTime && snapshot.seasonCalendar.startYmd
+              ? ` · season ${snapshot.seasonCalendar.startYmd} → ${snapshot.seasonCalendar.endYmd ?? "open"}`
+              : ""}
+            {" · "}refreshed {formatComputedAt(snapshot.computedAt)}
+          </p>
+          {!allTime && snapshot.seasonCalendar.startYmd && snapshot.seasonCalendar.startYmd > now.toISOString().slice(0, 10) ? (
+            <p style={{ color: "var(--color-text-muted)", fontSize: 13, marginTop: 0 }}>
+              This season starts {snapshot.seasonCalendar.startYmd}. Activity recorded before that date still counts.
+            </p>
+          ) : null}
+
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+              gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
               gap: 10,
-              marginBottom: 18,
+              marginBottom: 12,
             }}
           >
-            {kpiCards.map(([label, value]) => (
-              <div
-                key={label}
-                style={{
-                  border: "1px solid var(--color-border)",
-                  borderRadius: 10,
-                  padding: "12px 14px",
-                  background: "var(--color-bg-card)",
-                }}
-              >
-                <div style={{ color: "var(--color-text-muted)", fontSize: 13 }}>{label}</div>
-                <div style={{ fontWeight: 700, marginTop: 4 }}>{value}</div>
+            <Link href={whoHref("active")} style={cardStyle(who === "active")} aria-current={who === "active" ? "page" : undefined}>
+              <div style={{ color: "var(--color-text-muted)", fontSize: 13 }}>Active users</div>
+              <div style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.2, marginTop: 4 }}>{activeCount}</div>
+              <div style={{ color: "var(--color-text-muted)", fontSize: 13, marginTop: 4 }}>
+                Signed in, visited, or changed a roster
               </div>
-            ))}
+            </Link>
+            <Link href={whoHref("inactive")} style={cardStyle(who === "inactive")} aria-current={who === "inactive" ? "page" : undefined}>
+              <div style={{ color: "var(--color-text-muted)", fontSize: 13 }}>Inactive users</div>
+              <div style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.2, marginTop: 4 }}>{inactiveCount}</div>
+              <div style={{ color: "var(--color-text-muted)", fontSize: 13, marginTop: 4 }}>
+                No visit or action in this window
+              </div>
+            </Link>
+            <div style={cardStyle(false)}>
+              <div style={{ color: "var(--color-text-muted)", fontSize: 13 }}>
+                {singleDay ? "Roster moves" : "How often"}
+              </div>
+              <div style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.2, marginTop: 4 }}>
+                {singleDay ? rosterMoves : medianDays == null ? "—" : `${medianDays} ${medianDays === 1 ? "day" : "days"}`}
+              </div>
+              <div style={{ color: "var(--color-text-muted)", fontSize: 13, marginTop: 4 }}>
+                {singleDay
+                  ? "Adds, drops, and trades in this window"
+                  : "Median days an active user showed up"}
+              </div>
+            </div>
           </div>
+
+          {singleDay ? (
+            <p style={{ color: "var(--color-text-muted)", fontSize: 14, marginTop: 0 }}>
+              This window is a single day, so each active user has 1 active day. Use This week or Last 28 days to compare
+              how often people show up.
+            </p>
+          ) : (
+            <p style={{ color: "var(--color-text-muted)", fontSize: 14, marginTop: 0 }}>
+              {activeCount === 0
+                ? "No season members showed up in this window."
+                : `${buckets.once} showed up 1 day · ${buckets.few} showed up 2–3 days · ${buckets.often} showed up 4 or more days`}
+            </p>
+          )}
+
+          {allTime && allTimeBundle?.truncated ? (
+            <p style={{ color: "var(--color-text-muted)", fontSize: 13, marginTop: 0 }}>
+              This list hit the event cap, so the oldest activity is missing.
+            </p>
+          ) : null}
+          {windowStartsBeforeHistory ? (
+            <p style={{ color: "var(--color-text-muted)", fontSize: 13, marginTop: 0 }}>
+              This list uses the last {lookbackDays} days of recorded activity. Earlier visits are not included.
+            </p>
+          ) : null}
+
+          <form method="get" action="/internal-admin/engagement" style={{ display: "flex", flexWrap: "wrap", gap: 10, margin: "8px 0 14px" }}>
+            {season !== ENGAGEMENT_ALL_TIME ? <input type="hidden" name="season" value={season} /> : null}
+            <input type="hidden" name="period" value={period} />
+            {who !== "active" ? <input type="hidden" name="who" value={who} /> : null}
+            {sortKey !== sortDefault.sort ? <input type="hidden" name="sort" value={sortKey} /> : null}
+            {sortDir !== sortDefault.dir ? <input type="hidden" name="dir" value={sortDir} /> : null}
+            <label style={{ flex: "1 1 220px", minWidth: 180 }}>
+              <input
+                type="search"
+                name="q"
+                defaultValue={search}
+                placeholder="Name, team, or email"
+                aria-label="Search season members"
+                className="app-input"
+                style={{ width: "100%" }}
+              />
+            </label>
+            <button type="submit" className="app-button">
+              Search
+            </button>
+            {search ? (
+              <Link href={queryHref({ q: "" })} className="app-link" style={{ alignSelf: "center", fontSize: 14 }}>
+                Clear
+              </Link>
+            ) : null}
+          </form>
 
           <section
             style={{
@@ -442,11 +604,152 @@ export default async function InternalAdminEngagementPage({
               background: "var(--color-bg-card)",
             }}
           >
-            <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>Daily trend (UTC days, latest 21)</h2>
-            <p style={{ color: "var(--color-text-muted)", fontSize: 13, marginTop: 0 }}>
-              Same cached snapshot as KPIs. Season-scoped events use <code>season_slug</code>; article/results are
-              site-wide.
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "baseline" }}>
+              <h2 style={{ margin: 0, fontSize: "1.05rem" }}>
+                {listHeading}
+                {search ? " matching search" : ""}
+              </h2>
+              {who !== "all" ? (
+                <Link className="app-link" href={whoHref("all")} style={{ fontSize: 14 }}>
+                  Show all {listed.length} members
+                </Link>
+              ) : null}
+            </div>
+            <p style={{ color: "var(--color-text-muted)", fontSize: 13, margin: "8px 0 12px" }}>
+              {period === "all_time"
+                ? "Active days, sign-ins, and roster moves cover every recorded visit and action."
+                : allTime
+                  ? `Last active is their latest recorded visit or action, including days outside this window. Active days and the other counts only include ${ENGAGEMENT_PERIOD_LABELS[period].toLowerCase()}.`
+                  : `Last active is their latest visit or action in the last ${lookbackDays} days, including days outside this window. Active days and the other counts only include ${ENGAGEMENT_PERIOD_LABELS[period].toLowerCase()}.`}
             </p>
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
+                <thead>
+                  <tr style={{ borderBottom: "1px solid var(--color-border)", textAlign: "left" }}>
+                    <th style={{ padding: "8px 6px" }}>
+                      <Link className="app-link" href={sortHref("name")}>
+                        User{sortMark("name")}
+                      </Link>
+                    </th>
+                    <th style={{ padding: "8px 6px" }}>
+                      <Link className="app-link" href={sortHref("status")}>
+                        Status{sortMark("status")}
+                      </Link>
+                    </th>
+                    <th style={{ padding: "8px 6px" }}>
+                      <Link className="app-link" href={sortHref("activeDays")} title="Distinct UTC days with a visit or action in this window">
+                        Active days{sortMark("activeDays")}
+                      </Link>
+                    </th>
+                    <th style={{ padding: "8px 6px" }}>
+                      <Link className="app-link" href={sortHref("lastActive")}>
+                        Last active{sortMark("lastActive")}
+                      </Link>
+                    </th>
+                    <th style={{ padding: "8px 6px" }}>
+                      <Link className="app-link" href={sortHref("signIns")}>
+                        Sign-ins{sortMark("signIns")}
+                      </Link>
+                    </th>
+                    <th style={{ padding: "8px 6px" }}>
+                      <Link className="app-link" href={sortHref("rosterMoves")} title="Free-agent adds, drops, and trades in this window">
+                        Roster moves{sortMark("rosterMoves")}
+                      </Link>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visible.map((row) => {
+                    const active = isActiveInWindow(row);
+                    const last = describeLastActive(row.lastActiveAt, now, lookbackDays);
+                    return (
+                      <tr key={row.userId} style={{ borderBottom: "1px solid var(--color-border)" }}>
+                        <td style={{ padding: "8px 6px" }}>
+                          <Link href={`/internal-admin/users/${row.userId}`} className="app-link" style={{ fontWeight: 600 }}>
+                            {row.name}
+                          </Link>
+                          <div style={{ color: "var(--color-text-muted)", fontSize: 12 }}>
+                            {[row.email, row.teamsLabel].filter(Boolean).join(" · ") || "No email found"}
+                          </div>
+                        </td>
+                        <td style={{ padding: "8px 6px" }}>
+                          <span
+                            style={{
+                              display: "inline-block",
+                              padding: "2px 8px",
+                              borderRadius: 999,
+                              fontSize: 12,
+                              fontWeight: 700,
+                              color: active ? "#166534" : "var(--color-text-muted)",
+                              background: active ? "#ecfdf3" : "var(--color-bg-elevated)",
+                            }}
+                          >
+                            {active ? "Active" : "Inactive"}
+                          </span>
+                        </td>
+                        <td style={{ padding: "8px 6px", fontWeight: 600 }}>
+                          {row.activeDays === 0 ? "—" : row.activeDays === 1 ? "1 day" : `${row.activeDays} days`}
+                        </td>
+                        <td style={{ padding: "8px 6px" }}>
+                          <div>{last.relative}</div>
+                          {last.absolute ? (
+                            <div style={{ color: "var(--color-text-muted)", fontSize: 12 }}>{last.absolute}</div>
+                          ) : null}
+                        </td>
+                        <td style={{ padding: "8px 6px" }}>{row.signIns}</td>
+                        <td style={{ padding: "8px 6px" }}>{row.rosterMoves}</td>
+                      </tr>
+                    );
+                  })}
+                  {visible.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} style={{ padding: "12px 6px", color: "var(--color-text-muted)" }}>
+                        {listed.length === 0
+                          ? "No season members found."
+                          : search
+                            ? "No members match that search."
+                            : who === "inactive"
+                              ? "Every season member showed up in this window."
+                              : "No season members showed up in this window."}
+                      </td>
+                    </tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <details style={{ marginTop: 18 }}>
+            <summary style={{ cursor: "pointer", fontWeight: 600 }}>Event totals</summary>
+            <p style={{ color: "var(--color-text-muted)", fontSize: 13, maxWidth: 720 }}>
+              These count actions, not people. Article and results views are site-wide. Totals refresh about every{" "}
+              {Math.round(ENGAGEMENT_ADMIN_CACHE_SECONDS / 3600)} hour
+              {ENGAGEMENT_ADMIN_CACHE_SECONDS === 3600 ? "" : "s"}.
+            </p>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                gap: 10,
+                marginBottom: 18,
+              }}
+            >
+              {kpi.map(([label, value]) => (
+                <div
+                  key={label}
+                  style={{
+                    border: "1px solid var(--color-border)",
+                    borderRadius: 10,
+                    padding: "12px 14px",
+                    background: "var(--color-bg-card)",
+                  }}
+                >
+                  <div style={{ color: "var(--color-text-muted)", fontSize: 13 }}>{label}</div>
+                  <div style={{ fontWeight: 700, marginTop: 4 }}>{value}</div>
+                </div>
+              ))}
+            </div>
+            <h3 style={{ fontSize: "1rem" }}>Daily trend (UTC days, latest 21)</h3>
             <div style={{ overflowX: "auto" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
                 <thead>
@@ -462,7 +765,7 @@ export default async function InternalAdminEngagementPage({
                   </tr>
                 </thead>
                 <tbody>
-                  {dailyRows.map((r) => (
+                  {(snapshot.dailyTrend ?? []).map((r) => (
                     <tr key={r.day} style={{ borderBottom: "1px solid var(--color-border)" }}>
                       <td style={{ padding: "8px 6px", fontFamily: "monospace" }}>{r.day}</td>
                       <td style={{ padding: "8px 6px" }}>{r.signIns}</td>
@@ -474,132 +777,10 @@ export default async function InternalAdminEngagementPage({
                       <td style={{ padding: "8px 6px" }}>{r.resultsViews}</td>
                     </tr>
                   ))}
-                  {dailyRows.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} style={{ padding: "12px 6px", color: "var(--color-text-muted)" }}>
-                        No engagement events recorded for this season yet.
-                      </td>
-                    </tr>
-                  ) : null}
                 </tbody>
               </table>
             </div>
-          </section>
-
-          <section
-            style={{
-              border: "1px solid var(--color-border)",
-              borderRadius: 10,
-              padding: "12px 14px",
-              background: "var(--color-bg-card)",
-              marginTop: 16,
-            }}
-          >
-            <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>User engagement (season members)</h2>
-            <p style={{ color: "var(--color-text-muted)", marginTop: 0, marginBottom: 12, fontSize: 13 }}>
-              Filtered to <strong>{ENGAGEMENT_PERIOD_LABELS[period]}</strong> from events in the last {lookbackDays}{" "}
-              days (row cap may apply; KPI cards above use full counts).
-            </p>
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
-                <thead>
-                  <tr style={{ borderBottom: "1px solid var(--color-border)", textAlign: "left" }}>
-                    <th style={{ padding: "8px 6px" }}>
-                      <Link className="app-link" href={sortHref("name")}>
-                        User
-                      </Link>
-                    </th>
-                    <th style={{ padding: "8px 6px" }}>
-                      <Link className="app-link" href={sortHref("total")}>
-                        Total events
-                      </Link>
-                    </th>
-                    <th style={{ padding: "8px 6px" }}>
-                      <Link className="app-link" href={sortHref("signIns")}>
-                        Sign-ins
-                      </Link>
-                    </th>
-                    <th style={{ padding: "8px 6px" }}>
-                      <Link className="app-link" href={sortHref("faAdds")}>
-                        FA adds
-                      </Link>
-                    </th>
-                    <th style={{ padding: "8px 6px" }}>
-                      <Link className="app-link" href={sortHref("drops")}>
-                        Drops
-                      </Link>
-                    </th>
-                    <th style={{ padding: "8px 6px" }}>
-                      <Link className="app-link" href={sortHref("tradesExecuted")}>
-                        Trades executed
-                      </Link>
-                    </th>
-                    <th style={{ padding: "8px 6px" }}>
-                      <Link className="app-link" href={sortHref("loggedInViews")}>
-                        Logged-in views
-                      </Link>
-                    </th>
-                    <th style={{ padding: "8px 6px" }}>
-                      <Link className="app-link" href={sortHref("articleViews")}>
-                        Articles
-                      </Link>
-                    </th>
-                    <th style={{ padding: "8px 6px" }}>
-                      <Link className="app-link" href={sortHref("resultsViews")}>
-                        Results
-                      </Link>
-                    </th>
-                    <th style={{ padding: "8px 6px" }}>
-                      <Link className="app-link" href={sortHref("lastSeen")}>
-                        Last seen
-                      </Link>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {userRows.map((u) => (
-                    <tr key={u.userId} style={{ borderBottom: "1px solid var(--color-border)" }}>
-                      <td style={{ padding: "8px 6px" }}>
-                        <div style={{ fontWeight: 600 }}>
-                          {u.displayName?.trim() || u.email?.trim() || "User"}
-                        </div>
-                        <div style={{ color: "var(--color-text-muted)", fontSize: 12 }}>
-                          {u.email?.trim() || "No email found"}
-                        </div>
-                        <div
-                          style={{
-                            color: "var(--color-text-muted)",
-                            fontFamily: "monospace",
-                            fontSize: 12,
-                          }}
-                        >
-                          {u.userId}
-                        </div>
-                      </td>
-                      <td style={{ padding: "8px 6px", fontWeight: 600 }}>{u.total}</td>
-                      <td style={{ padding: "8px 6px" }}>{u.signIns}</td>
-                      <td style={{ padding: "8px 6px" }}>{u.faAdds}</td>
-                      <td style={{ padding: "8px 6px" }}>{u.drops}</td>
-                      <td style={{ padding: "8px 6px" }}>{u.tradesExecuted}</td>
-                      <td style={{ padding: "8px 6px" }}>{u.loggedInViews}</td>
-                      <td style={{ padding: "8px 6px" }}>{u.articleViews}</td>
-                      <td style={{ padding: "8px 6px" }}>{u.resultsViews}</td>
-                      <td style={{ padding: "8px 6px", color: "var(--color-text-muted)" }}>
-                        {u.lastSeen ? `${u.lastSeen.slice(0, 10)} ${u.lastSeen.slice(11, 16)}Z` : "—"}
-                      </td>
-                    </tr>
-                  ))}
-                  {userRows.length === 0 ? (
-                    <tr>
-                      <td colSpan={10} style={{ padding: "12px 6px", color: "var(--color-text-muted)" }}>
-                        No season members found.
-                      </td>
-                    </tr>
-                  ) : null}
-                </tbody>
-              </table>
-            </div>
-          </section>
+          </details>
         </>
       )}
     </div>

@@ -155,6 +155,41 @@ export async function fetchDailyEngagementTrend(
   );
 }
 
+/** Daily trend from an already loaded event list. Days outside the latest `dayCount` are ignored. */
+export function dailyTrendFromEvents(
+  events: EngagementRow[],
+  dayCount = 21
+): DailyEngagementTrendRow[] {
+  const days = lastUtcCalendarDays(dayCount);
+  const byDay = new Map<string, DailyEngagementTrendRow>(
+    days.map((day) => [
+      day,
+      {
+        day,
+        signIns: 0,
+        faAdds: 0,
+        drops: 0,
+        tradesExecuted: 0,
+        loggedInViews: 0,
+        articleViews: 0,
+        resultsViews: 0,
+      },
+    ])
+  );
+  for (const event of events) {
+    const row = byDay.get(event.occurred_at.slice(0, 10));
+    if (!row) continue;
+    if (event.event_name === "auth.sign_in") row.signIns += 1;
+    else if (event.event_name === "league.fa_add") row.faAdds += 1;
+    else if (event.event_name === "league.drop") row.drops += 1;
+    else if (event.event_name === "league.trade_executed") row.tradesExecuted += 1;
+    else if (event.event_name === "page.logged_in_view") row.loggedInViews += 1;
+    else if (event.event_name === "page.news_article_view") row.articleViews += 1;
+    else if (event.event_name === "page.event_results_view") row.resultsViews += 1;
+  }
+  return days.map((day) => byDay.get(day)!);
+}
+
 /** KPI totals for a season, optionally bounded by UTC window. */
 export async function fetchEngagementKpiCounts(
   admin: SupabaseClient,
@@ -398,6 +433,33 @@ export async function distinctUserIdsForEngagementEvent(
     if (data.length < pageSize) break;
   }
   return seen;
+}
+
+/** Every engagement event, oldest first. Used by the all-time admin view. */
+export async function paginateAllEngagementRows(
+  admin: SupabaseClient,
+  opts?: { pageSize?: number; maxRows?: number }
+): Promise<{ rows: EngagementRow[]; truncated: boolean }> {
+  const pageSize = opts?.pageSize ?? 1000;
+  const maxRows = opts?.maxRows ?? 250_000;
+  const out: EngagementRow[] = [];
+  for (let from = 0; from < maxRows; from += pageSize) {
+    const to = Math.min(from + pageSize, maxRows) - 1;
+    const { data, error } = await admin
+      .from("engagement_events")
+      .select("event_name, user_id, occurred_at")
+      .order("occurred_at", { ascending: true })
+      .range(from, to);
+    if (error || !data?.length) return { rows: out, truncated: false };
+    out.push(
+      ...(data as Array<Omit<EngagementRow, "path">>).map((row) => ({
+        ...row,
+        path: null,
+      }))
+    );
+    if (data.length < to - from + 1) return { rows: out, truncated: false };
+  }
+  return { rows: out, truncated: true };
 }
 
 export async function paginateContentEngagementRows(

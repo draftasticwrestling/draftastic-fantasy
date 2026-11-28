@@ -38,9 +38,9 @@ export default function InternalAdminHomePage() {
         </li>
         <li>
           <Link href="/internal-admin/engagement" className={styles.cardLink}>
-            <span className={styles.cardTitle}>Season engagement</span>
+            <span className={styles.cardTitle}>Engagement</span>
             <span className={styles.cardDesc}>
-              Sign-ins, roster moves, trade activity, logged-in sessions, and key page-visit trends.
+              Which members are active, how many days they show up, and which have gone quiet — for one season or all time.
             </span>
           </Link>
         </li>

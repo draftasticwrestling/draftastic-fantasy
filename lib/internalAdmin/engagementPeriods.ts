@@ -1,6 +1,10 @@
 /** Site-admin engagement time windows (UTC boundaries unless noted). */
 
+/** Query value for engagement across every season. */
+export const ENGAGEMENT_ALL_TIME = "all-time";
+
 export const ENGAGEMENT_PERIOD_KEYS = [
+  "all_time",
   "full_season",
   "season_to_date",
   "this_month",
@@ -10,6 +14,29 @@ export const ENGAGEMENT_PERIOD_KEYS = [
   "last_28_days",
   "last_30_days",
 ] as const;
+
+/** Period pills when a single season is selected. */
+export const ENGAGEMENT_SEASON_PERIOD_KEYS = [
+  "full_season",
+  "season_to_date",
+  "this_month",
+  "this_week",
+  "today",
+  "yesterday",
+  "last_28_days",
+  "last_30_days",
+] as const satisfies readonly EngagementPeriodKey[];
+
+/** Period pills for the all-time view. */
+export const ENGAGEMENT_ALL_TIME_PERIOD_KEYS = [
+  "all_time",
+  "this_month",
+  "this_week",
+  "today",
+  "yesterday",
+  "last_28_days",
+  "last_30_days",
+] as const satisfies readonly EngagementPeriodKey[];
 
 export type EngagementPeriodKey = (typeof ENGAGEMENT_PERIOD_KEYS)[number];
 
@@ -27,6 +54,7 @@ export type SeasonCalendarRange = {
 };
 
 export const ENGAGEMENT_PERIOD_LABELS: Record<EngagementPeriodKey, string> = {
+  all_time: "All time",
   full_season: "Full season",
   season_to_date: "Season to date",
   this_month: "This month",
@@ -87,10 +115,11 @@ export function engagementPeriodBounds(
   const nowIso = now.toISOString();
 
   switch (period) {
+    case "all_time":
     case "full_season":
       return {};
     case "season_to_date": {
-      if (seasonRange?.startYmd) {
+      if (seasonRange?.startYmd && seasonRange.startYmd <= todayYmd) {
         return {
           startInclusiveIso: utcDayStartIso(seasonRange.startYmd),
           endExclusiveIso: nowIso,
