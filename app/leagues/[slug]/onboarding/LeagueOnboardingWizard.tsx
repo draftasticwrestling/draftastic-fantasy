@@ -110,9 +110,14 @@ export function LeagueOnboardingWizard({
   }
 
   function handleFactionNext() {
-    const checked = validateFactionNameForSave(teamName.trim() || null);
-    if (!checked.ok) {
-      setMessage({ type: "err", text: checked.error });
+    const trimmedName = teamName.trim();
+    if (!trimmedName) {
+      setMessage({ type: "err", text: "Enter a faction name to continue." });
+      return;
+    }
+    const checked = validateFactionNameForSave(trimmedName);
+    if (!checked.ok || !checked.value) {
+      setMessage({ type: "err", text: checked.ok ? "Enter a faction name to continue." : checked.error });
       return;
     }
     const phrase = validateManagerCatchphraseForSave(catchphrase.trim() || null);
@@ -145,7 +150,27 @@ export function LeagueOnboardingWizard({
 
   function finishSalaryCap() {
     setMessage(null);
-    router.push(`/leagues/${leagueSlug}/salary-cap`);
+    const trimmedName = teamName.trim();
+    if (!trimmedName) {
+      setMessage({ type: "err", text: "Enter a faction name to continue." });
+      setStep("faction");
+      return;
+    }
+    startTransition(async () => {
+      const checked = validateFactionNameForSave(trimmedName);
+      if (!checked.ok || !checked.value) {
+        setMessage({ type: "err", text: checked.ok ? "Enter a faction name to continue." : checked.error });
+        setStep("faction");
+        return;
+      }
+      const nameResult = await updateFactionInfoAction(leagueSlug, checked.value);
+      if (nameResult.error) {
+        setMessage({ type: "err", text: nameResult.error });
+        setStep("faction");
+        return;
+      }
+      router.push(`/leagues/${leagueSlug}/salary-cap`);
+    });
   }
 
   return (
@@ -178,7 +203,7 @@ export function LeagueOnboardingWizard({
             className="league-onboarding-input"
             value={teamName}
             onChange={(e) => setTeamName(e.target.value)}
-            placeholder={displayName}
+            placeholder="Your faction name"
             maxLength={FACTION_NAME_MAX_LENGTH + 5}
             autoFocus
           />
@@ -269,7 +294,7 @@ export function LeagueOnboardingWizard({
                 </span>
               )}
               <div>
-                <div className="league-onboarding-summary__name">{teamName.trim() || displayName}</div>
+                <div className="league-onboarding-summary__name">{teamName.trim() || "Faction name missing"}</div>
                 {catchphrase.trim() ? (
                   <div className="league-onboarding-summary__catch">“{catchphrase.trim()}”</div>
                 ) : (

@@ -63,7 +63,8 @@ export default async function LeagueSalaryCapPage({ params }: Props) {
 
   const { needsOnboarding } = await resolveMemberOnboardingState(supabase, league.id, league, user.id);
   if (needsOnboarding) {
-    redirect(leagueOnboardingPath(slug));
+    const reason = encodeURIComponent("Enter a faction name before you build your roster.");
+    redirect(`${leagueOnboardingPath(slug)}?error=${reason}`);
   }
 
   const leagueRow = league as { draft_status?: string | null };

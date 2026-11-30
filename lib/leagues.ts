@@ -900,14 +900,23 @@ export async function updateLeagueMemberFactionInfo(
   const validatedEmoji = validateFactionEmojiForSave(payload.factionEmoji);
   if (!validatedEmoji.ok) return { error: validatedEmoji.error };
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("league_members")
     .update({
       team_name: validatedName.value,
       faction_emoji: validatedEmoji.value,
     })
     .eq("league_id", leagueId)
-    .eq("user_id", user.id);
+    .eq("user_id", user.id)
+    .select("team_name")
+    .maybeSingle();
+
+  if (!error && !data) {
+    return { error: "Faction name could not be saved." };
+  }
+  if (!error && validatedName.value && data.team_name !== validatedName.value) {
+    return { error: "Faction name could not be saved." };
+  }
 
   if (error) {
     const msg = error.message ?? "";
