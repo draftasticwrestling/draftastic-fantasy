@@ -1142,12 +1142,16 @@ export function getRegularSeasonMatchupsForRound(order: string[], roundIndex: nu
 }
 
 /**
- * Beat the Founders regular season. KM Punk, Kayfabe King, and Dillster each play a
- * non-founder. They are never paired with each other. Everyone else uses the normal
- * round-robin on the remaining field.
+ * Beat the Founders regular season.
+ * Eight or fewer teams use the normal round-robin, so the founders play everyone.
+ * A larger field pairs each founder with a non-founder. Founders are never paired
+ * with each other, and everyone else uses the normal round-robin on the remaining field.
  */
 export function getBeatTheFoundersRegularSeasonMatchups(order: string[], roundIndex: number): WeekMatchup[] {
   const members = [...new Set(order.filter(Boolean))];
+  if (members.length <= BEAT_THE_FOUNDERS_PLAYOFF_TEAMS) {
+    return getRegularSeasonMatchupsForRound(members, roundIndex);
+  }
   const founders = members.filter((id) => isBeatTheFoundersManager(id)).sort((a, b) => a.localeCompare(b));
   const others = members.filter((id) => !isBeatTheFoundersManager(id)).sort((a, b) => a.localeCompare(b));
   if (founders.length === 0 || others.length < founders.length) {
@@ -1501,6 +1505,15 @@ function usesBeatTheFoundersPlayoff(leagueSlug: string | null | undefined, size:
   return isBeatTheFoundersLeagueSlug(leagueSlug) && size >= BEAT_THE_FOUNDERS_PLAYOFF_TEAMS;
 }
 
+/** Snake-draft leagues wait until the draft is complete. Beat the Founders has no draft. */
+function h2hScheduleIsLive(
+  draftStatus: string | null | undefined,
+  leagueSlug: string | null | undefined
+): boolean {
+  if (isBeatTheFoundersLeagueSlug(leagueSlug)) return true;
+  return (draftStatus ?? "not_started") === "completed";
+}
+
 function fieldIsScheduleReady(
   memberCount: number,
   maxTeams: number | null | undefined,
@@ -1567,7 +1580,7 @@ export function getScheduledMatchupsForWeek(params: {
   weeklyResults: WeeklyMatchupResult[];
   /** Salary-cap head-to-head only. A tied week goes to the higher season point total. */
   breakTiedWeeksWithSeasonPoints?: boolean;
-  /** Beat the Founders uses a separated regular season and a top-8 playoff. */
+  /** Beat the Founders uses a top-8 playoff. A field of 8 or fewer shares one regular-season rotation. */
   leagueSlug?: string | null;
 }): WeekMatchup[] {
   const {
@@ -1583,7 +1596,7 @@ export function getScheduledMatchupsForWeek(params: {
   const breakTiedWeeksWithSeasonPoints = Boolean(params.breakTiedWeeksWithSeasonPoints);
   if (!weekStarts.includes(weekStart) || memberUserIds.length < 3) return [];
   if (!fieldIsScheduleReady(memberUserIds.length, maxTeams, leagueSlug)) return [];
-  if ((draftStatus ?? "not_started") !== "completed") return [];
+  if (!h2hScheduleIsLive(draftStatus, leagueSlug)) return [];
   const baseOrder =
     seededMemberUserIds && seededMemberUserIds.length === memberUserIds.length
       ? seededMemberUserIds
@@ -1652,7 +1665,7 @@ export function leagueHasH2HPlayoffSchedule(params: {
   if (po === 0) return false;
   if (params.weekCount < po + 1) return false;
   if (!fieldIsScheduleReady(size, params.maxTeams, params.leagueSlug)) return false;
-  return (params.draftStatus ?? "not_started") === "completed";
+  return h2hScheduleIsLive(params.draftStatus, params.leagueSlug);
 }
 
 /**

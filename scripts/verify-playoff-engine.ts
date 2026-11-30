@@ -148,9 +148,9 @@ for (const size of [4, 5, 6, 7, 8]) {
   }
 }
 
-console.log("\n=== Beat the Founders: founders stay apart until the playoffs ===");
+console.log("\n=== Beat the Founders: large fields keep founders apart; 8 or fewer share one rotation ===");
 const founders: string[] = [...BEAT_THE_FOUNDERS_MANAGER_IDS];
-for (const fieldSize of [20, 19, 7]) {
+for (const fieldSize of [20, 19]) {
   const outsiders = Array.from({ length: fieldSize - founders.length }, (_, i) => `fan${String(i).padStart(2, "0")}`);
   const field = [...founders, ...outsiders];
   for (let r = 0; r < 19; r++) {
@@ -163,6 +163,20 @@ for (const fieldSize of [20, 19, 7]) {
     }
     check(field.every((id) => seen[id] === 1), `${fieldSize} r${r}: every team plays exactly once`);
   }
+}
+for (const fieldSize of [8, 7]) {
+  const outsiders = Array.from({ length: fieldSize - founders.length }, (_, i) => `fan${String(i).padStart(2, "0")}`);
+  const field = [...founders, ...outsiders];
+  let foundersMet = false;
+  for (let r = 0; r < fieldSize; r++) {
+    const mus = getBeatTheFoundersRegularSeasonMatchups(field, r);
+    const standard = getRegularSeasonMatchupsForRound(field, r);
+    check(JSON.stringify(mus) === JSON.stringify(standard), `${fieldSize} r${r}: uses the normal round-robin`);
+    for (const mu of mus) {
+      if (mu.userIds.filter((id) => founders.includes(id)).length >= 2) foundersMet = true;
+    }
+  }
+  check(foundersMet, `${fieldSize}: founders meet during a round-robin cycle`);
 }
 
 const btfWeeks = getWeeksInRange("2026-11-30", "2027-04-11");

@@ -137,7 +137,7 @@ export default function BeatTheFoundersRulesPage() {
         November 15, 2026.
       </p>
       <p style={{ color: "#444" }}>
-        A total of seventeen (17) public league winners had earned invitations to the Founders League as of the
+        A total of eighteen (18) public league winners had earned invitations to the Founders League as of the
         qualification deadline.
       </p>
       <p style={{ color: "#444" }}>

@@ -1,7 +1,11 @@
 import { leagueIsSalaryCapHeadToHead } from "@/lib/leagueStructure";
 import { FOUNDERS_LEAGUE_SLUG } from "@/lib/salaryCapWeeklyLimits";
 
-/** Managers who run founder teams. They do not play each other until the playoffs. */
+/**
+ * Managers who run founder teams.
+ * A field of 8 or fewer shares one regular-season rotation, so founders play each other.
+ * A larger field keeps them apart until the playoffs.
+ */
 export const BEAT_THE_FOUNDERS_MANAGER_IDS = [
   "e0efc9d7-4cb7-4226-aac9-6d21a222bc02", // KM Punk
   "a7d23655-163c-4726-9435-fee99693d51f", // Kayfabe King
@@ -10,13 +14,8 @@ export const BEAT_THE_FOUNDERS_MANAGER_IDS = [
 
 export const BEAT_THE_FOUNDERS_PLAYOFF_TEAMS = 8;
 
-/**
- * Won a public league before the deadline, but cannot enter.
- * B-Dawg Steven is a family member of a founder.
- */
-export const BEAT_THE_FOUNDERS_DISQUALIFIED_USER_IDS = [
-  "9ab535e2-3ff6-4120-a1d1-ecfcd75ef618",
-] as const;
+/** Accounts barred from Beat the Founders even after a public-league win. */
+export const BEAT_THE_FOUNDERS_DISQUALIFIED_USER_IDS: readonly string[] = [];
 
 export const BEAT_THE_FOUNDERS_INELIGIBLE_MESSAGE =
   "This account isn't eligible to join Beat the Founders.";

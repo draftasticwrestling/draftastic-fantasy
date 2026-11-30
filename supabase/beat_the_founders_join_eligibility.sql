@@ -1,6 +1,5 @@
 -- Beat the Founders: only founders and public-league champions through 2026-11-15
--- may be added. B-Dawg Steven (family of a founder) is disqualified even though
--- he won a public league. Applies to invite links, league codes, and admin inserts.
+-- may be added. Applies to invite links, league codes, and admin inserts.
 
 create or replace function public.enforce_beat_the_founders_eligibility()
 returns trigger
@@ -17,11 +16,6 @@ begin
 
   if v_slug is distinct from 'beat-the-founders-league' then
     return new;
-  end if;
-
-  if new.user_id = '9ab535e2-3ff6-4120-a1d1-ecfcd75ef618'::uuid then
-    raise exception 'This account isn''t eligible to join Beat the Founders.'
-      using errcode = '42501';
   end if;
 
   if new.user_id in (
