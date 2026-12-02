@@ -19,6 +19,7 @@ import {
 } from "@/lib/leagueStructure";
 import { ROAD_TO_WAR_GAMES_2026 } from "@/lib/leagueSeasons";
 import { isPastEndOfDayPst, getCivilYmdInPst } from "@/lib/pstCivilTime";
+import { getEffectiveLeagueStartDate } from "@/lib/leagues";
 import { applyLeaguePlacementXp, hasLeaguePlacementXp } from "@/lib/xp/leaguePlacementGrants";
 
 /** Season key for RTSS 2026 placements + XP idempotency. */
@@ -126,7 +127,7 @@ export async function resolveLeagueChampion(
   const leagueType = league.league_type ?? null;
 
   if (leagueType === "head_to_head" || leagueType === "combo" || leagueType === "salary_cap_h2h") {
-    const leagueStart = (league.draft_date || league.start_date) ?? "";
+    const leagueStart = getEffectiveLeagueStartDate(league);
     const leagueEnd = league.end_date ?? "";
     if (!leagueStart || !leagueEnd) return null;
     const weeks = getWeeksInRange(leagueStart, leagueEnd);

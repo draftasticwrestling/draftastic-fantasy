@@ -73,6 +73,7 @@ import {
   isWrestlerStatsCacheUsable,
   loadWrestlerStatsCacheMaps,
 } from "@/lib/wrestlerStatsCache";
+import { getActiveLeagueRosteredShare } from "@/lib/activeLeagueRosteredShare";
 
 function read2kRating(row: Record<string, unknown>, key: string): number | null {
   const v = row[key];
@@ -177,6 +178,7 @@ export default async function LeagueLeadersPage({
     : { frozenCostsByWrestlerId: {} as Record<string, number> };
   const showNxtPointMarkers = !leagueIncludesNxt(league);
   let rows: WrestlerRow[] = [];
+  let rosteredTeamTotal = 0;
   let rosterByWrestler: Record<string, { ownerName: string; ownerUserId: string }> = {};
   let myRosterIdsForSalaryCap: string[] = [];
   let error: { message: string } | null = null;
@@ -410,6 +412,13 @@ export default async function LeagueLeadersPage({
   const currentChampionsBySlug = getCurrentChampionsBySlug(reigns);
 
   error = wrestlersResult.error ? { message: wrestlersResult.error.message ?? "Unknown error" } : null;
+  let rosteredShare = { percentByWrestlerId: {} as Record<string, number>, countByWrestlerId: {} as Record<string, number>, teamCount: 0 };
+  try {
+    rosteredShare = await getActiveLeagueRosteredShare();
+  } catch (err) {
+    console.error("[league-leaders] rostered share failed", err);
+  }
+  rosteredTeamTotal = rosteredShare.teamCount;
   rows = wrestlersFiltered.map((w) => {
     const slugKey = w.id;
     const nameKey = w.name ? normalizeWrestlerName(w.name) : "";
@@ -579,6 +588,8 @@ export default async function LeagueLeadersPage({
       salary_cap_cost: isSalaryCapLeague
         ? resolveSalaryCapCostForLeague(w.id, w.brand, salaryCapCostContext.frozenCostsByWrestlerId)
         : null,
+      rosteredPercent: rosteredShare.teamCount > 0 ? (rosteredShare.percentByWrestlerId[w.id] ?? 0) : null,
+      rosteredTeamCount: rosteredShare.countByWrestlerId[w.id] ?? 0,
     };
   });
   } catch (err) {
@@ -659,6 +670,7 @@ export default async function LeagueLeadersPage({
       <h1 style={{ fontSize: "1.5rem", marginBottom: 8 }}>League Leaders</h1>
       <p style={{ color: "var(--color-text-muted)", marginBottom: 16, fontSize: 13 }}>
         Wrestlers ranked by fantasy points to date. Sorted by highest total first; you can re-sort by any column.
+        % Ros. is the share of teams in active public and private leagues that currently have that wrestler rostered.
       </p>
       {showNxtPointMarkers &&
         rows.some((r) => r.hasNxtPointsSinceStart || r.hasNxtPoints2025 || r.hasNxtPoints2026 || r.hasNxtPointsAllTime) && (
@@ -701,6 +713,8 @@ export default async function LeagueLeadersPage({
           rtsNxtPointsFootnote={enforceNxtPendingOnlyForRts && showNxtPointMarkers}
           includeNxtInDefaultRosterFilter={isSalaryCapLeague || leagueIncludesNxt(league)}
           showSalaryCapCost={isSalaryCapLeague}
+          showRosteredPercent={rosteredTeamTotal > 0}
+          rosteredTeamTotal={rosteredTeamTotal}
           showNxtPointMarkers={showNxtPointMarkers}
           salaryCapRosterActions={salaryCapRosterActions}
         />

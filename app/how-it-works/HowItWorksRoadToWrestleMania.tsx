@@ -25,9 +25,9 @@ export function HowItWorksRoadToWrestleMania() {
           on November 21, 2026 and can be created through Monday, March 1, 2027 (six weeks before WrestleMania week).
         </p>
         <p style={{ marginBottom: 0, lineHeight: 1.65, color: "#333" }}>
-          After the draft is completed and approved: <strong>Total Season Points</strong> leagues start scoring at the
-          next WWE event (including NXT); <strong>Head-to-Head</strong> leagues start the following Monday so each
-          matchup week is a full Monday–Sunday window.
+          A completed draft does not start the season early. Scoring begins on{" "}
+          <strong>November 30, 2026</strong> even if the draft finished before then. After that date, a league that
+          drafts starts with the next scored event on or after its draft date.
         </p>
       </section>
 

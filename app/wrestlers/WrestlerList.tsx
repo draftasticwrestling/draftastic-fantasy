@@ -112,6 +112,10 @@ export type WrestlerRow = {
   unparsedCount?: number;
   /** Salary cap tier ($5–$25) for salary cap leagues. */
   salary_cap_cost?: number | null;
+  /** Share of teams in active leagues that currently roster this wrestler (0–100). */
+  rosteredPercent?: number | null;
+  /** How many of those teams roster this wrestler. */
+  rosteredTeamCount?: number | null;
 };
 
 /** True when status indicates injured (Injured, INJ, etc.). */
@@ -380,7 +384,8 @@ export type SortColumn =
   | "nc"
   | "dqw"
   | "dql"
-  | "dqPct";
+  | "dqPct"
+  | "rosteredPct";
 type SortDir = "asc" | "desc";
 
 function compare(a: WrestlerRow, b: WrestlerRow, col: SortColumn, dir: SortDir, period: PointsPeriod = "sinceStart"): number {
@@ -483,6 +488,12 @@ function compare(a: WrestlerRow, b: WrestlerRow, col: SortColumn, dir: SortDir, 
       out = dqa - dqb;
       break;
     }
+    case "rosteredPct": {
+      const ra = a.rosteredPercent ?? -1;
+      const rb = b.rosteredPercent ?? -1;
+      out = ra - rb;
+      break;
+    }
   }
   return dir === "asc" ? out : -out;
 }
@@ -498,6 +509,7 @@ const HEADER_CONFIG: { key: SortColumn | null; label: string; minW: number; alig
   { key: "age", label: "Age", minW: 52, align: "center", section: "INFO" },
   { key: "rating2k", label: "2K", minW: 48, align: "center", section: "INFO" },
   { key: "salaryCapCost", label: "Value", minW: 56, align: "center", section: "INFO" },
+  { key: "rosteredPct", label: "% Ros.", minW: 72, align: "center", section: "INFO" },
   { key: "rsPoints", label: "R/S", minW: 72, align: "center", section: "POINTS" },
   { key: "plePoints", label: "PLE", minW: 72, align: "center", section: "POINTS" },
   { key: "beltPoints", label: "Belt", minW: 72, align: "center", section: "POINTS" },
@@ -550,9 +562,25 @@ function stickyGridTemplate(cols: StickyColDef[]): string {
   return cols.map((c) => `${c.minW}px`).join(" ");
 }
 
-function scrollHeadersForTable(showSalaryCapCost: boolean) {
+function scrollHeadersForTable(showSalaryCapCost: boolean, showRosteredPercent: boolean) {
   const all = HEADER_CONFIG.slice(STICKY_COLUMN_COUNT);
-  return all.filter((h) => h.key !== "salaryCapCost");
+  return all.filter((h) => {
+    if (h.key === "salaryCapCost") return false;
+    if (h.key === "rosteredPct" && !showRosteredPercent) return false;
+    return true;
+  });
+}
+
+function formatRosteredPercent(pct: number | null | undefined): string {
+  if (pct == null || !Number.isFinite(pct)) return "—";
+  const rounded = Math.round(pct * 10) / 10;
+  return `${rounded.toFixed(1).replace(/\.0$/, "")}%`;
+}
+
+function rosteredPercentTitle(count: number | null | undefined, total: number | null | undefined): string {
+  if (count == null || total == null) return "% Rostered";
+  const teams = total === 1 ? "team" : "teams";
+  return `${count} of ${total} ${teams} in active leagues`;
 }
 /** Minimum body row height; rows grow when long names / persona footnotes need more space. */
 const BODY_ROW_HEIGHT = 80;
@@ -662,6 +690,10 @@ type WrestlerListProps = {
   includeNxtInDefaultRosterFilter?: boolean;
   /** Show salary cap Value column (salary cap leagues). */
   showSalaryCapCost?: boolean;
+  /** League Leaders: % of teams in active public and private leagues that roster each wrestler. */
+  showRosteredPercent?: boolean;
+  /** Denominator for the % Ros. tooltip. */
+  rosteredTeamTotal?: number | null;
   /** My roster + cap context for salary cap Add/Drop column (logged-in member only). */
   salaryCapRosterActions?: SalaryCapRosterActionsConfig | null;
 };
@@ -747,6 +779,8 @@ export default function WrestlerList({
   showNxtPointMarkers = true,
   includeNxtInDefaultRosterFilter = false,
   showSalaryCapCost = false,
+  showRosteredPercent = false,
+  rosteredTeamTotal = null,
   salaryCapRosterActions = null,
 }: WrestlerListProps) {
   const includeNxtByDefault = includeNxtInDefaultRosterFilter || showSalaryCapCost;
@@ -770,7 +804,10 @@ export default function WrestlerList({
       ),
     [salaryCapRosterActions]
   );
-  const scrollHeaders = useMemo(() => scrollHeadersForTable(showSalaryCapCost), [showSalaryCapCost]);
+  const scrollHeaders = useMemo(
+    () => scrollHeadersForTable(showSalaryCapCost, showRosteredPercent),
+    [showSalaryCapCost, showRosteredPercent]
+  );
   const scrollTotalWidth = useMemo(() => scrollHeaders.reduce((s, h) => s + h.minW, 0), [scrollHeaders]);
   const infoColCount = useMemo(() => scrollHeaders.filter((h) => h.section === "INFO").length, [scrollHeaders]);
   const pointsColCount = useMemo(() => scrollHeaders.filter((h) => h.section === "POINTS").length, [scrollHeaders]);
@@ -1390,6 +1427,15 @@ export default function WrestlerList({
                   {(w.rating_2k26 != null || w.rating_2k25 != null) && (
                     <> · 2K <span style={{ color: "#c00", fontWeight: 700 }}>{(w.rating_2k26 ?? w.rating_2k25) ?? ""}</span></>
                   )}
+                  {showRosteredPercent && (
+                    <>
+                      {" "}
+                      · % Ros.{" "}
+                      <span title={rosteredPercentTitle(w.rosteredTeamCount, rosteredTeamTotal)}>
+                        {formatRosteredPercent(w.rosteredPercent)}
+                      </span>
+                    </>
+                  )}
                   {showSalaryCapCost && w.salary_cap_cost != null && (
                     <> · <span style={{ color: "#166534", fontWeight: 800 }}>${w.salary_cap_cost}</span></>
                   )}
@@ -1451,6 +1497,11 @@ export default function WrestlerList({
                 <th style={{ padding: "6px 6px", borderBottom: "1px solid var(--color-border-light)" }}>
                   <SortableColumnHeader label="2K" column="rating2k" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="left" />
                 </th>
+                {showRosteredPercent ? (
+                  <th style={{ padding: "6px 6px", borderBottom: "1px solid var(--color-border-light)" }}>
+                    <SortableColumnHeader label="% Ros." column="rosteredPct" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="left" />
+                  </th>
+                ) : null}
                 {showSalaryCapCost ? (
                   <th style={{ padding: "6px 6px", borderBottom: "1px solid var(--color-border-light)" }}>
                     <SortableColumnHeader label="Value" column="salaryCapCost" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="left" />
@@ -1557,6 +1608,14 @@ export default function WrestlerList({
                     <td style={{ padding: "7px 6px", whiteSpace: "nowrap" }}>{normalizeGender(w.gender)}</td>
                     <td style={{ padding: "7px 6px", whiteSpace: "nowrap" }}>{age != null ? age : "—"}</td>
                     <td style={{ padding: "7px 6px", whiteSpace: "nowrap" }}>{rating != null ? rating : "—"}</td>
+                    {showRosteredPercent ? (
+                      <td
+                        style={{ padding: "7px 6px", whiteSpace: "nowrap" }}
+                        title={rosteredPercentTitle(w.rosteredTeamCount, rosteredTeamTotal)}
+                      >
+                        {formatRosteredPercent(w.rosteredPercent)}
+                      </td>
+                    ) : null}
                     {showSalaryCapCost ? (
                       <td style={{ padding: "7px 6px", whiteSpace: "nowrap", fontWeight: 800, color: "#166534" }}>
                         {w.salary_cap_cost != null ? `$${w.salary_cap_cost}` : "—"}
@@ -2047,6 +2106,14 @@ export default function WrestlerList({
                       <div style={cellStyle}>{normalizeGender(w.gender)}</div>
                       <div style={cellStyle}>{age != null ? age : "—"}</div>
                       <div style={{ ...cellStyle, fontVariantNumeric: "tabular-nums", fontWeight: 700, color: "#c00" }}>{w.rating_2k26 != null ? w.rating_2k26 : w.rating_2k25 != null ? w.rating_2k25 : "—"}</div>
+                      {showRosteredPercent ? (
+                        <div
+                          style={{ ...cellStyle, fontVariantNumeric: "tabular-nums", fontWeight: 700 }}
+                          title={rosteredPercentTitle(w.rosteredTeamCount, rosteredTeamTotal)}
+                        >
+                          {formatRosteredPercent(w.rosteredPercent)}
+                        </div>
+                      ) : null}
                       <div style={{ ...cellStyle, fontWeight: 600, borderLeft: SECTION_BORDER }}>
                         {formatFantasyPoints(pts.rsPoints)}
                         <NxtInclusionSuffix enabled={showNxtPointMarkers} w={w} period={pointsPeriod} mode="points" />
@@ -2156,7 +2223,12 @@ export default function WrestlerList({
         </p>
       )}
 
-      {flatList.length > 0 && !isBoxscore && <WrestlerTableLegend rtsNxtPointsFootnote={rtsNxtPointsFootnote} />}
+      {flatList.length > 0 && !isBoxscore && (
+        <WrestlerTableLegend
+          rtsNxtPointsFootnote={rtsNxtPointsFootnote}
+          showRosteredPercent={showRosteredPercent}
+        />
+      )}
 
       <p
         className={`wrestler-list-footer${isBoxscore ? " wrestler-list-footer--boxscore" : ""}`}

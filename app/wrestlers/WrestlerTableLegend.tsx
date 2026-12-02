@@ -70,15 +70,29 @@ const glossarySectionStyle: React.CSSProperties = {
 type WrestlerTableLegendProps = {
   /** Road to SummerSlam: explain * on NXT-brand wrestler point columns. */
   rtsNxtPointsFootnote?: boolean;
+  /** League Leaders column for share of teams that roster the wrestler. */
+  showRosteredPercent?: boolean;
 };
 
 /** Glossary at the bottom of the full wrestler data table (League Leaders, Free Agents, Wrestlers list). */
-export function WrestlerTableLegend({ rtsNxtPointsFootnote = false }: WrestlerTableLegendProps) {
+export function WrestlerTableLegend({
+  rtsNxtPointsFootnote = false,
+  showRosteredPercent = false,
+}: WrestlerTableLegendProps) {
   return (
     <section style={glossarySectionStyle} aria-label="Glossary">
       <h3 style={glossaryTitleStyle}>Glossary</h3>
       <ul style={glossaryGridStyle}>
-        {TABLE_LEGEND_ITEMS.map(({ abbr, full }) => (
+        {(showRosteredPercent
+          ? [
+              ...TABLE_LEGEND_ITEMS,
+              {
+                abbr: "% Ros.",
+                full: "% Rostered — share of teams in active public and private leagues that currently have this wrestler",
+              },
+            ]
+          : TABLE_LEGEND_ITEMS
+        ).map(({ abbr, full }) => (
           <li key={abbr} style={glossaryItemStyle}>
             <strong style={{ color: "var(--color-text, #1a1a1a)", fontWeight: 600, whiteSpace: "nowrap" }}>{abbr}:</strong>
             <span>{full}</span>

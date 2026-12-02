@@ -19,6 +19,17 @@ export type MockGender = "M" | "F" | "U";
 
 export type MockBrand = "Raw" | "SmackDown" | "NXT" | "Other";
 
+/** Viewing periods shared with the live draft room. A practice draft has no league start date. */
+export type MockPointsPeriod = "allTime" | "ninetyDay" | "lastSeason" | "y2026" | "y2025";
+
+export const MOCK_POINTS_PERIODS: { id: MockPointsPeriod; label: string }[] = [
+  { id: "allTime", label: "All-time points" },
+  { id: "ninetyDay", label: "Last 90 days" },
+  { id: "lastSeason", label: "Last season" },
+  { id: "y2026", label: "2026 points" },
+  { id: "y2025", label: "2025 points" },
+];
+
 export type MockDraftWrestler = {
   id: string;
   name: string;
@@ -26,11 +37,18 @@ export type MockDraftWrestler = {
   brand: MockBrand;
   imageUrl: string | null;
   injured: boolean;
-  /** 2026 fantasy points from the precomputed stats cache. */
+  /** All-time fantasy points. Computer picks rank on this, matching live auto-pick. */
   points: number;
-  /** 1 = highest 2026 points in this pool. */
+  pointsByPeriod: Record<MockPointsPeriod, number>;
+  /** 2K rating used only to break point ties, same as the live board. */
+  rating: number;
+  /** 1 = highest all-time points in this pool. */
   rank: number;
 };
+
+export function mockPointsForPeriod(wrestler: MockDraftWrestler, period: MockPointsPeriod): number {
+  return wrestler.pointsByPeriod[period] ?? 0;
+}
 
 export type CpuStyle = "best" | "women" | "men" | "brand";
 
@@ -93,7 +111,12 @@ export function cpuStyleForTeam(teamIndex: number): CpuStyle {
 }
 
 function byPoints(a: MockDraftWrestler, b: MockDraftWrestler): number {
-  return b.points - a.points || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+  return (
+    b.points - a.points ||
+    b.rating - a.rating ||
+    a.name.localeCompare(b.name) ||
+    a.id.localeCompare(b.id)
+  );
 }
 
 function firstListed(ids: readonly string[] | undefined, candidates: readonly MockDraftWrestler[]): string | null {

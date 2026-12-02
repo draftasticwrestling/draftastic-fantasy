@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getServerAuth } from "@/lib/supabase/serverAuth";
 import {
+  getEffectiveLeagueStartDate,
   getLeagueBySlug,
   getLeagueMembers,
   getRostersForLeague,
@@ -308,7 +309,7 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
   const league = await getLeagueBySlug(slug);
   if (!league) notFound();
 
-  const leagueStart = (league.draft_date || league.start_date) ?? "";
+  const leagueStart = getEffectiveLeagueStartDate(league);
   const leagueEnd = league.end_date ?? "";
   const ownerBonusRules = leagueUsesOwnerMatchupBonuses(league.league_type ?? null);
 

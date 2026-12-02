@@ -19,7 +19,12 @@ import {
   isRoadToWrestleManiaSeasonSlug,
 } from "@/lib/leagueStructure";
 import { isMainBrandWrestlerRosterForLeague, wrestlerRosterFromBrand } from "@/lib/wrestlerRosterFromBrand";
-import { getDefaultStartEndForSeason, PUBLIC_SALARY_CAP_SEASON_SLUG, STANDARD_USER_CREATE_SEASON_SLUG } from "@/lib/leagueSeasons";
+import {
+  definedSeasonScoringStartYmd,
+  getDefaultStartEndForSeason,
+  PUBLIC_SALARY_CAP_SEASON_SLUG,
+  STANDARD_USER_CREATE_SEASON_SLUG,
+} from "@/lib/leagueSeasons";
 import { eventCountsForLeagueMatchPoints } from "@/lib/leagueEventScoring";
 import {
   computePublicLeagueRegistrationSchedule,
@@ -161,27 +166,42 @@ export type LeagueMember = {
 
 export type LeagueWithRole = League & { role: "commissioner" | "owner" };
 
+function ymdOrNull(value: string | null | undefined): string | null {
+  const sliced = value ? value.slice(0, 10) : "";
+  return /^\d{4}-\d{2}-\d{2}$/.test(sliced) ? sliced : null;
+}
+
+function laterYmd(dates: Array<string | null>): string | null {
+  const present = dates.filter((date): date is string => Boolean(date));
+  if (present.length === 0) return null;
+  return present.sort()[present.length - 1];
+}
+
 /**
- * Date (YYYY-MM-DD) from which the league counts points. Matches getLeagueScoring so that
- * League Leaders, roster tables, and standings all use the same event window: when
- * draft_date is set we use it (so events on draft day count); otherwise start_date ??
- * draft_date ?? created_at. This ensures wrestler points show on rosters and League
- * Leaders when team totals show in standings.
+ * Date (YYYY-MM-DD) from which the league counts points. League Leaders, roster tables,
+ * standings, and weekly matchups all use this window.
+ *
+ * A season with a fixed first show (Road to WrestleMania opens November 30, 2026) cannot
+ * start before that date, even if the draft already happened. A draft after the season
+ * has opened starts that league on the draft date, so same-day events count and earlier
+ * shows do not.
  */
 export function getEffectiveLeagueStartDate(league: {
   start_date: string | null;
   draft_date?: string | null;
   created_at?: string;
+  season_slug?: string | null;
+  end_date?: string | null;
 }): string {
-  const draft = league.draft_date ? league.draft_date.slice(0, 10) : null;
-  const start = league.start_date ? league.start_date.slice(0, 10) : null;
-  const created = league.created_at ? league.created_at.slice(0, 10) : null;
-  const raw =
-    draft ||
-    start ||
-    created ||
-    "2025-05-02";
-  return raw;
+  const draft = ymdOrNull(league.draft_date);
+  const start = ymdOrNull(league.start_date);
+  const end = ymdOrNull(league.end_date);
+  const year = Number((start || end || draft || "").slice(0, 4));
+  const seasonFloor =
+    league.season_slug && Number.isFinite(year)
+      ? definedSeasonScoringStartYmd(league.season_slug, year)
+      : null;
+  return laterYmd([draft, start, seasonFloor]) || ymdOrNull(league.created_at) || "2025-05-02";
 }
 
 function slugify(name: string): string {
@@ -2014,7 +2034,8 @@ function utcLastDayOfMonthContaining(ymd: string): string {
  */
 export async function getLeagueScoring(
   leagueId: string,
-  supabaseOverride?: SupabaseClient
+  supabaseOverride?: SupabaseClient,
+  opts?: { scoringStartYmd?: string | null }
 ): Promise<{
   pointsBySlug: PointsBySlug;
   pointsByOwner: Record<string, number>;
@@ -2030,12 +2051,18 @@ export async function getLeagueScoring(
   const empty = { pointsBySlug: {}, pointsByOwner: {}, pointsByOwnerByWrestler: {} };
   if (!league) return empty;
 
-  // Use draft_date as start when set so events on the draft day (e.g. RAW same day as draft) count. Otherwise start_date/created_at.
-  const draftStart = league.draft_date ? String(league.draft_date).slice(0, 10) : "";
-  const start =
-    draftStart ||
-    (league.start_date ? String(league.start_date).slice(0, 10) : "") ||
-    "";
+  const overrideStart = ymdOrNull(opts?.scoringStartYmd);
+  const hasScoringBound = Boolean(overrideStart || league.start_date || league.draft_date);
+  const start = overrideStart
+    ? overrideStart
+    : hasScoringBound
+      ? getEffectiveLeagueStartDate({
+          start_date: league.start_date ? String(league.start_date) : null,
+          draft_date: league.draft_date ? String(league.draft_date) : null,
+          end_date: league.end_date ? String(league.end_date) : null,
+          season_slug: league.season_slug ? String(league.season_slug) : null,
+        })
+      : "";
   const end = league.end_date ?? "";
   if (!start && !end) return empty;
 
@@ -2382,8 +2409,8 @@ export async function getLeagueScoring(
 }
 
 /**
- * Compute total fantasy points per owner for a league. Uses league start/end and draft_date
- * (points from first event on or after draft_date). Returns a map of user_id -> total points.
+ * Compute total fantasy points per owner for a league. Uses the effective scoring start
+ * (not before the season start, and not before a draft that happens after the season opens).
  */
 export async function getPointsByOwnerForLeague(
   leagueId: string

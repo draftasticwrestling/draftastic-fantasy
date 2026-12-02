@@ -203,6 +203,21 @@ function lastDayOfMonth(year: number, month: number): number {
 }
 
 /**
+ * Hard scoring floor for a season that has a fixed first show.
+ * The generic first-of-the-month fallback is not a floor. Public leagues use their own window.
+ * A future season picks this up when its start date in getDefaultStartEndForSeason is a real show date.
+ */
+export function definedSeasonScoringStartYmd(seasonSlug: string, year: number): string | null {
+  if (seasonSlug === "public-salary-cap") return null;
+  const season = getSeasonBySlug(seasonSlug);
+  const window = getDefaultStartEndForSeason(seasonSlug, year);
+  if (!season || !window) return null;
+  const genericMonthStart = `${year}-${String(season.startMonth).padStart(2, "0")}-01`;
+  if (window.start_date === genericMonthStart) return null;
+  return window.start_date;
+}
+
+/**
  * Get default start_date and end_date (YYYY-MM-DD) for a season and year.
  * Used when creating a league from a standard season.
  */

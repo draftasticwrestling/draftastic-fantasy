@@ -137,7 +137,7 @@ export function MockDraftQueueBuilder({ pool, queue, listSource, onSelectSource,
                     {wrestler?.name ?? id}
                     {wrestler ? (
                       <span className={styles.playerMeta}>
-                        {BRAND_SHORT[wrestler.brand]} · {formatPoints(wrestler.points)} pts
+                        {BRAND_SHORT[wrestler.brand]} · {formatPoints(wrestler.points)} all-time pts
                       </span>
                     ) : null}
                   </strong>
@@ -175,7 +175,7 @@ export function MockDraftQueueBuilder({ pool, queue, listSource, onSelectSource,
                 {wrestler.name}
                 <span className={styles.playerMeta}>
                   {BRAND_SHORT[wrestler.brand]} · {wrestler.gender === "F" ? "F" : wrestler.gender === "M" ? "M" : "—"} ·{" "}
-                  {formatPoints(wrestler.points)} pts
+                  {formatPoints(wrestler.points)} all-time pts
                 </span>
               </strong>
               <button type="button" className={styles.ghostBtn} onClick={() => add(wrestler.id)}>

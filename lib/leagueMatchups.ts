@@ -5,7 +5,12 @@ import {
 import { getEventBroadcastStartMs } from "@/lib/eventBroadcastStart";
 import { createClient } from "@/lib/supabase/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getRosterStintsForLeague, getLeagueScoring, getWrestlerDisplayNamesByIds } from "@/lib/leagues";
+import {
+  getEffectiveLeagueStartDate,
+  getLeagueScoring,
+  getRosterStintsForLeague,
+  getWrestlerDisplayNamesByIds,
+} from "@/lib/leagues";
 import { getPointsForSingleEvent } from "@/lib/scoring/aggregateWrestlerPoints.js";
 import { brandByWrestlerSlugFromRows } from "@/lib/wrestlerBrandLookup";
 import { eventPointsForRosterStint, sumMonthlyBeltPointsForStint } from "@/lib/scoring/rosterStintEventPoints";
@@ -237,7 +242,9 @@ export async function getPointsByOwnerForLeagueForWeek(
     .single();
   if (!league) return {};
 
-  const leagueStart = (league.draft_date || league.start_date) ?? "";
+  const leagueStart = getEffectiveLeagueStartDate(
+    league as { start_date: string | null; draft_date?: string | null; end_date?: string | null; season_slug?: string | null }
+  );
   const weekEndSunday = getWeekEndForWeekStart(weekStartMonday, leagueStart);
   const leagueEnd = league.end_date ?? "";
   const seasonSlug = (league as { season_slug?: string | null }).season_slug ?? null;
@@ -363,7 +370,9 @@ export async function getPointsByOwnerByWrestlerForWeek(
     .single();
   if (!league) return {};
 
-  const leagueStart = (league.draft_date || league.start_date) ?? "";
+  const leagueStart = getEffectiveLeagueStartDate(
+    league as { start_date: string | null; draft_date?: string | null; end_date?: string | null; season_slug?: string | null }
+  );
   const weekEndSunday = getWeekEndForWeekStart(weekStartMonday, leagueStart);
   const leagueEnd = league.end_date ?? "";
   const seasonSlug = (league as { season_slug?: string | null }).season_slug ?? null;
@@ -459,6 +468,11 @@ export type GetLeagueWeeklyMatchupsOptions = {
    * Ignored for combo / default leagues: +15 and Draftastic belt bonuses depend on prior weeks.
    */
   onlyWeekStartMonday?: string | null;
+  /**
+   * Score from this date instead of the league's effective start.
+   * Used to compare the pre-correction window with the corrected one.
+   */
+  scoringStartYmd?: string | null;
 };
 
 /**
@@ -482,7 +496,17 @@ export async function getLeagueWeeklyMatchups(
     .single();
   if (!league) return [];
 
-  const start = (league.draft_date || league.start_date) ?? "";
+  const overrideStart = opts?.scoringStartYmd?.slice(0, 10) ?? "";
+  const start = /^\d{4}-\d{2}-\d{2}$/.test(overrideStart)
+    ? overrideStart
+    : getEffectiveLeagueStartDate(
+        league as {
+          start_date: string | null;
+          draft_date?: string | null;
+          end_date?: string | null;
+          season_slug?: string | null;
+        }
+      );
   const end = league.end_date ?? "";
   if (!start || !end) return [];
 
@@ -887,7 +911,9 @@ export async function getMonthlyBeltBySlugForWeek(
     leagueType === "head_to_head" || leagueType === "combo" || leagueType === null;
   if (!include) return {};
 
-  const start = (league.draft_date || league.start_date) ?? "";
+  const start = getEffectiveLeagueStartDate(
+    league as { start_date: string | null; draft_date?: string | null; end_date?: string | null; season_slug?: string | null }
+  );
   const end = league.end_date ?? "";
   const seasonSlug = (league as { season_slug?: string | null }).season_slug ?? null;
   const useWeeklyBelt = leagueUsesWeeklyPstBeltHold(seasonSlug, leagueType);
@@ -1014,9 +1040,10 @@ export async function getMonthlyBeltBySlugForWeek(
 /** Total bonus points per owner (weekly win +15 and belt +5/+4) for standings. */
 export async function getWeeklyBonusesByOwner(
   leagueId: string,
-  supabaseOverride?: SupabaseClient
+  supabaseOverride?: SupabaseClient,
+  opts?: GetLeagueWeeklyMatchupsOptions
 ): Promise<Record<string, number>> {
-  const matchups = await getLeagueWeeklyMatchups(leagueId, supabaseOverride);
+  const matchups = await getLeagueWeeklyMatchups(leagueId, supabaseOverride, opts);
   const bonuses: Record<string, number> = {};
   for (const m of matchups) {
     if (m.winnerUserId) {
@@ -2013,7 +2040,8 @@ export function getCurrentWeekStart(leagueStart: string, leagueEnd: string): str
 /** Standings points = event points + weekly win (+15) and belt (+5 win / +4 retain) bonuses. */
 export async function getPointsByOwnerForLeagueWithBonuses(
   leagueId: string,
-  supabaseOverride?: SupabaseClient
+  supabaseOverride?: SupabaseClient,
+  opts?: GetLeagueWeeklyMatchupsOptions
 ): Promise<Record<string, number>> {
   const supabase = supabaseOverride ?? (await createClient());
   const { data: league } = await supabase
@@ -2023,7 +2051,9 @@ export async function getPointsByOwnerForLeagueWithBonuses(
     .maybeSingle();
   const leagueType = (league as { league_type?: string | null } | null)?.league_type ?? null;
 
-  const scoring = await getLeagueScoring(leagueId, supabase);
+  const scoring = await getLeagueScoring(leagueId, supabase, {
+    scoringStartYmd: opts?.scoringStartYmd,
+  });
   // Season-overall and pure H2H leagues should use pure event points (no owner matchup bonus points).
   if (
     leagueType === "season_overall" ||
@@ -2033,7 +2063,7 @@ export async function getPointsByOwnerForLeagueWithBonuses(
     return scoring.pointsByOwner ?? {};
   }
 
-  const bonuses = await getWeeklyBonusesByOwner(leagueId, supabase);
+  const bonuses = await getWeeklyBonusesByOwner(leagueId, supabase, opts);
   const base = scoring.pointsByOwner ?? {};
   const out: Record<string, number> = {};
   const allIds = new Set([...Object.keys(base), ...Object.keys(bonuses)]);

@@ -6017,6 +6017,10 @@ body > .site-footer {
   color: rgba(226, 232, 240, 0.95);
 }
 
+.login-nudge-body + .login-nudge-body {
+  margin-top: 12px;
+}
+
 .login-nudge-actions {
   margin-top: 18px;
   display: flex;

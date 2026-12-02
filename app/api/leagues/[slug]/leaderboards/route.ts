@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getLeagueBySlug, getLeagueStandingsMembers } from "@/lib/leagues";
+import { getEffectiveLeagueStartDate, getLeagueBySlug, getLeagueStandingsMembers } from "@/lib/leagues";
 import { getPointsByOwnerForLeagueWithBonuses } from "@/lib/leagueMatchups";
 import { getLeagueHomeLeaderboards } from "@/lib/weeklyLeaderboards";
 import { getAdminClient } from "@/lib/supabase/admin";
@@ -25,7 +25,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
     leagueId: league.id,
     members,
     pointsByUserId,
-    leagueStartYmd: (league.draft_date || league.start_date) ?? null,
+    leagueStartYmd: getEffectiveLeagueStartDate(league),
     leagueEndYmd: league.end_date ?? null,
     leaderboardWeek: raw,
   });

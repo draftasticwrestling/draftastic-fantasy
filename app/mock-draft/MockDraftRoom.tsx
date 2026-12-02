@@ -15,10 +15,13 @@ import {
   formatPickClock,
   formatPoints,
   genderNeeded,
+  MOCK_POINTS_PERIODS,
+  mockPointsForPeriod,
   rosterForTeam,
   type MockBrand,
   type MockDraftWrestler,
   type MockGender,
+  type MockPointsPeriod,
 } from "@/lib/mockDraftEngine";
 import type { SavedMockDraft } from "@/lib/mockDraftStorage";
 import { mockQueueFromBoard } from "./MockDraftQueueBuilder";
@@ -51,13 +54,22 @@ function genderWord(gender: "M" | "F"): string {
   return gender === "F" ? "woman" : "man";
 }
 
+function InjuryMark() {
+  return (
+    <span className={styles.injury} role="img" aria-label="Injured" title="Injured">
+      <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+        <path d="M4 0h2v4h4v2H6v4H4V6H0V4h4z" fill="currentColor" />
+      </svg>
+    </span>
+  );
+}
+
 export function MockDraftRoom({ pool, draft, onChange, onClose }: Props) {
   const [tab, setTab] = useState<Tab>(draft.status === "complete" ? "team" : "players");
   const [query, setQuery] = useState("");
   const [gender, setGender] = useState<"all" | MockGender>("all");
-  const [brands, setBrands] = useState<Set<MockBrand>>(
-    () => new Set(["Raw", "SmackDown", "NXT", "Other"])
-  );
+  const [pointsPeriod, setPointsPeriod] = useState<MockPointsPeriod>("allTime");
+  const [brands, setBrands] = useState<Set<MockBrand>>(() => new Set(["Raw", "SmackDown", "NXT"]));
   const [secondsLeft, setSecondsLeft] = useState(draft.clockSeconds);
   const [menuPick, setMenuPick] = useState<SnakePick | null>(null);
   const [assigningOverall, setAssigningOverall] = useState<number | null>(null);
@@ -106,7 +118,7 @@ export function MockDraftRoom({ pool, draft, onChange, onClose }: Props) {
       const who = pick.teamIndex === userTeam ? "You" : `Team ${pick.teamIndex + 1}`;
       return `${who} drafted ${wrestler.name}`;
     }
-    return "Snake draft · 2026 points";
+    return "Snake draft · all-time points";
   }, [draft.pickIds, snake, byId, userTeam]);
 
   const statusRef = useRef(draft.status);
@@ -286,11 +298,27 @@ export function MockDraftRoom({ pool, draft, onChange, onClose }: Props) {
 
   const drafted = draftedIdSet(draft.pickIds);
   const q = query.trim().toLowerCase();
-  const visible = pool.filter((w) => {
-    if (drafted.has(w.id)) return false;
-    if (gender !== "all" && w.gender !== gender) return false;
-    if (!brands.has(w.brand)) return false;
-    if (q && !w.name.toLowerCase().includes(q)) return false;
+  const ranked = useMemo(() => {
+    return pool
+      .map((wrestler) => ({
+        wrestler,
+        points: mockPointsForPeriod(wrestler, pointsPeriod),
+      }))
+      .sort(
+        (a, b) =>
+          b.points - a.points ||
+          b.wrestler.rating - a.wrestler.rating ||
+          a.wrestler.name.localeCompare(b.wrestler.name)
+      )
+      .map((row, index) => ({ ...row, rank: index + 1 }));
+  }, [pool, pointsPeriod]);
+  const pointsById = useMemo(() => new Map(ranked.map((row) => [row.wrestler.id, row.points])), [ranked]);
+  const visible = ranked.filter((row) => {
+    const wrestler = row.wrestler;
+    if (drafted.has(wrestler.id)) return false;
+    if (gender !== "all" && wrestler.gender !== gender) return false;
+    if (!brands.has(wrestler.brand)) return false;
+    if (q && !wrestler.name.toLowerCase().includes(q)) return false;
     return true;
   });
 
@@ -345,10 +373,10 @@ export function MockDraftRoom({ pool, draft, onChange, onClose }: Props) {
 
       {draft.autopick && draft.status === "drafting" ? (
         <div className={styles.autoBanner}>
-          <span>You are on auto-pick.</span>
-          <button type="button" onClick={() => onChange({ ...draft, autopick: false })}>
-            Turn off
-          </button>
+          <span>
+            Auto-pick is on for the rest of this draft. It uses your queue, then the All-time Big Board. Turn it off to
+            pick yourself.
+          </span>
         </div>
       ) : null}
 
@@ -386,7 +414,7 @@ export function MockDraftRoom({ pool, draft, onChange, onClose }: Props) {
                         <span className={styles.cellPick}>{label}</span>
                         <span className={styles.cellName}>{wrestler.name}</span>
                         <span className={styles.cellMeta}>
-                          {BRAND_SHORT[wrestler.brand]} · {formatPoints(wrestler.points)}
+                          {BRAND_SHORT[wrestler.brand]} · {formatPoints(pointsById.get(wrestler.id) ?? 0)}
                         </span>
                       </>
                     ) : isCurrent ? (
@@ -436,8 +464,8 @@ export function MockDraftRoom({ pool, draft, onChange, onClose }: Props) {
           <div className={styles.tabs} role="tablist">
             {(
               [
-                ["players", "Players"],
-                ["queue", "Queue"],
+                ["players", "Wrestlers"],
+                ["queue", "Big Board"],
                 ["team", "Team"],
               ] as const
             ).map(([id, label]) => (
@@ -450,13 +478,24 @@ export function MockDraftRoom({ pool, draft, onChange, onClose }: Props) {
                 onClick={() => setTab(id)}
               >
                 {label}
-                {id === "queue" && draft.queue.length > 0 ? ` ${draft.queue.length}` : ""}
               </button>
             ))}
           </div>
           <div className={styles.dockBody} role="tabpanel">
             {tab === "players" ? (
               <>
+                <select
+                  className={styles.search}
+                  value={pointsPeriod}
+                  onChange={(event) => setPointsPeriod(event.target.value as MockPointsPeriod)}
+                  aria-label="Points period"
+                >
+                  {MOCK_POINTS_PERIODS.map((period) => (
+                    <option key={period.id} value={period.id}>
+                      {period.label}
+                    </option>
+                  ))}
+                </select>
                 <input
                   className={styles.search}
                   value={query}
@@ -513,7 +552,8 @@ export function MockDraftRoom({ pool, draft, onChange, onClose }: Props) {
                     This pick needs a {genderWord((assignPick ? assignNeed : need) as "M" | "F")} to meet the roster minimum.
                   </p>
                 ) : null}
-                {visible.map((w) => {
+                {visible.map((row) => {
+                  const w = row.wrestler;
                   const slotNeed = assignPick ? assignNeed : need;
                   const choosing = Boolean(assignPick) || myTurn;
                   const blocked = Boolean(slotNeed && w.gender !== slotNeed);
@@ -531,24 +571,22 @@ export function MockDraftRoom({ pool, draft, onChange, onClose }: Props) {
                         <span className={styles.playerName}>
                           <WrestlerHeadshotImage src={w.imageUrl} alt="" width={32} height={32} />
                           {w.name}
-                          {w.injured ? (
-                            <span className={styles.injury} role="img" aria-label="Injured">
-                              +
-                            </span>
-                          ) : null}
+                          {w.injured ? <InjuryMark /> : null}
                         </span>
                         <span className={styles.playerMeta}>
                           {BRAND_SHORT[w.brand]} · {w.gender === "F" ? "F" : w.gender === "M" ? "M" : "—"} ·{" "}
-                          {formatPoints(w.points)} pts
+                          {formatPoints(row.points)} pts
                         </span>
                       </div>
                       <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
-                        <span className={styles.rank}>{w.rank}</span>
+                        <span className={styles.rank}>{row.rank}</span>
                         <button
                           type="button"
                           className={styles.queueBtn}
                           data-on={queueIds.has(w.id) ? "true" : "false"}
-                          aria-label={queueIds.has(w.id) ? `Remove ${w.name} from queue` : `Add ${w.name} to queue`}
+                          aria-label={
+                            queueIds.has(w.id) ? `Remove ${w.name} from Big Board` : `Add ${w.name} to Big Board`
+                          }
                           onClick={() => toggleQueue(w.id)}
                         >
                           {queueIds.has(w.id) ? "✓" : "+"}
@@ -564,17 +602,29 @@ export function MockDraftRoom({ pool, draft, onChange, onClose }: Props) {
             {tab === "queue" ? (
               <>
                 <p className={styles.hint}>
-                  Your priority list. Auto-pick and the clock take the next wrestler still available here. When this list runs out, they use the All-time Big Board.
+                  Your Big Board. Draft from this list on your turn. Auto-pick uses it and skips anyone who is injured.
                 </p>
-                {draft.queue.length === 0 ? <p className={styles.emptyNote}>Your queue is empty.</p> : null}
+                {draft.queue.length === 0 ? <p className={styles.emptyNote}>Your Big Board is empty.</p> : null}
                 {draft.queue.map((id, queueIndex) => {
                   const wrestler = byId.get(id);
                   const taken = drafted.has(id);
+                  const slotNeed = assignPick ? assignNeed : need;
+                  const choosing = Boolean(assignPick) || myTurn;
+                  const blocked = Boolean(slotNeed && wrestler && wrestler.gender !== slotNeed);
                   return (
                     <div key={id} className={styles.queueRow}>
                       <span className={styles.pickNo}>{queueIndex + 1}</span>
+                      <button
+                        type="button"
+                        className={styles.draftBtn}
+                        disabled={!choosing || taken || blocked || !wrestler}
+                        onClick={() => draftWrestler(id)}
+                      >
+                        Draft
+                      </button>
                       <strong>
                         {wrestler?.name ?? id}
+                        {wrestler?.injured ? <InjuryMark /> : null}
                         {taken ? " · drafted" : ""}
                       </strong>
                       <div className={styles.iconBtns}>
@@ -584,7 +634,7 @@ export function MockDraftRoom({ pool, draft, onChange, onClose }: Props) {
                         <button type="button" aria-label="Move down" onClick={() => moveQueue(id, 1)}>
                           ↓
                         </button>
-                        <button type="button" aria-label="Remove from queue" onClick={() => toggleQueue(id)}>
+                        <button type="button" aria-label="Remove from Big Board" onClick={() => toggleQueue(id)}>
                           ×
                         </button>
                       </div>
@@ -620,7 +670,7 @@ export function MockDraftRoom({ pool, draft, onChange, onClose }: Props) {
                           <span className={styles.teamName}>
                             <strong>{wrestler.name}</strong>
                             <span className={styles.playerMeta}>
-                              {BRAND_SHORT[wrestler.brand]} · {formatPoints(wrestler.points)} pts
+                              {BRAND_SHORT[wrestler.brand]} · {formatPoints(pointsById.get(wrestler.id) ?? 0)} pts
                             </span>
                           </span>
                         </>

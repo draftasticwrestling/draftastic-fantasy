@@ -1,7 +1,13 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getServerAuth } from "@/lib/supabase/serverAuth";
-import { getLeagueBySlug, getLeagueMembers, getLeagueStandingsMembers, getRostersForLeague } from "@/lib/leagues";
+import {
+  getEffectiveLeagueStartDate,
+  getLeagueBySlug,
+  getLeagueMembers,
+  getLeagueStandingsMembers,
+  getRostersForLeague,
+} from "@/lib/leagues";
 import {
   computeMatchupWltByUserId,
   getLeagueWeeklyMatchups,
@@ -228,7 +234,7 @@ export default async function LeagueDetailPage({ params, searchParams }: Props) 
     );
     if (isHeadToHeadHomeStandings) {
       const weeklyMatchups = await getLeagueWeeklyMatchups(league.id);
-      const weekStarts = getWeeksInRange((league.draft_date || league.start_date) ?? "", league.end_date ?? "");
+      const weekStarts = getWeeksInRange(getEffectiveLeagueStartDate(league), league.end_date ?? "");
       const seededMemberUserIds = await getXpSeededMemberUserIds(standingsMembers.map((m) => m.user_id));
       const maxTeamsCap = league.max_teams ?? null;
       const draftStatusVal = league.draft_status ?? null;
@@ -295,7 +301,7 @@ export default async function LeagueDetailPage({ params, searchParams }: Props) 
           leagueId: league.id,
           members: membersByPoints,
           pointsByUserId,
-          leagueStartYmd: (league.draft_date || league.start_date) ?? null,
+          leagueStartYmd: getEffectiveLeagueStartDate(league),
           leagueEndYmd: league.end_date ?? null,
           leaderboardWeek: leaderboardWeekParam,
         })

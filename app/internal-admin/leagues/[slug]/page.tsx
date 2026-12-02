@@ -13,7 +13,7 @@ import {
   getWeeksInRange,
   getXpSeededMemberUserIds,
 } from "@/lib/leagueMatchups";
-import type { LeagueMember } from "@/lib/leagues";
+import { getEffectiveLeagueStartDate, type LeagueMember } from "@/lib/leagues";
 import {
   isBeatTheFoundersLeagueSlug,
   salaryCapHeadToHeadBreaksTiesWithSeasonPoints,
@@ -193,7 +193,15 @@ export default async function InternalAdminLeagueDetailPage({
     ]);
     const pointsByUserId = pointsByOwner ?? {};
     const isHeadToHeadRecordStandings = leagueUsesHeadToHeadRecords(league.league_type);
-    const weekStarts = getWeeksInRange((league.draft_date || league.start_date) ?? "", league.end_date ?? "");
+    const weekStarts = getWeeksInRange(
+      getEffectiveLeagueStartDate({
+        start_date: league.start_date,
+        draft_date: league.draft_date,
+        end_date: league.end_date,
+        season_slug: league.season_slug,
+      }),
+      league.end_date ?? ""
+    );
     const seededMemberUserIds = await getXpSeededMemberUserIds(memberUserIds, admin);
     const membersMapped: LeagueMember[] = members.map((m) => ({
       id: `lm-${league.id}-${m.user_id}`,

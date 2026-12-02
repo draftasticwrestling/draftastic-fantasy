@@ -10,6 +10,8 @@ type Nudge = {
   key: string;
   title: string;
   body: string;
+  paragraphs?: string[];
+  kicker?: string;
   primaryCta: { label: string; href: string } | null;
   secondaryCta: { label: string; href: string } | null;
   /** From server: `once` = one time ever. `login` = again on the next sign-in. Default once per day. */
@@ -158,10 +160,18 @@ export default function LoginNudges() {
       <div className="login-nudge-card">
         <div className="login-nudge-header">
           <img src={siteLogoHref()} alt="" className="login-nudge-logo" />
-          <p className="login-nudge-kicker">Draftastic reminder</p>
+          <p className="login-nudge-kicker">{current.kicker?.trim() || "Draftastic reminder"}</p>
         </div>
         <h2 className="login-nudge-title">{current.title}</h2>
-        <p className="login-nudge-body">{current.body}</p>
+        {current.paragraphs && current.paragraphs.length > 0 ? (
+          current.paragraphs.map((paragraph, paragraphIndex) => (
+            <p key={`${current.key}-${paragraphIndex}`} className="login-nudge-body">
+              {paragraph}
+            </p>
+          ))
+        ) : (
+          <p className="login-nudge-body">{current.body}</p>
+        )}
         <div className="login-nudge-actions">
           <div className="login-nudge-cta-row">
             {current.primaryCta ? (

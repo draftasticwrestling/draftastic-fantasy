@@ -3,19 +3,20 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { EVENT_STATUSES_FOR_SCORING } from "@/lib/eventsScoring";
-import {
-  isDraftableWrestlerForDraftTesting,
-  normalizeWrestlerRowFromApi,
-} from "@/lib/leagueDraft";
+import { isLiveDraftBoardWrestler, normalizeWrestlerRowFromApi } from "@/lib/leagueDraft";
+import { ROAD_TO_WAR_GAMES_2026 } from "@/lib/leagueSeasons";
+import { addDaysYmd } from "@/lib/salaryCapMonthlyPricing";
+import { getCivilYmdInPst } from "@/lib/pstCivilTime";
 import { aggregateWrestlerPoints } from "@/lib/scoring/aggregateWrestlerPoints.js";
 import { brandByWrestlerSlugFromRows } from "@/lib/wrestlerBrandLookup";
 import { genderFilterKey } from "@/lib/wrestlerGenderFilter";
-import type { MockBrand, MockDraftWrestler, MockGender } from "@/lib/mockDraftEngine";
+import type { MockBrand, MockDraftWrestler, MockGender, MockPointsPeriod } from "@/lib/mockDraftEngine";
 
 /**
  * One cached roster payload for the practice draft.
- * Points come from wrestler_stats_cache so this path does not scan events.matches
- * on the happy path. The draft room never calls back — picks stay in the browser.
+ * Point periods match the live draft room: all-time, last 90 days, last season,
+ * 2026, and 2025, scored from the same event windows. The room never calls back —
+ * picks stay in the browser.
  */
 const MOCK_POOL_REVALIDATE_SECONDS = 1800;
 
@@ -47,12 +48,25 @@ type WrestlerSource = {
   brand: string | null;
   imageUrl: string | null;
   status: string | null;
+  rating: number;
 };
+
+type PointBuckets = Record<MockPointsPeriod, number>;
+
+function emptyBuckets(): PointBuckets {
+  return { allTime: 0, ninetyDay: 0, lastSeason: 0, y2026: 0, y2025: 0 };
+}
+
+function readRating(row: Record<string, unknown>): number {
+  const raw = row["2K26 rating"] ?? row["2K25 rating"];
+  const rating = Number(raw ?? 0);
+  return Number.isFinite(rating) ? rating : 0;
+}
 
 async function loadWrestlerRows(supabase: SupabaseClient): Promise<WrestlerSource[]> {
   const full = await supabase
     .from("wrestlers")
-    .select('id, name, gender, brand, image_url, "Status", "Classification"')
+    .select('id, name, gender, brand, image_url, "Status", "Classification", "2K26 rating", "2K25 rating"')
     .order("name", { ascending: true });
 
   const data = !full.error ? full.data : null;
@@ -72,13 +86,17 @@ async function loadWrestlerRows(supabase: SupabaseClient): Promise<WrestlerSourc
     const id = normalized.id ?? (record.id != null ? String(record.id) : "");
     const name = record.name != null ? String(record.name).trim() : "";
     if (!id || !name) return [];
+    const brand = normalized.brand ?? (record.brand != null ? String(record.brand) : null);
     if (
-      !isDraftableWrestlerForDraftTesting({
-        id,
-        status: normalized.status,
-        classification: normalized.classification,
-        brand: normalized.brand ?? (record.brand != null ? String(record.brand) : undefined),
-      })
+      !isLiveDraftBoardWrestler(
+        {
+          id,
+          status: normalized.status,
+          classification: normalized.classification,
+          brand,
+        },
+        { includeNxt: true }
+      )
     ) {
       return [];
     }
@@ -87,53 +105,88 @@ async function loadWrestlerRows(supabase: SupabaseClient): Promise<WrestlerSourc
         id,
         name,
         gender: record.gender != null ? String(record.gender) : null,
-        brand: record.brand != null ? String(record.brand) : null,
+        brand,
         imageUrl: record.image_url != null && record.image_url !== "" ? String(record.image_url) : null,
         status: normalized.status ?? null,
+        rating: readRating(record),
       },
     ];
   });
 }
 
+function pointTotal(row: { rsPoints?: number; plePoints?: number; beltPoints?: number } | undefined): number {
+  return (row?.rsPoints ?? 0) + (row?.plePoints ?? 0) + (row?.beltPoints ?? 0);
+}
+
+type ScoredEvent = { id: string; name: string; date: string; matches?: object[] };
+
 async function pointsByWrestlerId(
   supabase: SupabaseClient,
   wrestlers: WrestlerSource[]
-): Promise<Map<string, number>> {
-  const points = new Map<string, number>();
-  const { data, error } = await supabase
-    .from("wrestler_stats_cache")
-    .select("wrestler_id, total_points")
-    .eq("season_key", "2026");
-
-  if (!error && data && data.length > 0) {
-    for (const row of data) {
-      const id = row.wrestler_id != null ? String(row.wrestler_id) : "";
-      if (!id) continue;
-      points.set(id, Number(row.total_points ?? 0));
+): Promise<Map<string, PointBuckets>> {
+  const buckets = new Map<string, PointBuckets>();
+  const bucketFor = (id: string) => {
+    let row = buckets.get(id);
+    if (!row) {
+      row = emptyBuckets();
+      buckets.set(id, row);
     }
-    return points;
+    return row;
+  };
+
+  const todayYmd = getCivilYmdInPst(Date.now());
+  const ninetyFrom = addDaysYmd(todayYmd, -90);
+  const [eventsAll, events2025, events2026] = await Promise.all([
+    supabase
+      .from("events")
+      .select("id, name, date, matches")
+      .in("status", [...EVENT_STATUSES_FOR_SCORING])
+      .gte("date", "2020-01-01")
+      .order("date", { ascending: true })
+      .limit(10000),
+    supabase
+      .from("events")
+      .select("id, name, date, matches")
+      .in("status", [...EVENT_STATUSES_FOR_SCORING])
+      .gte("date", "2025-01-01")
+      .lte("date", "2025-12-31")
+      .order("date", { ascending: true }),
+    supabase
+      .from("events")
+      .select("id, name, date, matches")
+      .in("status", [...EVENT_STATUSES_FOR_SCORING])
+      .gte("date", "2026-01-01")
+      .order("date", { ascending: true }),
+  ]);
+
+  const brandBySlug = brandByWrestlerSlugFromRows(wrestlers.map((w) => ({ id: w.id, brand: w.brand })));
+  const cast = (data: unknown): ScoredEvent[] => (Array.isArray(data) ? (data as ScoredEvent[]) : []);
+  const yearEvents = [...cast(events2025.data), ...cast(events2026.data)];
+  const inWindow = (fromYmd: string, toYmd: string) =>
+    yearEvents.filter((event) => {
+      const ymd = String(event.date).slice(0, 10);
+      return ymd >= fromYmd && ymd <= toYmd;
+    });
+  const applyWindow = (period: MockPointsPeriod, events: ScoredEvent[]) => {
+    const aggregated = aggregateWrestlerPoints(events, brandBySlug) as Record<
+      string,
+      { rsPoints: number; plePoints: number; beltPoints: number }
+    >;
+    for (const [id, row] of Object.entries(aggregated)) {
+      bucketFor(id)[period] = pointTotal(row);
+    }
+  };
+  if (!eventsAll.error) applyWindow("allTime", cast(eventsAll.data));
+  if (!events2026.error) applyWindow("y2026", cast(events2026.data));
+  if (!events2025.error) applyWindow("y2025", cast(events2025.data));
+  if (!events2025.error && !events2026.error) {
+    applyWindow("ninetyDay", inWindow(ninetyFrom, todayYmd));
+    applyWindow(
+      "lastSeason",
+      inWindow(ROAD_TO_WAR_GAMES_2026.season_start_ymd, ROAD_TO_WAR_GAMES_2026.season_end_ymd)
+    );
   }
-
-  const { data: events } = await supabase
-    .from("events")
-    .select("id, name, date, matches")
-    .in("status", [...EVENT_STATUSES_FOR_SCORING])
-    .gte("date", "2026-01-01")
-    .lte("date", "2026-12-31")
-    .order("date", { ascending: true });
-
-  const brandBySlug = brandByWrestlerSlugFromRows(
-    wrestlers.map((w) => ({ id: w.id, brand: w.brand }))
-  );
-  const aggregated = aggregateWrestlerPoints(
-    (events ?? []) as { id: string; name: string; date: string; matches?: object[] }[],
-    brandBySlug
-  ) as Record<string, { rsPoints: number; plePoints: number; beltPoints: number }>;
-
-  for (const [id, row] of Object.entries(aggregated)) {
-    points.set(id, (row.rsPoints ?? 0) + (row.plePoints ?? 0) + (row.beltPoints ?? 0));
-  }
-  return points;
+  return buckets;
 }
 
 async function loadMockDraftPool(): Promise<MockDraftWrestler[]> {
@@ -143,17 +196,22 @@ async function loadMockDraftPool(): Promise<MockDraftWrestler[]> {
   const wrestlers = await loadWrestlerRows(supabase);
   const points = await pointsByWrestlerId(supabase, wrestlers);
   const ranked: MockDraftWrestler[] = wrestlers
-    .map((w) => ({
-      id: w.id,
-      name: w.name,
-      gender: genderFilterKey(w) as MockGender,
-      brand: mockBrand(w.brand),
-      imageUrl: w.imageUrl,
-      injured: isInjured(w.status),
-      points: points.get(w.id) ?? 0,
-      rank: 0,
-    }))
-    .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+    .map((w) => {
+      const pointsByPeriod = points.get(w.id) ?? emptyBuckets();
+      return {
+        id: w.id,
+        name: w.name,
+        gender: genderFilterKey(w) as MockGender,
+        brand: mockBrand(w.brand),
+        imageUrl: w.imageUrl,
+        injured: isInjured(w.status),
+        points: pointsByPeriod.allTime,
+        pointsByPeriod,
+        rating: w.rating,
+        rank: 0,
+      };
+    })
+    .sort((a, b) => b.points - a.points || b.rating - a.rating || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 
   ranked.forEach((w, i) => {
     w.rank = i + 1;
@@ -161,6 +219,6 @@ async function loadMockDraftPool(): Promise<MockDraftWrestler[]> {
   return ranked;
 }
 
-export const getMockDraftPool = unstable_cache(loadMockDraftPool, ["mock-draft-pool-v1"], {
+export const getMockDraftPool = unstable_cache(loadMockDraftPool, ["mock-draft-pool-v2"], {
   revalidate: MOCK_POOL_REVALIDATE_SECONDS,
 });

@@ -216,7 +216,7 @@ export function MockDraftApp({ pool }: Props) {
       <section className={styles.setup}>
         <div className={styles.queueHeader}>
           <div>
-            <h2>Your queue</h2>
+            <h2>Your Big Board</h2>
             <p className={styles.hint}>
               Start from a Big Board, or build your own list. Auto-pick and the clock use this order first, then the
               All-time Big Board when it runs out. Change the order and it becomes your list.

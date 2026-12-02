@@ -18,7 +18,7 @@ import {
 import { awardWeeklyHighScoreXp } from "@/lib/xp/seasonAwards";
 import { refreshFantasyPointsTiersForUser } from "@/lib/xp/refreshFantasyPointsTiers";
 import { assignCompetitionRanks } from "@/lib/leaderboardRanks";
-import type { LeagueMember } from "@/lib/leagues";
+import { getEffectiveLeagueStartDate, type LeagueMember } from "@/lib/leagues";
 
 export type WeeklyLeaderboardRow = {
   userId: string;
@@ -143,7 +143,7 @@ export async function processWeeklyXpAndLeaderboards(
 
   const { data: leagues, error: leaguesErr } = await admin
     .from("leagues")
-    .select("id, start_date, draft_date, end_date, is_archived, draft_status")
+    .select("id, start_date, draft_date, end_date, season_slug, is_archived, draft_status")
     .eq("is_archived", false)
     .eq("draft_status", "completed");
   if (leaguesErr) {
@@ -165,8 +165,14 @@ export async function processWeeklyXpAndLeaderboards(
       start_date?: string | null;
       draft_date?: string | null;
       end_date?: string | null;
+      season_slug?: string | null;
     };
-    const leagueStart = String((league.draft_date || league.start_date || "")).slice(0, 10);
+    const leagueStart = getEffectiveLeagueStartDate({
+      start_date: league.start_date ?? null,
+      draft_date: league.draft_date ?? null,
+      end_date: league.end_date ?? null,
+      season_slug: league.season_slug ?? null,
+    });
     const leagueEnd = String(league.end_date || "").slice(0, 10);
     if (!leagueStart || weekEnd < leagueStart || (leagueEnd && weekStart > leagueEnd)) {
       skippedLeagues += 1;

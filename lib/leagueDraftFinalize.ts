@@ -36,7 +36,7 @@ export async function lockRoadToWarGamesLeagueOnApproval(
   if (!admin) return;
   const { data: league } = await admin
     .from("leagues")
-    .select("season_slug, league_type")
+    .select("season_slug, league_type, start_date")
     .eq("id", leagueId)
     .maybeSingle();
   const seasonSlug = (league as { season_slug?: string | null } | null)?.season_slug ?? null;
@@ -61,6 +61,12 @@ export async function lockRoadToWarGamesLeagueOnApproval(
   } else {
     const nextEvent = await getNextWweEventDateOnOrAfter(admin as AdminClient, approvalYmd);
     if (nextEvent) scoringStartYmd = nextEvent;
+  }
+  // The stored start_date is the season window. Approval may move a league later
+  // (it drafted after the season opened) and must not move it earlier.
+  const seasonStart = String((league as { start_date?: string | null } | null)?.start_date ?? "").slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(seasonStart) && scoringStartYmd < seasonStart) {
+    scoringStartYmd = seasonStart;
   }
 
   const update: Record<string, unknown> = {

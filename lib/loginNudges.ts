@@ -21,6 +21,7 @@ import { getAdminClient } from "@/lib/supabase/admin";
 import { getIsSiteAdmin } from "@/lib/auth/siteAdmin";
 import { hasAdequateAutopickDraftPreferences } from "@/lib/draftBigBoards";
 import { isRoadToWarGamesSeasonSlug } from "@/lib/leagueStructure";
+import { scoringStartCorrectionNudges } from "@/lib/scoringStartCorrectionNotice";
 
 export type LoginNudgeKey = "missing_draft_prefs" | "no_league_joined" | "pending_league_setup";
 
@@ -28,7 +29,8 @@ export type LoginNudgeKey = "missing_draft_prefs" | "no_league_joined" | "pendin
 export type DynamicLoginNudgeKey =
   | "salary_cap_budget_remaining"
   | "drafts_ready_for_review"
-  | "beat_the_founders_invite";
+  | "beat_the_founders_invite"
+  | `scoring_start_correction:${string}`;
 
 export type LoginNudgeConfig = {
   nudge_key: LoginNudgeKey;
@@ -45,6 +47,10 @@ export type UserLoginNudge = {
   key: LoginNudgeKey | DynamicLoginNudgeKey;
   title: string;
   body: string;
+  /** When set, the popup renders these instead of the single body string. */
+  paragraphs?: string[];
+  /** Replaces the default "Draftastic reminder" label. */
+  kicker?: string;
   primaryCta: { label: string; href: string } | null;
   secondaryCta: { label: string; href: string } | null;
   /** `once` = dismiss forever. `login` = again on the next sign-in. Default daily cap. */
@@ -173,7 +179,7 @@ export async function getLoginNudgesForCurrentUser(): Promise<UserLoginNudge[]> 
   const primary = await supabase
     .from("league_members")
     .select(
-      "league_id, placement_status, onboarding_completed_at, leagues!inner(slug, name, draft_status, is_archived, league_type, season_slug, visibility_type, draft_type, include_nxt)"
+      "league_id, placement_status, onboarding_completed_at, leagues!inner(slug, name, draft_status, is_archived, league_type, season_slug, visibility_type, draft_type, include_nxt, start_date, end_date, draft_date, max_teams)"
     )
     .eq("user_id", user.id);
   if (!primary.error) {
@@ -183,7 +189,7 @@ export async function getLoginNudgesForCurrentUser(): Promise<UserLoginNudge[]> 
     const fallback = await supabase
       .from("league_members")
       .select(
-        "league_id, onboarding_completed_at, leagues!inner(slug, name, draft_status, league_type, season_slug, visibility_type, draft_type, include_nxt)"
+        "league_id, onboarding_completed_at, leagues!inner(slug, name, draft_status, league_type, season_slug, visibility_type, draft_type, include_nxt, start_date, end_date, draft_date, max_teams)"
       )
       .eq("user_id", user.id);
     if (!fallback.error) {
@@ -211,6 +217,10 @@ export async function getLoginNudgesForCurrentUser(): Promise<UserLoginNudge[]> 
       visibility_type?: string | null;
       draft_type?: string | null;
       include_nxt?: boolean | null;
+      start_date?: string | null;
+      end_date?: string | null;
+      draft_date?: string | null;
+      max_teams?: number | null;
     } | null;
   }>;
   /** Leagues where the draft is not fully finished — prefs still matter (excludes completed + ready_for_review). */
@@ -513,6 +523,9 @@ export async function getLoginNudgesForCurrentUser(): Promise<UserLoginNudge[]> 
       }
     }
   }
+
+  const scoringCorrections = await scoringStartCorrectionNudges(supabase, user.id, leagueRows);
+  nudges.unshift(...scoringCorrections);
 
   return nudges;
 }

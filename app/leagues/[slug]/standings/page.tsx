@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getLeagueBySlug, getLeagueStandingsMembers } from "@/lib/leagues";
+import { getEffectiveLeagueStartDate, getLeagueBySlug, getLeagueStandingsMembers } from "@/lib/leagues";
 import {
   computeMatchupWltByUserId,
   getLeagueWeeklyMatchups,
@@ -55,7 +55,7 @@ export default async function StandingsPage({
     league.league_type,
     league.slug
   );
-  const weekStarts = getWeeksInRange((league.draft_date || league.start_date) ?? "", league.end_date ?? "");
+  const weekStarts = getWeeksInRange(getEffectiveLeagueStartDate(league), league.end_date ?? "");
   const seededMemberUserIds = await getXpSeededMemberUserIds(members.map((m) => m.user_id));
   const memberUserIds = members.map((m) => m.user_id);
   const wltByUserId = isHeadToHeadRecordStandings
