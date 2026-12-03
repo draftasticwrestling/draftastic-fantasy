@@ -931,13 +931,6 @@ export async function updateLeagueMemberFactionInfo(
     .select("team_name")
     .maybeSingle();
 
-  if (!error && !data) {
-    return { error: "Faction name could not be saved." };
-  }
-  if (!error && validatedName.value && data.team_name !== validatedName.value) {
-    return { error: "Faction name could not be saved." };
-  }
-
   if (error) {
     const msg = error.message ?? "";
     if (msg.includes("faction_emoji") && (msg.includes("schema cache") || msg.includes("column"))) {
@@ -953,6 +946,9 @@ export async function updateLeagueMemberFactionInfo(
       };
     }
     return { error: msg };
+  }
+  if (!data || (validatedName.value && data.team_name !== validatedName.value)) {
+    return { error: "Faction name could not be saved." };
   }
   return {};
 }
