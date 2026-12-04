@@ -22,6 +22,11 @@ const NAV = [
     match: (p: string) => p.startsWith("/internal-admin/engagement"),
   },
   {
+    href: "/internal-admin/site-issues",
+    label: "Site issues",
+    match: (p: string) => p.startsWith("/internal-admin/site-issues"),
+  },
+  {
     href: "/internal-admin/weekly-leaderboards",
     label: "Weekly XP",
     match: (p: string) => p.startsWith("/internal-admin/weekly-leaderboards"),

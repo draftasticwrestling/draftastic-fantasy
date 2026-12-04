@@ -9,6 +9,7 @@ import type { User } from "@supabase/supabase-js";
 import type { Profile } from "@/lib/profiles";
 import { siteLogoHref } from "@/lib/siteLogo";
 import { computeFantasyHomeHref, getLeagueSlugFromPath } from "@/lib/fantasyHomeHref";
+import { LAST_LEAGUE_STORAGE_KEY, rememberLastLeague, writeLastLeagueCookie } from "@/lib/lastLeagueCookie";
 import { pleDefaultHref, pleHrefForEntry, pleNavEntriesForLeagueWindow, type PleNavEntry } from "@/lib/pleLeagueMenu";
 import { leagueShowsMatchupsInNav } from "@/lib/leagueNavVisibility";
 import { leagueUsesSalaryCap, ROAD_TO_SUMMERSLAM_SEASON_SLUG } from "@/lib/leagueStructure";
@@ -18,10 +19,34 @@ import { PLAY_PATH } from "@/lib/playFunnel";
 import { mergeAnonymousHowItWorksViewIfNeeded } from "@/lib/client/howItWorksEngagement";
 import { isPastEndOfDayPst } from "@/lib/pstCivilTime";
 
-const LAST_LEAGUE_KEY = "draftastic_last_league_slug";
+const LAST_LEAGUE_KEY = LAST_LEAGUE_STORAGE_KEY;
 
 /** Show NEW above Leaderboards through end of day PT (~one month from launch). */
 const LEADERBOARDS_NAV_NEW_UNTIL_YMD = "2026-09-02";
+
+/** Exact match for Home; prefix match for every other destination. */
+function rememberLastLeagueForMyLeagues() {
+  try {
+    const last = localStorage.getItem(LAST_LEAGUE_KEY);
+    if (last) writeLastLeagueCookie(last);
+  } catch {
+    /* ignore */
+  }
+}
+
+function pathIsActive(pathname: string, href: string): boolean {
+  return href === "/"
+    ? pathname === "/"
+    : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function mobileNavLinkClass(pathname: string, href: string): string {
+  return `nav-mobile-panel-link${pathIsActive(pathname, href) ? " is-active" : ""}`;
+}
+
+function headerNavLinkClass(pathname: string, href: string): string {
+  return `nav-top-link${pathIsActive(pathname, href) ? " is-active" : ""}`;
+}
 
 function LeaderboardsNavLabel({ stacked, showNew }: { stacked?: boolean; showNew: boolean }) {
   if (!showNew) return <>Leaderboards</>;
@@ -47,7 +72,7 @@ type LeagueItem = {
 
 type MobileLeagueSectionKey = "league" | "my-team" | "wrestlers" | "matchups" | "ple" | "draft" | "gm-tools";
 
-/** Grouped admin menu: portal vs internal tools (flat list for mobile order). */
+/** Admin destinations shown in the header menu. Mock Draft stays in the public Play links. */
 const ADMIN_MENU_SECTIONS: readonly {
   title: string;
   links: readonly { href: string; label: string; primary?: boolean }[];
@@ -55,13 +80,6 @@ const ADMIN_MENU_SECTIONS: readonly {
   {
     title: "Admin portal",
     links: [{ href: "/internal-admin", label: "Site admin", primary: true }],
-  },
-  {
-    title: "Tools",
-    links: [
-      { href: "/mock-draft", label: "Mock draft" },
-      { href: "/internal-admin/draft-testing", label: "Draft testing" },
-    ],
   },
 ] as const;
 
@@ -257,7 +275,7 @@ export default function Nav() {
     if (slugFromPath) {
       setLastVisitedSlug(slugFromPath);
       try {
-        localStorage.setItem(LAST_LEAGUE_KEY, slugFromPath);
+        rememberLastLeague(slugFromPath);
       } catch {
         /* ignore */
       }
@@ -444,6 +462,20 @@ export default function Nav() {
 
   const closeMobileMenu = () => setMobileMenuOpen(false);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [mobileMenuOpen]);
+
   const fantasyMobileTab = currentLeagueSlug
     ? getFantasyMobilePrimaryTab(pathname, currentLeagueSlug, { showMatchupsInTopNav })
     : null;
@@ -455,92 +487,34 @@ export default function Nav() {
   return (
     <>
       <header className="nav-header" ref={mobileMenuRef}>
-        <Link href="/" className="nav-header-brand-wrap">
-          <img src={siteLogoHref()} alt="" className="nav-header-logo" />
-          <span className="nav-header-brand nav-header-brand-full">Draftastic Pro Wrestling</span>
-          <span className="nav-header-brand nav-header-brand-short" aria-hidden>Draftastic</span>
-        </Link>
-
-        <nav className="nav-top-links nav-top-links-desk" aria-label="Site">
-          <Link href="/news" className="nav-top-link">News</Link>
-          <Link href="/event-results" className="nav-top-link">Results</Link>
-          <Link href="/wrestlers" className="nav-top-link">Wrestlers</Link>
-          <Link
-            href="/leaderboards"
-            className="nav-top-link"
-            aria-label={showLeaderboardsNew ? "Leaderboards, new" : undefined}
-          >
-            <LeaderboardsNavLabel stacked showNew={showLeaderboardsNew} />
+        <div className="nav-header-bar">
+          <Link href="/" className="nav-header-brand-wrap">
+            <img src={siteLogoHref()} alt="" className="nav-header-logo" />
+            <span className="nav-header-brand nav-header-brand-full">Draftastic Pro Wrestling</span>
+            <span className="nav-header-brand nav-header-brand-short" aria-hidden>Draftastic</span>
           </Link>
-          <Link href="/faq" className="nav-top-link">FAQ</Link>
-          <Link href="/about-us" className="nav-top-link">About Us</Link>
-        </nav>
 
-        <button
-          type="button"
-          className="nav-mobile-menu-btn"
-          onClick={() => setMobileMenuOpen((o) => !o)}
-          aria-expanded={mobileMenuOpen}
-          aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
-        >
-          <svg className="nav-mobile-menu-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-            <line x1="3" y1="6" x2="21" y2="6" />
-            <line x1="3" y1="12" x2="21" y2="12" />
-            <line x1="3" y1="18" x2="21" y2="18" />
-          </svg>
-        </button>
+          <nav className="nav-top-links nav-top-links-desk" aria-label="Site">
+            <Link href="/news" className={headerNavLinkClass(pathname, "/news")}>News</Link>
+            <Link href="/event-results" className={headerNavLinkClass(pathname, "/event-results")}>Results</Link>
+            <Link href="/wrestlers" className={headerNavLinkClass(pathname, "/wrestlers")}>Wrestlers</Link>
+            <Link
+              href="/leaderboards"
+              className={headerNavLinkClass(pathname, "/leaderboards")}
+              aria-label={showLeaderboardsNew ? "Leaderboards, new" : undefined}
+            >
+              <LeaderboardsNavLabel stacked showNew={showLeaderboardsNew} />
+            </Link>
+            <Link href="/faq" className={headerNavLinkClass(pathname, "/faq")}>FAQ</Link>
+            <Link href="/about-us" className={headerNavLinkClass(pathname, "/about-us")}>About Us</Link>
+          </nav>
 
-        <div className="nav-header-actions nav-header-actions-desk">
-          {user ? (
-            <div className="nav-header-actions-inner">
-              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                <Link href={fantasyHref} className="nav-fantasy-pill">
-                  Fantasy
-                </Link>
-                <Link href="/how-it-works" className="nav-top-link">
-                  How It Works
-                </Link>
-                <Link href="/mock-draft" className="nav-top-link">
-                  Mock Draft
-                </Link>
-                {isSiteAdmin ? (
-                  <div className="nav-dropdown-wrap" ref={adminRef}>
-                    <button
-                      type="button"
-                      className="nav-dropdown-trigger nav-header-admin-trigger"
-                      onClick={() => setAdminOpen((o) => !o)}
-                      aria-expanded={adminOpen}
-                      aria-haspopup="true"
-                    >
-                      Admin Menu
-                      <span aria-hidden>▾</span>
-                    </button>
-                    {adminOpen && (
-                      <div className="nav-dropdown-panel" style={{ minWidth: 200 }}>
-                        {ADMIN_MENU_SECTIONS.map((section) => (
-                          <div key={section.title}>
-                            <div className="nav-dropdown-section-title" role="presentation">
-                              {section.title}
-                            </div>
-                            {section.links.map(({ href, label, primary }) => (
-                              <Link
-                                key={href}
-                                href={href}
-                                className={primary ? "nav-dropdown-link-primary" : undefined}
-                                onClick={() => setAdminOpen(false)}
-                              >
-                                {label}
-                              </Link>
-                            ))}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                ) : null}
+          <div className="nav-header-account nav-header-account-desk">
+            {user ? (
+              <>
                 <Link
                   href="/account"
-                  className="nav-header-link nav-header-account"
+                  className="nav-header-link nav-header-account-link"
                   title={accountHoverTitle || user.email || undefined}
                   style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
                 >
@@ -563,63 +537,166 @@ export default function Nav() {
                 <button type="button" onClick={handleSignOut} className="nav-header-btn">
                   Sign out
                 </button>
+              </>
+            ) : (
+              <>
+                <Link href="/" className="nav-header-link">Home</Link>
+                <Link href="/auth/sign-in" className="nav-header-link">Sign in</Link>
+              </>
+            )}
+          </div>
+
+          <button
+            type="button"
+            className="nav-mobile-menu-btn"
+            onClick={() => setMobileMenuOpen((o) => !o)}
+            aria-expanded={mobileMenuOpen}
+            aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+          >
+            <svg className="nav-mobile-menu-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+        </div>
+
+        <div className="nav-header-sub nav-header-actions-desk">
+          <nav className="nav-header-play" aria-label="Play">
+            {user && leagues.length === 0 && fantasyHref !== PLAY_PATH ? (
+              <Link href={fantasyHref} className={headerNavLinkClass(pathname, fantasyHref)}>
+                Fantasy
+              </Link>
+            ) : null}
+            <Link href="/how-it-works" className={headerNavLinkClass(pathname, "/how-it-works")}>
+              How It Works
+            </Link>
+            <Link href="/mock-draft" className={headerNavLinkClass(pathname, "/mock-draft")}>
+              Mock Draft
+            </Link>
+            {user && leagues.length > 0 ? (
+              <Link href="/my-leagues" className={headerNavLinkClass(pathname, "/my-leagues")} onClick={rememberLastLeagueForMyLeagues}>
+                My Leagues
+              </Link>
+            ) : null}
+          </nav>
+          <div className="nav-header-sub-actions">
+            <Link href={PLAY_PATH} className="nav-header-cta">
+              Play Now
+            </Link>
+            {user && isSiteAdmin ? (
+              <div className="nav-dropdown-wrap" ref={adminRef}>
+                <button
+                  type="button"
+                  className="nav-dropdown-trigger nav-header-admin-trigger"
+                  onClick={() => setAdminOpen((o) => !o)}
+                  aria-expanded={adminOpen}
+                  aria-haspopup="true"
+                >
+                  Admin Menu
+                  <span aria-hidden>▾</span>
+                </button>
+                {adminOpen && (
+                  <div className="nav-dropdown-panel" style={{ minWidth: 200 }}>
+                    {ADMIN_MENU_SECTIONS.map((section) => (
+                      <div key={section.title}>
+                        <div className="nav-dropdown-section-title" role="presentation">
+                          {section.title}
+                        </div>
+                        {section.links.map(({ href, label, primary }) => (
+                          <Link
+                            key={href}
+                            href={href}
+                            className={primary ? "nav-dropdown-link-primary" : undefined}
+                            onClick={() => setAdminOpen(false)}
+                          >
+                            {label}
+                          </Link>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-            </div>
-          ) : (
-            <>
-              <Link href="/" className="nav-header-link">Home</Link>
-              <Link href={fantasyHref} className="nav-fantasy-pill">Fantasy</Link>
-              <Link href="/how-it-works" className="nav-top-link">How It Works</Link>
-              <Link href="/mock-draft" className="nav-top-link">Mock Draft</Link>
-              <Link href="/auth/sign-in" className="nav-header-link">Sign in</Link>
-              <Link href={PLAY_PATH} className="nav-header-cta">Play Now</Link>
-            </>
-          )}
+            ) : null}
+          </div>
         </div>
 
         {mobileMenuOpen && typeof document !== "undefined" && createPortal(
+          <>
+          <button
+            type="button"
+            className="nav-mobile-backdrop"
+            aria-label="Close menu"
+            onClick={closeMobileMenu}
+          />
           <div
             id="nav-mobile-panel"
             className="nav-mobile-panel"
             role="dialog"
+            aria-modal="true"
             aria-label="Site menu"
           >
+          <div className="nav-mobile-panel-head">
+            <p className="nav-mobile-panel-title">Menu</p>
+            <button type="button" className="nav-mobile-panel-close" onClick={closeMobileMenu} aria-label="Close menu">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <polyline points="15 6 9 12 15 18" />
+              </svg>
+            </button>
+          </div>
           <nav className="nav-mobile-panel-inner" aria-label="Site">
-            <Link href="/" className="nav-mobile-panel-link" onClick={closeMobileMenu}>
+            <p className="nav-mobile-section-title">Browse</p>
+            <Link href="/" className={mobileNavLinkClass(pathname, "/")} onClick={closeMobileMenu}>
               Home
             </Link>
-            <Link href="/news" className="nav-mobile-panel-link" onClick={closeMobileMenu}>
+            <Link href="/news" className={mobileNavLinkClass(pathname, "/news")} onClick={closeMobileMenu}>
               News
             </Link>
-            <Link href="/event-results" className="nav-mobile-panel-link" onClick={closeMobileMenu}>
+            <Link href="/event-results" className={mobileNavLinkClass(pathname, "/event-results")} onClick={closeMobileMenu}>
               Results
             </Link>
-            <Link href="/wrestlers" className="nav-mobile-panel-link" onClick={closeMobileMenu}>
+            <Link href="/wrestlers" className={mobileNavLinkClass(pathname, "/wrestlers")} onClick={closeMobileMenu}>
               Wrestlers
             </Link>
             <Link
               href="/leaderboards"
-              className="nav-mobile-panel-link"
+              className={mobileNavLinkClass(pathname, "/leaderboards")}
               onClick={closeMobileMenu}
               aria-label={showLeaderboardsNew ? "Leaderboards, new" : undefined}
             >
               <LeaderboardsNavLabel stacked showNew={showLeaderboardsNew} />
             </Link>
-            <Link href="/faq" className="nav-mobile-panel-link" onClick={closeMobileMenu}>
+            <Link href="/faq" className={mobileNavLinkClass(pathname, "/faq")} onClick={closeMobileMenu}>
               FAQ
             </Link>
-            <Link href="/about-us" className="nav-mobile-panel-link" onClick={closeMobileMenu}>
+            <Link href="/about-us" className={mobileNavLinkClass(pathname, "/about-us")} onClick={closeMobileMenu}>
               About Us
             </Link>
-            <Link href={fantasyHref} className="nav-mobile-panel-link" onClick={closeMobileMenu}>
-              Fantasy
-            </Link>
-            <Link href="/how-it-works" className="nav-mobile-panel-link" onClick={closeMobileMenu}>
+            <p className="nav-mobile-section-title">Play</p>
+            {user && leagues.length === 0 && fantasyHref !== PLAY_PATH ? (
+              <Link href={fantasyHref} className={mobileNavLinkClass(pathname, fantasyHref)} onClick={closeMobileMenu}>
+                Fantasy
+              </Link>
+            ) : null}
+            <Link href="/how-it-works" className={mobileNavLinkClass(pathname, "/how-it-works")} onClick={closeMobileMenu}>
               How It Works
             </Link>
-            <Link href="/mock-draft" className="nav-mobile-panel-link" onClick={closeMobileMenu}>
+            <Link href="/mock-draft" className={mobileNavLinkClass(pathname, "/mock-draft")} onClick={closeMobileMenu}>
               Mock Draft
             </Link>
+            {user && leagues.length > 0 ? (
+              <Link
+                href="/my-leagues"
+                className={mobileNavLinkClass(pathname, "/my-leagues")}
+                onClick={() => {
+                  closeMobileMenu();
+                  rememberLastLeagueForMyLeagues();
+                }}
+              >
+                My Leagues
+              </Link>
+            ) : null}
             <Link
               href={PLAY_PATH}
               className={`nav-mobile-panel-cta${pathname === PLAY_PATH ? " is-active" : ""}`}
@@ -630,9 +707,9 @@ export default function Nav() {
             {isSiteAdmin
               ? ADMIN_MENU_SECTIONS.map((section) => (
                   <div key={section.title}>
-                    <p className="nav-mobile-admin-section-title">{section.title}</p>
+                    <p className="nav-mobile-section-title">{section.title}</p>
                     {section.links.map(({ href, label }) => (
-                      <Link key={href} href={href} className="nav-mobile-panel-link" onClick={closeMobileMenu}>
+                      <Link key={href} href={href} className={mobileNavLinkClass(pathname, href)} onClick={closeMobileMenu}>
                         {label}
                       </Link>
                     ))}
@@ -640,33 +717,29 @@ export default function Nav() {
                 ))
               : null}
           </nav>
-          <div className="nav-mobile-panel-actions">
+          <div className="nav-mobile-panel-account">
             {user ? (
               <>
                 <Link
                   href="/account"
-                  className="nav-mobile-panel-link"
+                  className={mobileNavLinkClass(pathname, "/account")}
                   onClick={closeMobileMenu}
                   title={accountHoverTitle || user.email || undefined}
                 >
-                  {profile?.display_name?.trim() || user.email || "Signed in"}
+                  {profile?.display_name?.trim() || user.email || "Account"}
                 </Link>
                 <button type="button" onClick={() => { handleSignOut(); closeMobileMenu(); }} className="nav-mobile-panel-btn">
                   Sign out
                 </button>
               </>
             ) : (
-              <>
-                <Link href="/auth/sign-in" className="nav-mobile-panel-link" onClick={closeMobileMenu}>
-                  Sign in
-                </Link>
-                <Link href={PLAY_PATH} className="nav-mobile-panel-outline-cta" onClick={closeMobileMenu}>
-                  Play Now
-                </Link>
-              </>
+              <Link href="/auth/sign-in" className={mobileNavLinkClass(pathname, "/auth/sign-in")} onClick={closeMobileMenu}>
+                Sign in
+              </Link>
             )}
           </div>
-          </div>,
+          </div>
+          </>,
           document.body
         )}
       </header>
@@ -751,11 +824,7 @@ export default function Nav() {
                             href={`/leagues/${l.slug}`}
                             onClick={() => {
                               setLeagueSwitcherOpen(false);
-                              try {
-                                localStorage.setItem(LAST_LEAGUE_KEY, l.slug);
-                              } catch {
-                                /* ignore */
-                              }
+                              rememberLastLeague(l.slug);
                             }}
                           >
                             {l.name}
@@ -950,11 +1019,7 @@ export default function Nav() {
                 onChange={(e) => {
                   const nextSlug = e.target.value;
                   if (!nextSlug) return;
-                  try {
-                    localStorage.setItem(LAST_LEAGUE_KEY, nextSlug);
-                  } catch {
-                    /* ignore */
-                  }
+                  rememberLastLeague(nextSlug);
                   router.push(`/leagues/${nextSlug}`);
                 }}
               >

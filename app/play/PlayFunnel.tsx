@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { reportSiteIssue } from "@/app/components/siteIssueReport";
+import { LAST_LEAGUE_STORAGE_KEY, writeLastLeagueCookie } from "@/lib/lastLeagueCookie";
 import { useState } from "react";
 import { ClosedPrivateCreatePanel } from "@/app/leagues/ClosedPrivateCreatePanel";
 import {
@@ -61,12 +63,15 @@ export function PlayFunnel({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error ?? "Could not join league.");
+        const message = data.error ?? "Could not join league.";
+        setError(message);
+        reportSiteIssue({ kind: "action_failed", section: "Join", path: "/play", message });
         return;
       }
       redirectAfterJoin(data);
     } catch {
       setError("Request failed.");
+      reportSiteIssue({ kind: "action_failed", section: "Join", path: "/play", message: "Request failed." });
     } finally {
       setLoading(false);
     }
@@ -99,7 +104,23 @@ export function PlayFunnel({
             ? "Join another league or create your own."
             : "You need a league to play. Join a public league or create one for your group."}
         </p>
-        <div className="play-funnel-actions">
+        <div className="play-funnel-actions play-funnel-actions-stack">
+          {hasLeagues ? (
+            <Link
+              href="/my-leagues"
+              className="play-funnel-btn play-funnel-btn-outline"
+              onClick={() => {
+                try {
+                  const last = localStorage.getItem(LAST_LEAGUE_STORAGE_KEY);
+                  if (last) writeLastLeagueCookie(last);
+                } catch {
+                  /* ignore */
+                }
+              }}
+            >
+              My Leagues
+            </Link>
+          ) : null}
           <Link href={buildPlayPath({ step: "join" })} className="play-funnel-btn play-funnel-btn-primary">
             Join a League
           </Link>
@@ -107,11 +128,6 @@ export function PlayFunnel({
             Create a League
           </Link>
         </div>
-        {hasLeagues ? (
-          <p className="play-funnel-foot">
-            <Link href="/leagues">← My leagues</Link>
-          </p>
-        ) : null}
       </div>
     );
   }

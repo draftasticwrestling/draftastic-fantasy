@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { reportSiteIssue } from "@/app/components/siteIssueReport";
 
 type Props = {
   token: string;
@@ -43,7 +44,9 @@ export function InviteAgreeStep({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Could not join the league.");
+        const message = typeof data.error === "string" ? data.error : "Could not join the league.";
+        setError(message);
+        reportSiteIssue({ kind: "action_failed", section: "Join", message });
         return;
       }
       const next =
@@ -54,6 +57,7 @@ export function InviteAgreeStep({
       router.refresh();
     } catch {
       setError("Could not join the league.");
+      reportSiteIssue({ kind: "action_failed", section: "Join", message: "Could not join the league." });
     } finally {
       setLoading(false);
     }

@@ -16,6 +16,7 @@ import {
   loadSalaryCapFreeAgentPoolAction,
   type SalaryCapFreeAgentPoolPayload,
 } from "./actions";
+import { reportSiteIssue } from "@/app/components/siteIssueReport";
 
 type RosterWrestler = { id: string; name: string | null };
 
@@ -146,6 +147,7 @@ export function SalaryCapFreeAgentPicker({
         const result = await addFreeAgentAction(leagueSlug, w.id, dropId);
         if (result.error) {
           setMessage({ type: "err", text: result.error });
+          reportSiteIssue({ kind: "action_failed", section: "Salary cap", message: result.error });
           return;
         }
         setMessage({ type: "ok", text: `${w.name} added to your roster.` });
@@ -154,10 +156,9 @@ export function SalaryCapFreeAgentPicker({
         await loadPool();
         router.refresh();
       } catch (err) {
-        setMessage({
-          type: "err",
-          text: err instanceof Error ? err.message : "Add failed. Try again.",
-        });
+        const message = err instanceof Error ? err.message : "Add failed. Try again.";
+        setMessage({ type: "err", text: message });
+        reportSiteIssue({ kind: "action_failed", section: "Salary cap", message });
       }
     });
   }

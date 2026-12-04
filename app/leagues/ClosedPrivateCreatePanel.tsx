@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { reportSiteIssue } from "@/app/components/siteIssueReport";
 import {
   roadToWrestleManiaPrivateCreateClosedNotice,
   type RoadToWrestleManiaCreateStatus,
@@ -35,7 +36,9 @@ export function ClosedPrivateCreatePanel({ createStatus, buttonClassName }: Prop
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(typeof data.error === "string" ? data.error : "Could not join the public league.");
+        const message = typeof data.error === "string" ? data.error : "Could not join the public league.";
+        setError(message);
+        reportSiteIssue({ kind: "action_failed", section: "Join", message });
         return;
       }
       const next =
@@ -48,6 +51,7 @@ export function ClosedPrivateCreatePanel({ createStatus, buttonClassName }: Prop
       router.refresh();
     } catch {
       setError("Could not join the public league.");
+      reportSiteIssue({ kind: "action_failed", section: "Join", message: "Could not join the public league." });
     } finally {
       setLoading(false);
     }

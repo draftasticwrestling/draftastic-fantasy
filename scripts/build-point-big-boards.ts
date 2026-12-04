@@ -111,7 +111,6 @@ async function main() {
     return { totals, events: slice.length };
   };
 
-  const r2wg = windowPoints(ROAD_TO_WAR_GAMES_2026.season_start_ymd, AS_OF);
   const ninety = windowPoints(NINETY_FROM, AS_OF);
 
   function rank(points: Map<string, number>): Ranked[] {
@@ -133,13 +132,11 @@ async function main() {
 
   const boards = {
     y2026: rank(points2026),
-    previous_season: rank(r2wg.totals),
     ninety_day: rank(ninety.totals),
   };
 
   console.log(`events since ${ROAD_TO_WAR_GAMES_2026.season_start_ymd}: ${eventRows.length}`);
   console.log(`90-day window: ${NINETY_FROM} through ${AS_OF} (${ninety.events} events)`);
-  console.log(`Road to War Games window: ${ROAD_TO_WAR_GAMES_2026.season_start_ymd} through ${AS_OF} (${r2wg.events} events)`);
   for (const [id, top] of Object.entries(boards)) {
     const female = top.filter((w) => normalizeDraftPoolGender(w.gender) === "F").length;
     const injured = top.filter((w) => w.injured);

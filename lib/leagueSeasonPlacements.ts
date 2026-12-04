@@ -11,6 +11,10 @@ import {
   getXpSeededMemberUserIds,
 } from "@/lib/leagueMatchups";
 import {
+  LEGACY_LEAGUE_2025_BELT_SRC,
+  LEGACY_LEAGUE_2026_BELT_SRC,
+  ORIGINAL_LEGACY_LEAGUE_NAME,
+  ORIGINAL_LEGACY_LEAGUE_SEASON_SLUG,
   PUBLIC_LEAGUE_CHAMPIONSHIP_BANNER_SRC,
   ROAD_TO_SUMMERSLAM_BANNER_SRC,
   ROAD_TO_SUMMERSLAM_SEASON_SLUG,
@@ -84,6 +88,7 @@ export type ChampionDisplayRow = {
   beltAlt: string;
   seasonKey: string;
   seasonSlug: string | null;
+  earnedAt: string | null;
 };
 
 /** Any finished league of 3 or more factions can earn win XP. 6+ pays the 6-team amount. */
@@ -459,6 +464,7 @@ type PlacementJoinRow = {
   user_id: string;
   placement: number;
   points: number;
+  determined_at?: string | null;
   leagues: {
     name: string | null;
     slug: string | null;
@@ -485,6 +491,12 @@ export function countsForRoadToWarGames2026Hub(league: {
   );
 }
 
+/** Calendar end of the season the belt was won. The save timestamp is only a fallback. */
+function seasonEndEarnedAt(endDate: string | null | undefined): string | null {
+  const ymd = String(endDate ?? "").slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(ymd) ? ymd : null;
+}
+
 function toChampionDisplayRow(
   row: PlacementJoinRow,
   displayName: string
@@ -493,6 +505,7 @@ function toChampionDisplayRow(
   if (!league?.slug) return null;
   const belt =
     getLeagueSeasonBelt({
+      slug: league.slug,
       season_slug: league.season_slug,
       league_type: league.league_type,
       draft_type: league.draft_type,
@@ -512,6 +525,7 @@ function toChampionDisplayRow(
     beltAlt: belt.alt,
     seasonKey: row.season_key,
     seasonSlug: league.season_slug,
+    earnedAt: seasonEndEarnedAt(league.end_date) ?? row.determined_at ?? null,
   };
 }
 
@@ -581,6 +595,31 @@ export async function listRoadToWarGames2026ChampionsForHub(
   return out;
 }
 
+/** Kayfabe King won the first two seasons of the league that inspired this site. */
+const ORIGINAL_LEGACY_LEAGUE_CHAMPION_USER_ID = "a7d23655-163c-4726-9435-fee99693d51f";
+
+function originalLegacyLeagueChampionships(userId: string, displayName: string): ChampionDisplayRow[] {
+  if (userId !== ORIGINAL_LEGACY_LEAGUE_CHAMPION_USER_ID) return [];
+  const row = (year: 2025 | 2026, src: string): ChampionDisplayRow => ({
+    userId,
+    displayName,
+    leagueId: "original-legacy-league",
+    leagueName: ORIGINAL_LEGACY_LEAGUE_NAME,
+    leagueSlug: "",
+    visibility: "private",
+    points: 0,
+    beltSrc: src,
+    beltAlt: `${ORIGINAL_LEGACY_LEAGUE_NAME} ${year}`,
+    seasonKey: `legacy-league-${year}`,
+    seasonSlug: ORIGINAL_LEGACY_LEAGUE_SEASON_SLUG,
+    earnedAt: `${year}-04-01`,
+  });
+  return [
+    row(2026, LEGACY_LEAGUE_2026_BELT_SRC),
+    row(2025, LEGACY_LEAGUE_2025_BELT_SRC),
+  ];
+}
+
 /** Account: championship wins for one user (all seasons). */
 export async function listUserChampionshipWins(
   admin: SupabaseClient,
@@ -589,14 +628,13 @@ export async function listUserChampionshipWins(
   const { data, error } = await admin
     .from("league_season_placements")
     .select(
-      "league_id, season_key, user_id, placement, points, leagues!inner(name, slug, visibility_type, season_slug, league_type, draft_type)"
+      "league_id, season_key, user_id, placement, points, determined_at, leagues!inner(name, slug, visibility_type, season_slug, league_type, draft_type, end_date)"
     )
     .eq("user_id", userId)
     .eq("placement", 1)
     .order("determined_at", { ascending: false });
-  if (error || !data) return [];
 
-  const rows = data as unknown as PlacementJoinRow[];
+  const rows = (!error && data ? data : []) as unknown as PlacementJoinRow[];
   const names = await loadDisplayNames(admin, [userId]);
   const displayName = names.get(userId) ?? "Manager";
   const out: ChampionDisplayRow[] = [];
@@ -604,5 +642,7 @@ export async function listUserChampionshipWins(
     const display = toChampionDisplayRow(row, displayName);
     if (display) out.push(display);
   }
+  out.push(...originalLegacyLeagueChampionships(userId, displayName));
+  out.sort((a, b) => (b.earnedAt ?? "").localeCompare(a.earnedAt ?? ""));
   return out;
 }

@@ -65,6 +65,7 @@ import {
   loadLeagueLeadersAllTimeScoringBundle,
 } from "@/lib/leagueLeadersAllTimeScoring";
 import { recordEngagementEvent } from "@/lib/engagementEvents";
+import { recordSiteIssueSafely } from "@/lib/siteIssues";
 import { getWrestlerIdsLockedByPendingTrades } from "@/lib/leagueOwner";
 import { buildSalaryCapRosterActionsConfig } from "@/lib/salaryCapRosterActionsPayload";
 import type { SalaryCapRosterActionsConfig } from "@/lib/salaryCapRosterActionsTypes";
@@ -143,6 +144,12 @@ export default async function LeagueLeadersPage({
     league = await getLeagueBySlug(slug);
   } catch (err) {
     console.error("[league-leaders] failed to initialize", err);
+    void recordSiteIssueSafely({
+      path: `/leagues/${slug}/wrestlers/league-leaders`,
+      kind: "section_failed",
+      section: "League Leaders",
+      message: err instanceof Error ? err.message : "League Leaders failed to load.",
+    });
     return (
       <main className="app-page" style={{ maxWidth: 900, margin: "0 auto" }}>
         <p style={{ marginBottom: 24 }}>
@@ -417,6 +424,13 @@ export default async function LeagueLeadersPage({
     rosteredShare = await getActiveLeagueRosteredShare();
   } catch (err) {
     console.error("[league-leaders] rostered share failed", err);
+    void recordSiteIssueSafely({
+      userId: user?.id ?? null,
+      path: `/leagues/${slug}/wrestlers/league-leaders`,
+      kind: "section_failed",
+      section: "Rostered share",
+      message: err instanceof Error ? err.message : "Rostered share failed to load.",
+    });
   }
   rosteredTeamTotal = rosteredShare.teamCount;
   rows = wrestlersFiltered.map((w) => {
@@ -594,6 +608,13 @@ export default async function LeagueLeadersPage({
   });
   } catch (err) {
     console.error("[league-leaders] aggregation failed", err);
+    void recordSiteIssueSafely({
+      userId: user?.id ?? null,
+      path: `/leagues/${slug}/wrestlers/league-leaders`,
+      kind: "section_failed",
+      section: "League Leaders table",
+      message: err instanceof Error ? err.message : "League Leaders table failed to load.",
+    });
     computeFailed = true;
     rows = [];
     rosterByWrestler = {};

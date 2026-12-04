@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { dropWrestlerAction, addFreeAgentAction } from "./actions";
+import { reportSiteIssue } from "@/app/components/siteIssueReport";
 import type { RosterRules } from "@/lib/leagueStructure";
 
 type Wrestler = { id: string; name: string | null; gender?: string | null };
@@ -66,8 +67,10 @@ export function ProposeReleaseForm(props: {
     setMessage(null);
     startTransition(async () => {
       const result = await dropWrestlerAction(leagueSlug, wrestlerId.trim());
-      if (result.error) setMessage({ type: "err", text: result.error });
-      else {
+      if (result.error) {
+        setMessage({ type: "err", text: result.error });
+        reportSiteIssue({ kind: "action_failed", section: "Roster drop", message: result.error });
+      } else {
         setMessage({ type: "ok", text: "Wrestler dropped." });
         setWrestlerId("");
       }
@@ -86,8 +89,10 @@ export function ProposeReleaseForm(props: {
         freeAgentId.trim(),
         wrestlerId.trim()
       );
-      if (result.error) setMessage({ type: "err", text: result.error });
-      else {
+      if (result.error) {
+        setMessage({ type: "err", text: result.error });
+        reportSiteIssue({ kind: "action_failed", section: "Roster add", message: result.error });
+      } else {
         setMessage({ type: "ok", text: "Wrestler dropped and free agent added." });
         setWrestlerId("");
         setFreeAgentId("");

@@ -12,6 +12,7 @@ import {
   validateManagerCatchphraseForSave,
 } from "@/lib/managerCatchphrase";
 import { updateFactionInfoAction, updateLeagueCatchphraseAction, updateLeagueManagerAvatarAction } from "../team/actions";
+import { reportSiteIssue } from "@/app/components/siteIssueReport";
 
 type Step = "faction" | "avatar" | "confirm" | "draft";
 
@@ -79,6 +80,7 @@ export function LeagueOnboardingWizard({
       const result = await updateLeagueManagerAvatarAction(leagueSlug, url, avatarId);
       if (result.error) {
         setMessage({ type: "err", text: result.error });
+        reportSiteIssue({ kind: "action_failed", section: "Faction setup", message: result.error });
         return false;
       }
       setLeagueAvatarUrl(url);
@@ -129,11 +131,13 @@ export function LeagueOnboardingWizard({
       const nameResult = await updateFactionInfoAction(leagueSlug, checked.value);
       if (nameResult.error) {
         setMessage({ type: "err", text: nameResult.error });
+        reportSiteIssue({ kind: "action_failed", section: "Faction setup", message: nameResult.error });
         return;
       }
       const phraseResult = await updateLeagueCatchphraseAction(leagueSlug, phrase.value);
       if (phraseResult.error) {
         setMessage({ type: "err", text: phraseResult.error });
+        reportSiteIssue({ kind: "action_failed", section: "Faction setup", message: phraseResult.error });
         return;
       }
       goNext();
@@ -166,6 +170,7 @@ export function LeagueOnboardingWizard({
       const nameResult = await updateFactionInfoAction(leagueSlug, checked.value);
       if (nameResult.error) {
         setMessage({ type: "err", text: nameResult.error });
+        reportSiteIssue({ kind: "action_failed", section: "Faction setup", message: nameResult.error });
         setStep("faction");
         return;
       }

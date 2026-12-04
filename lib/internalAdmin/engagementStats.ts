@@ -381,6 +381,7 @@ export async function paginateSeasonEngagementRows(
       .from("engagement_events")
       .select("event_name, user_id, occurred_at, path")
       .eq("season_slug", seasonSlug)
+      .neq("event_name", "site.issue")
       .gte("occurred_at", sinceIso)
       .order("occurred_at", { ascending: true })
       .range(from, to);
@@ -415,6 +416,7 @@ export async function distinctUserIdsForEngagementEvent(
       .from("engagement_events")
       .select("user_id")
       .not("user_id", "is", null)
+      .neq("event_name", "site.issue")
       .order("occurred_at", { ascending: true })
       .range(from, to);
     if (opts.eventName) q = q.eq("event_name", opts.eventName);
@@ -448,6 +450,7 @@ export async function paginateAllEngagementRows(
     const { data, error } = await admin
       .from("engagement_events")
       .select("event_name, user_id, occurred_at")
+      .neq("event_name", "site.issue")
       .order("occurred_at", { ascending: true })
       .range(from, to);
     if (error || !data?.length) return { rows: out, truncated: false };

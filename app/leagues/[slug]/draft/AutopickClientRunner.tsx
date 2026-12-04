@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { runAutopickTickAction } from "./actions";
+import { reportSiteIssue } from "@/app/components/siteIssueReport";
 
 const MAX_CHAINS = 40;
 const PAUSE_MS = 250;
@@ -26,9 +27,16 @@ export function AutopickClientRunner({ leagueSlug, enabled }: { leagueSlug: stri
         if (cancelled) return;
         if (r.error) {
           setError(r.error);
+          reportSiteIssue({ kind: "draft_stalled", section: "Autopick", message: r.error });
           return;
         }
         if (!r.didAutoPick) return;
+        if (i === MAX_CHAINS - 1) {
+          const message = "Autopick stopped while the draft was still in progress.";
+          setError(message);
+          reportSiteIssue({ kind: "draft_stalled", section: "Autopick", message });
+          return;
+        }
         router.refresh();
         await new Promise((res) => setTimeout(res, PAUSE_MS));
       }

@@ -124,6 +124,9 @@ export default async function StandingsPage({
           </Link>
         </p>
         <h1 style={{ fontSize: "1.35rem", marginBottom: 8, color: "var(--color-text)" }}>Standings</h1>
+        <p style={{ margin: "0 0 12px", fontSize: 13, lineHeight: 1.4, color: "var(--color-text-muted)" }}>
+          Click an avatar to see that manager’s XP, belts, and achievements. Click the faction name for their roster.
+        </p>
         <div style={{ marginTop: 8 }}>
           <LeagueMobileStandingsTable
             members={membersByPoints}
@@ -154,7 +157,7 @@ export default async function StandingsPage({
           Standings
         </h1>
         <p style={{ marginBottom: 20, color: "rgba(249,250,251,0.7)", fontSize: 14 }}>
-          Click a team to view their full roster card grid and detailed points.
+          Click an avatar to see that manager’s XP, belts, and achievements. Click the faction name for their roster.
         </p>
         <div style={{ marginTop: 12 }}>
           <LeagueStandingsTable

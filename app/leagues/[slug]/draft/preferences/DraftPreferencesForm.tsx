@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { saveDraftPreferencesFormAction } from "../actions";
+import { reportSiteIssue } from "@/app/components/siteIssueReport";
 import {
   AUTOPICK_REQUIRED_FEMALE_COUNT,
   AUTOPICK_LIST_EXHAUSTED_TIE_BREAK,
@@ -195,6 +196,7 @@ export function DraftPreferencesForm({
       router.refresh();
     } else if (formState?.error) {
       setMessage({ type: "error", text: formState.error });
+      reportSiteIssue({ kind: "action_failed", section: "Draft preferences", message: formState.error });
     }
   }, [formState, fromOnboarding, router]);
 
@@ -382,7 +384,7 @@ export function DraftPreferencesForm({
             Priority list source
             <span style={{ color: "var(--color-success, #0d7d0d)", fontSize: 14, fontWeight: 500 }}>
               {" "}
-              (updated 11/15/26)
+              (updated 12/3/26)
             </span>
           </h2>
           <p style={{ fontSize: 12, color: "var(--color-text-muted)", marginBottom: 12 }}>

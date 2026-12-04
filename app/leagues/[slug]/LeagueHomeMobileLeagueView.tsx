@@ -302,6 +302,9 @@ export function LeagueHomeMobileLeagueView({
         >
           Standings
         </h2>
+        <p style={{ margin: "0 0 8px", fontSize: 13, lineHeight: 1.4, color: "var(--color-text-muted)" }}>
+          Click an avatar to see that manager’s XP, belts, and achievements. Click the faction name for their roster.
+        </p>
         <LeagueMobileStandingsTable
           members={members}
           pointsByUserId={pointsByUserId}

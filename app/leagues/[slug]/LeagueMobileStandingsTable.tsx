@@ -3,6 +3,7 @@ import { ManagerAvatar } from "@/app/components/ManagerAvatar";
 import { factionStandingsLabel, truncateFactionDisplay } from "@/lib/factionName";
 import type { LeagueMember } from "@/lib/leagues";
 import { resolvedManagerAvatarUrl } from "@/lib/managerAvatarBucket";
+import { managerProfileHref } from "@/lib/managerProfileHref";
 import type { XpDisplay } from "@/lib/xp/getXpDisplayByUserIds";
 
 function formatStandingsPoints(n: number): string {
@@ -83,18 +84,20 @@ export function LeagueMobileStandingsTable({
                 }}
               >
                 <td style={{ padding: "6px 6px", borderBottom: "1px solid var(--color-border)", minWidth: 0 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
                     <span
                       className="league-home-mobile-rk"
                       style={{ fontSize: 9, fontWeight: 700, color: "var(--color-text-muted)", minWidth: 14 }}
                     >
                       {idx + 1}
                     </span>
-                    <span
+                    <Link
+                      href={managerProfileHref(leagueSlug, m.user_id)}
+                      aria-label={`View ${truncateFactionDisplay(m.display_name?.trim() || nameLine)}`}
                       style={{
                         display: "block",
                         flexShrink: 0,
-                        borderRadius: 6,
+                        borderRadius: 10,
                         overflow: "hidden",
                         border: "1px solid var(--color-border)",
                         background: "var(--color-bg-elevated)",
@@ -104,12 +107,12 @@ export function LeagueMobileStandingsTable({
                       <ManagerAvatar
                         avatarUrl={resolvedManagerAvatarUrl(m)}
                         fallbackLetter={(nameLine.trim().charAt(0) || "?").toUpperCase()}
-                        size={20}
-                        radius={6}
+                        size={48}
+                        radius={10}
                         alt=""
                         variant="standings"
                       />
-                    </span>
+                    </Link>
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <Link
                         href={`${base}/team/${encodeURIComponent(m.user_id)}`}

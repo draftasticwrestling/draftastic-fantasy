@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { makeDraftPickWithStateAction } from "./actions";
+import { reportSiteIssue } from "@/app/components/siteIssueReport";
 
 type Props = {
   leagueSlug: string;
@@ -10,6 +11,10 @@ type Props = {
 
 export function MakePickForm({ leagueSlug, availableWrestlers }: Props) {
   const [state, formAction] = useActionState(makeDraftPickWithStateAction, { error: undefined });
+  useEffect(() => {
+    if (!state?.error) return;
+    reportSiteIssue({ kind: "draft_stalled", section: "Live pick", message: state.error });
+  }, [state?.error]);
 
   return (
     <div

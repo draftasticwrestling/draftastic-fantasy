@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { sanitizeRelativeNext } from "@/lib/auth/oauthCallbackNext";
 import { mergeAnonymousHowItWorksViewIfNeeded } from "@/lib/client/howItWorksEngagement";
+import { reportSiteIssue } from "@/app/components/siteIssueReport";
 
 function readCallbackIntent(origin: string) {
   const url = new URL(window.location.href);
@@ -95,6 +96,11 @@ export default function AuthCallbackPage() {
       if (authErr) {
         console.error("Auth callback:", authErr.message);
         setHint("Something went wrong. Redirecting…");
+        reportSiteIssue({
+          kind: "something_went_wrong",
+          path: "/auth/callback",
+          message: authErr.message,
+        });
         const fail = intent.isRecovery ? "/auth/forgot-password?error=callback" : "/auth/sign-in?error=callback";
         router.replace(fail);
         return;

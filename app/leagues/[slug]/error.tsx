@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ReportSiteIssue } from "@/app/components/siteIssueReport";
 
 export default function LeagueError({
+  error,
   reset,
 }: {
   error: Error & { digest?: string };
@@ -16,6 +18,7 @@ export default function LeagueError({
 
   return (
     <main style={{ fontFamily: "system-ui, sans-serif", padding: 24, maxWidth: 640, margin: "0 auto" }}>
+      <ReportSiteIssue kind="something_went_wrong" message={error.message} digest={error.digest} />
       <p style={{ marginBottom: 24 }}>
         <Link href={backHref} style={{ color: "#1a73e8", textDecoration: "none" }}>
           ← League

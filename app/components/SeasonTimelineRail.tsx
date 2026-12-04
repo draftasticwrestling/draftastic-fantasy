@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import type { LeagueSeasonTimelinePayload } from "@/lib/leagueSeasonTimeline";
 import styles from "./SeasonTimelineRail.module.css";
+import { reportSiteIssue } from "@/app/components/siteIssueReport";
 
 function formatShortDate(ymd: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return ymd;
@@ -33,7 +34,11 @@ export default function SeasonTimelineRail({ leagueSlug }: { leagueSlug: string 
         if (!cancelled) setData(json);
       })
       .catch((e: Error) => {
-        if (!cancelled) setError(e.message || "Failed to load");
+        if (!cancelled) {
+          const message = e.message || "Failed to load";
+          setError(message);
+          reportSiteIssue({ kind: "section_failed", section: "Season timeline", message });
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);

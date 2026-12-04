@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { listUserChampionshipWins } from "@/lib/leagueSeasonPlacements";
+import { ORIGINAL_LEGACY_LEAGUE_SEASON_SLUG } from "@/lib/leagueStructure";
 
 function formatPts(n: number): string {
   if (!Number.isFinite(n)) return "—";
@@ -85,23 +86,34 @@ export async function AccountChampionshipBelts({ userId }: { userId: string }) {
                 style={{ display: "block", width: "100%", height: "auto" }}
               />
               <div>
-                <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>
-                  {seasonLabel(win.seasonKey, win.seasonSlug)}
-                </div>
-                <div style={{ fontSize: 14, marginBottom: 2 }}>
-                  <Link
-                    href={`/leagues/${encodeURIComponent(win.leagueSlug)}`}
-                    style={{ color: "#1a73e8", textDecoration: "none", fontWeight: 600 }}
-                  >
-                    {win.leagueName}
-                  </Link>
-                  <span style={{ color: "var(--color-text-muted)", marginLeft: 8 }}>
-                    {win.visibility === "public" ? "Public" : "Private"}
-                  </span>
-                </div>
-                <div style={{ fontSize: 13, color: "var(--color-text-muted)" }}>
-                  Season points: {formatPts(win.points)}
-                </div>
+                {win.seasonSlug === ORIGINAL_LEGACY_LEAGUE_SEASON_SLUG ? (
+                  <>
+                    <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>{win.leagueName}</div>
+                    <div style={{ fontSize: 13, color: "var(--color-text-muted)" }}>
+                      {win.earnedAt?.slice(0, 4) === "2025" ? "April 2025" : "April 2026"}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>
+                      {seasonLabel(win.seasonKey, win.seasonSlug)}
+                    </div>
+                    <div style={{ fontSize: 14, marginBottom: 2 }}>
+                      <Link
+                        href={`/leagues/${encodeURIComponent(win.leagueSlug)}`}
+                        style={{ color: "#1a73e8", textDecoration: "none", fontWeight: 600 }}
+                      >
+                        {win.leagueName}
+                      </Link>
+                      <span style={{ color: "var(--color-text-muted)", marginLeft: 8 }}>
+                        {win.visibility === "public" ? "Public" : "Private"}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 13, color: "var(--color-text-muted)" }}>
+                      Season points: {formatPts(win.points)}
+                    </div>
+                  </>
+                )}
               </div>
             </li>
           ))}

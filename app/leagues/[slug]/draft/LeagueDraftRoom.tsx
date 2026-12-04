@@ -6,6 +6,7 @@ import WrestlerHeadshotImage from "@/app/components/WrestlerHeadshotImage";
 import { getPointsForWrestler } from "@/lib/scoring/aggregateWrestlerPoints.js";
 import { normalizeWrestlerName } from "@/lib/scoring/parsers/participantParser.js";
 import { expireLiveDraftClockAction, makeDraftPickWithStateAction } from "./actions";
+import { reportSiteIssue } from "@/app/components/siteIssueReport";
 import { DraftTimer } from "./DraftTimer";
 import { passesGenderFilter } from "@/lib/wrestlerGenderFilter";
 import { factionDisplayName } from "@/lib/factionName";
@@ -191,6 +192,10 @@ export function LeagueDraftRoom({
   const router = useRouter();
   const refreshedPickAt = useRef<number | null>(null);
   useEffect(() => {
+    if (!state?.error) return;
+    reportSiteIssue({ kind: "draft_stalled", section: "Live pick", message: state.error });
+  }, [state?.error]);
+  useEffect(() => {
     if (!state?.ok || state.at == null || refreshedPickAt.current === state.at) return;
     refreshedPickAt.current = state.at;
     router.refresh();
@@ -349,6 +354,9 @@ export function LeagueDraftRoom({
         return;
       }
       setClockError(result.error ?? null);
+      if (result.error) {
+        reportSiteIssue({ kind: "draft_stalled", section: "Live pick", message: result.error });
+      }
       expireLock.current = false;
     });
   };

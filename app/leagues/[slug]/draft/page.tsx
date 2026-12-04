@@ -38,6 +38,7 @@ import { R2wgDraftPrefsCallout } from "../R2wgDraftPrefsCallout";
 import { EVENT_STATUSES_FOR_SCORING } from "@/lib/eventsScoring";
 import { draftEquivalentSlugs } from "@/lib/scoring/personaResolution.js";
 import { GenerateDraftOrderForm } from "./GenerateDraftOrderForm";
+import { ReportSiteIssue } from "@/app/components/siteIssueReport";
 import { BeginDraftForm } from "./BeginDraftForm";
 import { LiveDraftLobby } from "./LiveDraftLobby";
 import { LiveMockDraftRoom } from "./LiveMockDraftRoom";
@@ -873,6 +874,11 @@ export default async function LeagueDraftPage({ params, searchParams }: Props) {
         <p style={{ marginBottom: 24 }}>
           <Link href="/leagues" style={{ color: "#1a73e8", textDecoration: "none" }}>← My leagues</Link>
         </p>
+        <ReportSiteIssue
+          kind="something_went_wrong"
+          path={`/leagues/${slug}/draft`}
+          message="Could not load the draft."
+        />
         <h1 style={{ fontSize: "1.25rem", marginBottom: 16 }}>Something went wrong</h1>
         <p style={{ color: "#666", marginBottom: 16 }}>
           We couldn’t load the draft. You may need to sign in, or the league may not exist.

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { LEAGUE_MEMBERS } from "@/lib/league";
+import { reportSiteIssue } from "@/app/components/siteIssueReport";
 
 const CONTRACT_OPTIONS = [
   { value: "3 yr", label: "3 year" },
@@ -58,6 +59,7 @@ export default function RosterManager() {
       );
     } catch (e) {
       setMessage({ type: "err", text: "Failed to load roster" });
+      reportSiteIssue({ kind: "page_failed", message: "Failed to load roster" });
     } finally {
       setLoading(false);
     }

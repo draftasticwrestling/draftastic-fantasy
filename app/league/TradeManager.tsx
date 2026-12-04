@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { LEAGUE_MEMBERS } from "@/lib/league";
 import { getPickLabel } from "@/lib/draftPicks";
+import { reportSiteIssue } from "@/app/components/siteIssueReport";
 
 type TradeLegEnriched = {
   id: string;
@@ -168,7 +169,9 @@ export default function TradeManager() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setMessage({ type: "err", text: data.error ?? "Failed to save trade." });
+        const message = data.error ?? "Failed to save trade.";
+        setMessage({ type: "err", text: message });
+        reportSiteIssue({ kind: "action_failed", section: "Trade proposal", message });
         return;
       }
       setMessage({ type: "ok", text: "Trade recorded." });
@@ -179,6 +182,7 @@ export default function TradeManager() {
       router.refresh();
     } catch {
       setMessage({ type: "err", text: "Request failed." });
+      reportSiteIssue({ kind: "action_failed", section: "Trade proposal", message: "Request failed." });
     } finally {
       setSaving(false);
     }

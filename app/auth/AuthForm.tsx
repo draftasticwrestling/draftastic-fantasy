@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { mapSupabaseAuthErrorMessage } from "@/lib/authUserFacingErrors";
+import { reportSiteIssue } from "@/app/components/siteIssueReport";
 import { mergeAnonymousHowItWorksViewIfNeeded } from "@/lib/client/howItWorksEngagement";
 import { PLAY_PATH } from "@/lib/playFunnel";
 
@@ -79,6 +80,7 @@ export function AuthForm({ mode, searchParams }: Props) {
               "Confirm your email before signing in. Check your inbox and spam for the confirmation link. If you never received it, try signing up again or use Forgot password (works after the account exists).";
           }
           setMessage({ type: "err", text });
+          reportSiteIssue({ kind: "action_failed", section: "Sign in", path: "/auth/sign-in", message: text });
           return;
         }
         await mergeAnonymousHowItWorksViewIfNeeded();
@@ -107,7 +109,9 @@ export function AuthForm({ mode, searchParams }: Props) {
           },
         });
         if (error) {
-          setMessage({ type: "err", text: mapSupabaseAuthErrorMessage(error.message) });
+          const text = mapSupabaseAuthErrorMessage(error.message);
+          setMessage({ type: "err", text });
+          reportSiteIssue({ kind: "action_failed", section: "Sign up", path: "/auth/sign-up", message: text });
           return;
         }
         setMessage({
@@ -120,6 +124,11 @@ export function AuthForm({ mode, searchParams }: Props) {
       router.refresh();
     } catch {
       setMessage({ type: "err", text: ERROR_MESSAGES.default });
+      reportSiteIssue({
+        kind: "action_failed",
+        section: mode === "sign-in" ? "Sign in" : "Sign up",
+        message: ERROR_MESSAGES.default,
+      });
     } finally {
       setLoading(false);
     }
@@ -153,7 +162,13 @@ export function AuthForm({ mode, searchParams }: Props) {
       },
     });
     if (error) {
-      setMessage({ type: "err", text: mapSupabaseAuthErrorMessage(error.message) });
+      const text = mapSupabaseAuthErrorMessage(error.message);
+      setMessage({ type: "err", text });
+      reportSiteIssue({
+        kind: "action_failed",
+        section: mode === "sign-in" ? "Sign in" : "Sign up",
+        message: text,
+      });
       setLoading(false);
       return;
     }

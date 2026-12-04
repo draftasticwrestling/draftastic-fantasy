@@ -11,6 +11,7 @@ import {
   type SalaryCapWrestlerOption,
 } from "@/app/leagues/[slug]/salary-cap/SalaryCapRosterBuilder";
 import { addFreeAgentAction, loadLeagueFreeAgentPoolAction, type LeagueFreeAgentPoolPayload } from "./actions";
+import { reportSiteIssue } from "@/app/components/siteIssueReport";
 
 type RosterWrestler = { id: string; name: string | null };
 
@@ -113,6 +114,7 @@ export function LeagueFreeAgentPicker({
         const result = await addFreeAgentAction(leagueSlug, w.id, dropId);
         if (result.error) {
           setMessage({ type: "err", text: result.error });
+          reportSiteIssue({ kind: "action_failed", section: "Roster add", message: result.error });
           return;
         }
         setMessage({ type: "ok", text: `${w.name} added to your roster.` });
@@ -121,10 +123,9 @@ export function LeagueFreeAgentPicker({
         await loadPool();
         router.refresh();
       } catch (err) {
-        setMessage({
-          type: "err",
-          text: err instanceof Error ? err.message : "Add failed. Try again.",
-        });
+        const message = err instanceof Error ? err.message : "Add failed. Try again.";
+        setMessage({ type: "err", text: message });
+        reportSiteIssue({ kind: "action_failed", section: "Roster add", message });
       }
     });
   }

@@ -45,6 +45,14 @@ export default function InternalAdminHomePage() {
           </Link>
         </li>
         <li>
+          <Link href="/internal-admin/site-issues" className={styles.cardLink}>
+            <span className={styles.cardTitle}>Site issues</span>
+            <span className={styles.cardDesc}>
+              Broken pages, failed joins and saves, sections that fail while the page stays up, and drafts that stall.
+            </span>
+          </Link>
+        </li>
+        <li>
           <Link href="/internal-admin/weekly-leaderboards" className={styles.cardLink}>
             <span className={styles.cardTitle}>Weekly leaderboards & XP</span>
             <span className={styles.cardDesc}>

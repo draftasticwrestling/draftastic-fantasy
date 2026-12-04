@@ -52,6 +52,7 @@ import {
   getDefaultBigBoardIdForLeague,
   hasAdequateAutopickDraftPreferences,
   isBigBoardId,
+  isRetiredBigBoardSource,
   DRAFT_BIG_BOARDS,
   type BigBoardId,
 } from "@/lib/draftBigBoards";
@@ -1778,7 +1779,7 @@ export async function getTopAvailableWrestlerForUser(
   } else if (prefs?.priority_list?.length) {
     const src = (prefs.strategy_options as { priorityListSource?: string } | undefined)?.priorityListSource?.trim();
     const pendingBoard = Boolean(src && isBigBoardId(src) && DRAFT_BIG_BOARDS[src].unavailable);
-    if (!pendingBoard) priorityWalkList = prefs.priority_list;
+    if (!pendingBoard && !isRetiredBigBoardSource(src)) priorityWalkList = prefs.priority_list;
   }
 
   if (priorityWalkList.length) {
@@ -2512,7 +2513,7 @@ async function chooseLiveClockWrestler(
   const prefs = await getDraftPreferences(leagueId, userId, admin);
   const savedSource = (prefs?.strategy_options as { priorityListSource?: string } | null | undefined)?.priorityListSource?.trim();
   const savedBoardPending = Boolean(savedSource && isBigBoardId(savedSource) && DRAFT_BIG_BOARDS[savedSource].unavailable);
-  const queue = savedBoardPending ? [] : (prefs?.priority_list ?? []);
+  const queue = savedBoardPending || isRetiredBigBoardSource(savedSource) ? [] : (prefs?.priority_list ?? []);
   const boardId = getDefaultBigBoardIdForLeague({ includeNxt: poolOptions.includeNxt }) ?? "default";
   const board = getBigBoardPriorityList(boardId) ?? [];
   const meta = await loadLiveClockWrestlerMeta(admin, [...queue, ...board]);

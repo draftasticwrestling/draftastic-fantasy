@@ -9,6 +9,7 @@ import {
 } from "@/app/leagues/[slug]/team/actions";
 import { SALARY_CAP_MAX_ROSTER_SIZE } from "@/lib/leagueStructure";
 import type { SalaryCapRosterActionsConfig } from "@/lib/salaryCapRosterActionsTypes";
+import { reportSiteIssue } from "@/app/components/siteIssueReport";
 
 type PendingAdd = {
   id: string;
@@ -106,6 +107,7 @@ export function SalaryCapTableActionsProvider({ leagueSlug, config, children }: 
           const result = await addFreeAgentAction(leagueSlug, add.id, dropId);
           if (result.error) {
             setMessage({ type: "err", text: result.error });
+            reportSiteIssue({ kind: "action_failed", section: "Salary cap", message: result.error });
             return;
           }
           setMessage({ type: "ok", text: `${add.name} added to your roster.` });
@@ -113,10 +115,9 @@ export function SalaryCapTableActionsProvider({ leagueSlug, config, children }: 
           setDropWrestlerId("");
           router.refresh();
         } catch (err) {
-          setMessage({
-            type: "err",
-            text: err instanceof Error ? err.message : "Add failed. Try again.",
-          });
+          const message = err instanceof Error ? err.message : "Add failed. Try again.";
+          setMessage({ type: "err", text: message });
+          reportSiteIssue({ kind: "action_failed", section: "Salary cap", message });
         }
       });
     },
@@ -158,15 +159,15 @@ export function SalaryCapTableActionsProvider({ leagueSlug, config, children }: 
           const result = await dropWrestlerAction(leagueSlug, wrestlerId);
           if (result.error) {
             setMessage({ type: "err", text: result.error });
+            reportSiteIssue({ kind: "action_failed", section: "Salary cap", message: result.error });
             return;
           }
           setMessage({ type: "ok", text: `${name} dropped.` });
           router.refresh();
         } catch (err) {
-          setMessage({
-            type: "err",
-            text: err instanceof Error ? err.message : "Drop failed. Try again.",
-          });
+          const message = err instanceof Error ? err.message : "Drop failed. Try again.";
+          setMessage({ type: "err", text: message });
+          reportSiteIssue({ kind: "action_failed", section: "Salary cap", message });
         }
       });
     },

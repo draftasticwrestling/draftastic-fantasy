@@ -40,6 +40,21 @@ export const ROAD_TO_WAR_GAMES_BANNER_SRC = "/images/season-belts/war-games-belt
  */
 export const ROAD_TO_WRESTLEMANIA_BANNER_SRC = "/images/season-belts/mania-belt-27.png";
 
+/** Short test seasons that did not run a full Road to WrestleMania. */
+export const TEST_LEAGUE_BELT_1_SRC = "/images/season-belts/test-league-belt-1.png";
+export const TEST_LEAGUE_BELT_2_SRC = "/images/season-belts/test-league-belt-2.png";
+
+/** Championships from the original Legacy League, before this site. */
+export const ORIGINAL_LEGACY_LEAGUE_NAME = 'Original "Legacy League"';
+export const ORIGINAL_LEGACY_LEAGUE_SEASON_SLUG = "legacy-league";
+export const LEGACY_LEAGUE_2025_BELT_SRC = "/images/season-belts/legacy-league-2025-belt.png?v=2";
+export const LEGACY_LEAGUE_2026_BELT_SRC = "/images/season-belts/legacy-league-2026-belt.png?v=2";
+
+const TEST_LEAGUE_BELTS: Record<string, LeagueSeasonBelt> = {
+  "season-points-test": { src: TEST_LEAGUE_BELT_1_SRC, alt: "Total Season Points Test" },
+  "draftastic-test-2": { src: TEST_LEAGUE_BELT_2_SRC, alt: "Draftastic Test 2" },
+};
+
 /** Salary-cap league season championship (public leagues and admin salary-cap leagues). */
 export const PUBLIC_LEAGUE_CHAMPIONSHIP_BANNER_SRC =
   "/images/season-belts/public-league-championship-26.png";
@@ -132,6 +147,7 @@ export const PUBLIC_SALARY_CAP_SEASON_SLUG = "public-salary-cap";
 export type LeagueSeasonBelt = { src: string; alt: string };
 
 type LeagueSeasonBeltInput = {
+  slug?: string | null;
   league_type?: string | null;
   draft_type?: string | null;
   season_slug?: string | null;
@@ -151,9 +167,15 @@ export function leagueIsSalaryCapFormat(league: LeagueSeasonBeltInput | null | u
 
 /** Season championship belt for the league home rail and mobile pathway header. */
 export function getLeagueSeasonBelt(league: LeagueSeasonBeltInput | null | undefined): LeagueSeasonBelt | null {
+  const testBelt = TEST_LEAGUE_BELTS[(league?.slug ?? "").trim()];
+  if (testBelt) return testBelt;
   // Every Road to WrestleMania league, including salary-cap seasons on this slug.
   if (isRoadToWrestleManiaSeasonSlug(league?.season_slug)) {
     return { src: ROAD_TO_WRESTLEMANIA_BANNER_SRC, alt: "Road to WrestleMania" };
+  }
+  // Chamber to Mania is the private beta that ran through WrestleMania. It shares the Mania belt.
+  if ((league?.season_slug ?? "").trim() === "chamber-to-mania") {
+    return { src: ROAD_TO_WRESTLEMANIA_BANNER_SRC, alt: "Chamber to Mania" };
   }
   if (leagueIsSalaryCapFormat(league)) {
     return { src: PUBLIC_LEAGUE_CHAMPIONSHIP_BANNER_SRC, alt: "Public League Championship" };

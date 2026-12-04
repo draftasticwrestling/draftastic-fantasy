@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { proposeTradeAction } from "./actions";
+import { reportSiteIssue } from "@/app/components/siteIssueReport";
 
 type Wrestler = { id: string; name: string | null };
 
@@ -44,7 +45,10 @@ export function ProposeTradeForm({
     setMessage(null);
     startTransition(async () => {
       const result = await proposeTradeAction(leagueSlug, toUserId, giveIds, receiveIds);
-      if (result.error) setMessage({ type: "err", text: result.error });
+      if (result.error) {
+        setMessage({ type: "err", text: result.error });
+        reportSiteIssue({ kind: "action_failed", section: "Trade proposal", message: result.error });
+      }
       else {
         setMessage({ type: "ok", text: "Trade proposed. They can accept, decline, or counter." });
         setGiveIds([]);

@@ -11,6 +11,7 @@ import {
 } from "@/lib/boxscore/eventShowHeader";
 import type { EventListingRow } from "@/lib/event-results/listingQueries";
 import { eventResultsHref } from "@/lib/event-results/eventResultsRoute";
+import { reportSiteIssue } from "@/app/components/siteIssueReport";
 
 import styles from "./event-results.module.css";
 
@@ -53,7 +54,9 @@ export function CompletedEventResultsList({ initialEvents, initialHasMore, showF
       setEvents((prev) => [...prev, ...next]);
       setHasMore(Boolean(data.hasMore));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong.");
+      const message = e instanceof Error ? e.message : "Something went wrong.";
+      setError(message);
+      reportSiteIssue({ kind: "page_failed", message });
     } finally {
       setLoading(false);
     }

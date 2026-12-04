@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import WrestlerHeadshotImage from "@/app/components/WrestlerHeadshotImage";
 import type { SalaryCap2026Stats } from "@/lib/salaryCap2026Stats";
+import { reportSiteIssue } from "@/app/components/siteIssueReport";
 import {
   addSalaryCapWrestlerAction,
   completeSalaryCapBuildAction,
@@ -363,7 +364,10 @@ export function SalaryCapRosterBuilder({
     setMessage(null);
     startTransition(async () => {
       const res = await fn();
-      if (res.error) setMessage({ type: "err", text: res.error });
+      if (res.error) {
+        setMessage({ type: "err", text: res.error });
+        reportSiteIssue({ kind: "action_failed", section: "Salary cap", message: res.error });
+      }
       else setMessage({ type: "ok", text: "Updated." });
     });
   }
@@ -374,6 +378,7 @@ export function SalaryCapRosterBuilder({
       const res = await finishSalaryCapInitialRosterAction(leagueSlug);
       if (res.error) {
         setMessage({ type: "err", text: res.error });
+        reportSiteIssue({ kind: "action_failed", section: "Salary cap", message: res.error });
         return;
       }
       router.push(res.redirectTo ?? `/leagues/${leagueSlug}/faction`);

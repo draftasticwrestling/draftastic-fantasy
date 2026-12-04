@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { ReportSiteIssue } from "@/app/components/siteIssueReport";
 
 export default function DraftError({
+  error,
   reset,
 }: {
   error: Error & { digest?: string };
@@ -10,6 +12,7 @@ export default function DraftError({
 }) {
   return (
     <main style={{ fontFamily: "system-ui, sans-serif", padding: 24, maxWidth: 720, margin: "0 auto" }}>
+      <ReportSiteIssue kind="something_went_wrong" message={error.message} digest={error.digest} />
       <p style={{ marginBottom: 24 }}>
         <Link href="/leagues" style={{ color: "#1a73e8", textDecoration: "none" }}>
           ← My leagues

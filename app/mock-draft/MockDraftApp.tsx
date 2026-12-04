@@ -22,6 +22,7 @@ import {
 import { MockDraftQueueBuilder, mockQueueFromBoard, type MockListSource } from "./MockDraftQueueBuilder";
 import { MockDraftRoom } from "./MockDraftRoom";
 import styles from "./mock-draft.module.css";
+import { reportSiteIssue } from "@/app/components/siteIssueReport";
 
 const CLOCKS = [30, 60, 90, 120] as const;
 
@@ -43,6 +44,16 @@ export function MockDraftApp({ pool }: Props) {
   useEffect(() => {
     setDrafts(readMockDrafts());
   }, []);
+
+  useEffect(() => {
+    if (pool.length > 0) return;
+    reportSiteIssue({
+      kind: "section_failed",
+      path: "/mock-draft",
+      section: "Wrestler pool",
+      message: "The wrestler pool didn’t load.",
+    });
+  }, [pool.length]);
 
   const rules = useMemo(() => mockRosterRules(teamCount), [teamCount]);
   const active = drafts?.find((row) => row.id === activeId) ?? null;

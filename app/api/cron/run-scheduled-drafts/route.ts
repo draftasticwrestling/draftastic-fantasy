@@ -7,6 +7,7 @@ import {
   generateDraftOrderForScheduledDraft,
 } from "@/lib/leagueDraft";
 import { isInBetaAutopickRunWindow } from "@/lib/betaAutopickSchedule";
+import { recordSiteIssue } from "@/lib/siteIssues";
 
 const FIFTY_MIN_MS = 50 * 60 * 1000;
 const SEVENTY_MIN_MS = 70 * 60 * 1000;
@@ -43,7 +44,7 @@ export async function GET(request: Request) {
   const now = Date.now();
 
   const scheduledSelect =
-    "id, draft_date, draft_time, draft_timezone, draft_type, draft_status, draft_order_method, visibility_type, max_teams";
+    "id, slug, draft_date, draft_time, draft_timezone, draft_type, draft_status, draft_order_method, visibility_type, max_teams";
   let leaguesResult = await admin
     .from("leagues")
     .select(scheduledSelect)
@@ -53,7 +54,7 @@ export async function GET(request: Request) {
     const fallback = await admin
       .from("leagues")
       .select(
-        "id, draft_date, draft_time, draft_type, draft_status, draft_order_method, visibility_type, max_teams"
+        "id, slug, draft_date, draft_time, draft_type, draft_status, draft_order_method, visibility_type, max_teams"
       )
       .eq("draft_type", "autopick")
       .eq("draft_status", "not_started");
@@ -164,14 +165,25 @@ export async function GET(request: Request) {
     }
     const result = await runFullAutopickDraftAtScheduledTime(next.id);
     if (result.didRun) ran += 1;
-    if (result.error) errors.push(`${next.id}: ${result.error}`);
+    if (result.error) {
+      errors.push(`${next.id}: ${result.error}`);
+      const slug = (leagueById.get(next.id) as { slug?: string } | undefined)?.slug;
+      await recordSiteIssue(admin, {
+        userId: null,
+        path: slug ? `/leagues/${slug}/draft` : "/leagues",
+        kind: "draft_stalled",
+        section: "Autopick",
+        message: result.error,
+        digest: null,
+      }).catch(() => {});
+    }
   }
 
   const skippedNewStartsBecauseInProgress = blockingInProgress && due.length > 0;
 
   const { data: inProgressAutopick } = await admin
     .from("leagues")
-    .select("id")
+    .select("id, slug")
     .eq("draft_type", "autopick")
     .eq("draft_status", "in_progress")
     .not("draft_current_pick", "is", null);
@@ -185,6 +197,15 @@ export async function GET(request: Request) {
       const r = await runAutoPickIfExpired(id, { skipTimer: true });
       if (r.error) {
         errors.push(`${id} (in_progress): ${r.error}`);
+        const slug = (row as { slug?: string }).slug;
+        await recordSiteIssue(admin, {
+          userId: null,
+          path: slug ? `/leagues/${slug}/draft` : "/leagues",
+          kind: "draft_stalled",
+          section: "Autopick",
+          message: r.error,
+          digest: null,
+        }).catch(() => {});
         break;
       }
       if (!r.didAutoPick) break;

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { reportSiteIssue } from "@/app/components/siteIssueReport";
 
 type Props = { token?: string; initialCode?: string };
 
@@ -36,12 +37,15 @@ export function JoinLeagueForm({ token, initialCode = "" }: Props) {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error ?? "Could not join a public league.");
+        const message = data.error ?? "Could not join a public league.";
+        setError(message);
+        reportSiteIssue({ kind: "action_failed", section: "Join", message });
         return;
       }
       redirectAfterJoin(data);
     } catch {
       setError("Request failed.");
+      reportSiteIssue({ kind: "action_failed", section: "Join", message: "Request failed." });
     } finally {
       setPublicLoading(false);
     }
@@ -59,12 +63,15 @@ export function JoinLeagueForm({ token, initialCode = "" }: Props) {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error ?? "Could not join league.");
+        const message = data.error ?? "Could not join league.";
+        setError(message);
+        reportSiteIssue({ kind: "action_failed", section: "Join", message });
         return;
       }
       redirectAfterJoin(data);
     } catch {
       setError("Request failed.");
+      reportSiteIssue({ kind: "action_failed", section: "Join", message: "Request failed." });
     } finally {
       setLoading(false);
     }
@@ -86,12 +93,15 @@ export function JoinLeagueForm({ token, initialCode = "" }: Props) {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error ?? "Could not join league.");
+        const message = data.error ?? "Could not join league.";
+        setError(message);
+        reportSiteIssue({ kind: "action_failed", section: "Join", message });
         return;
       }
       redirectAfterJoin(data);
     } catch {
       setError("Request failed.");
+      reportSiteIssue({ kind: "action_failed", section: "Join", message: "Request failed." });
     } finally {
       setLoading(false);
     }

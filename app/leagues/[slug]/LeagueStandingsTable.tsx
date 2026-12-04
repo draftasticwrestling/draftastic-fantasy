@@ -4,6 +4,7 @@ import { ManagerAvatar } from "@/app/components/ManagerAvatar";
 import { factionStandingsLabel, truncateFactionDisplay } from "@/lib/factionName";
 import type { LeagueMember } from "@/lib/leagues";
 import { resolvedManagerAvatarUrl } from "@/lib/managerAvatarBucket";
+import { managerProfileHref } from "@/lib/managerProfileHref";
 import type { XpDisplay } from "@/lib/xp/getXpDisplayByUserIds";
 
 const sectionStyle = {
@@ -114,16 +115,13 @@ export function LeagueStandingsTable({
                   minWidth: 0,
                 }}
               >
-                <Link
-                  href={`/leagues/${leagueSlug}/team/${encodeURIComponent(m.user_id)}`}
+                <div
                   style={{
                     display: "flex",
                     alignItems: "center",
                     gap: 10,
                     minWidth: 0,
                     flex: 1,
-                    textDecoration: "none",
-                    color: "inherit",
                   }}
                 >
                   <span
@@ -146,8 +144,10 @@ export function LeagueStandingsTable({
                   >
                     {idx + 1}
                   </span>
-                  <span
-                    aria-hidden
+                  <Link
+                    href={managerProfileHref(leagueSlug, m.user_id)}
+                    aria-label={`View ${managerDisplay}`}
+                    title={`View ${managerDisplay}`}
                     style={{
                       display: "flex",
                       flexShrink: 0,
@@ -165,7 +165,16 @@ export function LeagueStandingsTable({
                       alt=""
                       variant="standings"
                     />
-                  </span>
+                  </Link>
+                  <Link
+                    href={`/leagues/${leagueSlug}/team/${encodeURIComponent(m.user_id)}`}
+                    style={{
+                      minWidth: 0,
+                      flex: 1,
+                      textDecoration: "none",
+                      color: "inherit",
+                    }}
+                  >
                   <div style={{ minWidth: 0 }}>
                     <div
                       style={{
@@ -247,7 +256,8 @@ export function LeagueStandingsTable({
                       ) : null}
                     </div>
                   </div>
-                </Link>
+                  </Link>
+                </div>
                 <span style={{ display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
                   <span
                     style={{

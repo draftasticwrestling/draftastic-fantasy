@@ -8,6 +8,7 @@ import { formatPickClock, formatPoints, genderNeeded } from "@/lib/mockDraftEngi
 import { createClient } from "@/lib/supabase/client";
 import { getPointsForWrestler } from "@/lib/scoring/aggregateWrestlerPoints.js";
 import styles from "@/app/mock-draft/mock-draft.module.css";
+import { reportSiteIssue } from "@/app/components/siteIssueReport";
 import {
   expireLiveDraftClockAction,
   makeDraftPickWithStateAction,
@@ -523,7 +524,10 @@ export function LiveMockDraftRoom({
           window.setTimeout(() => expire(attempt + 1), 2000);
           return;
         }
-        if (result.error) setPickError(result.error);
+        if (result.error) {
+          setPickError(result.error);
+          reportSiteIssue({ kind: "draft_stalled", section: "Live pick", message: result.error });
+        }
         expireLock.current = false;
       });
     };
@@ -578,6 +582,7 @@ export function LiveMockDraftRoom({
     setPendingId(null);
     if (result.error) {
       setPickError(result.error);
+      reportSiteIssue({ kind: "draft_stalled", section: "Live pick", message: result.error });
       return;
     }
     const snapshot = await syncLiveDraftRoomAction(leagueSlug);
@@ -664,6 +669,7 @@ export function LiveMockDraftRoom({
                 if (result.error) {
                   setAutopick(!next);
                   setPickError(result.error);
+                  reportSiteIssue({ kind: "action_failed", section: "Live draft auto-pick", message: result.error });
                   autoSaving.current = false;
                   return;
                 }

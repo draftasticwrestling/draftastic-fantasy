@@ -36,6 +36,7 @@ import { getSeasonBySlug } from "@/lib/leagueSeasons";
 import { getTradeProposalsForLeague, getLeagueRosterActivity, getTradeVoteTotals, getMyTradeVotes, processTradeTimerDeadlines } from "@/lib/leagueOwner";
 import { formatRecipientRosterCutsLine } from "@/lib/tradeDisplay";
 import { InviteSuccessModalTrigger } from "../InviteSuccessModalTrigger";
+import { ReportSiteIssue } from "@/app/components/siteIssueReport";
 import { LeagueStandingsTable } from "./LeagueStandingsTable";
 import { LeagueHomeMobileLeagueView } from "./LeagueHomeMobileLeagueView";
 import { leagueShowsMatchupsInNav } from "@/lib/leagueNavVisibility";
@@ -118,6 +119,7 @@ export default async function LeagueDetailPage({ params, searchParams }: Props) 
         <p style={{ marginBottom: 24 }}>
           <Link href="/leagues" className="app-link">← My leagues</Link>
         </p>
+        <ReportSiteIssue kind="something_went_wrong" path="/leagues" message="Could not read the league page." />
         <h1 style={{ fontSize: "1.25rem", marginBottom: 16, color: "var(--color-text)" }}>Something went wrong</h1>
         <Link href="/leagues" className="app-link">Back to My leagues</Link>
       </main>
@@ -135,6 +137,11 @@ export default async function LeagueDetailPage({ params, searchParams }: Props) 
       <p style={{ marginBottom: 24 }}>
         <Link href={`/leagues/${slug}`} className="app-link">← League</Link>
       </p>
+      <ReportSiteIssue
+        kind="something_went_wrong"
+        path={`/leagues/${slug}`}
+        message="Could not load this league."
+      />
       <h1 style={{ fontSize: "1.25rem", marginBottom: 16, color: "var(--color-text)" }}>Something went wrong</h1>
       <p style={{ color: "var(--color-text-muted)", marginBottom: 16 }}>
         We couldn’t load this league. You may need to sign in, or the league may not exist.
@@ -882,7 +889,7 @@ export default async function LeagueDetailPage({ params, searchParams }: Props) 
           {/* Standings */}
           <div className="lm-card">
             <p className="lm-league-meta" style={{ marginBottom: 12 }}>
-              Click a faction to see that manager’s roster and points.
+              Click an avatar to see that manager’s XP, belts, and achievements. Click the faction name for their roster.
             </p>
             <LeagueStandingsTable
               members={membersByPoints}
