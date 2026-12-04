@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getServerAuth } from "@/lib/supabase/serverAuth";
 import { factionDisplayName } from "@/lib/factionName";
 import { getLeagueBySlug, getLeagueMembers, getRostersForLeague } from "@/lib/leagues";
@@ -46,6 +46,10 @@ export default async function FactionActionsPage({ params, searchParams }: Props
   ]);
   const currentMember = members.find((m) => m.user_id === user.id);
   if (!currentMember) notFound();
+
+  if (addFa) {
+    redirect(`/leagues/${slug}/team?addFa=${encodeURIComponent(addFa)}`);
+  }
 
   const rosterRules = getRosterRulesForLeague(
     members.length,

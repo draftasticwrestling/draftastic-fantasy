@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   compareSalaryCapPoolRows,
@@ -10,8 +10,7 @@ import {
   type SalaryCapPoolSortKey,
   type SalaryCapWrestlerOption,
 } from "@/app/leagues/[slug]/salary-cap/SalaryCapRosterBuilder";
-import { addFreeAgentAction, loadLeagueFreeAgentPoolAction, type LeagueFreeAgentPoolPayload } from "./actions";
-import { reportSiteIssue } from "@/app/components/siteIssueReport";
+import { loadLeagueFreeAgentPoolAction, type LeagueFreeAgentPoolPayload } from "./actions";
 
 type RosterWrestler = { id: string; name: string | null };
 
@@ -25,9 +24,6 @@ type Props = {
 
 export function LeagueFreeAgentPicker({
   leagueSlug,
-  myRosterWrestlers,
-  rosterSize,
-  tradeLockedWrestlerIds = [],
   initialWrestlerId,
 }: Props) {
   const [open, setOpen] = useState(Boolean(initialWrestlerId?.trim()));
@@ -37,17 +33,7 @@ export function LeagueFreeAgentPicker({
   const [search, setSearch] = useState("");
   const [sortKey, setSortKey] = useState<SalaryCapPoolSortKey>("total2026");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
-  const [pendingAdd, setPendingAdd] = useState<SalaryCapWrestlerOption | null>(null);
-  const [dropWrestlerId, setDropWrestlerId] = useState("");
-  const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
-  const [pending, startTransition] = useTransition();
   const router = useRouter();
-  const dropPanelRef = useRef<HTMLDivElement>(null);
-
-  const tradeLocked = useMemo(
-    () => new Set(tradeLockedWrestlerIds.map((id) => String(id).trim()).filter(Boolean)),
-    [tradeLockedWrestlerIds]
-  );
 
   const loadPool = useCallback(async () => {
     setLoadError(null);
@@ -71,14 +57,6 @@ export function LeagueFreeAgentPicker({
     }
   }, [open, poolData, loadingPool, loadError, loadPool]);
 
-  useEffect(() => {
-    if (pendingAdd && dropPanelRef.current) {
-      dropPanelRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    }
-  }, [pendingAdd]);
-
-  const rosterCount = poolData?.myRosterIds.length ?? myRosterWrestlers.length;
-  const needDrop = rosterSize > 0 && rosterCount >= rosterSize;
   const sortMult = sortDir === "asc" ? 1 : -1;
 
   const filteredPool = useMemo(() => {
@@ -102,59 +80,8 @@ export function LeagueFreeAgentPicker({
     }
   }
 
-  function addDisabledReason(w: SalaryCapWrestlerOption): string | null {
-    if (needDrop) return "Roster full — drop someone first";
-    return null;
-  }
-
-  function confirmAdd(w: SalaryCapWrestlerOption, dropId: string | null) {
-    setMessage(null);
-    startTransition(async () => {
-      try {
-        const result = await addFreeAgentAction(leagueSlug, w.id, dropId);
-        if (result.error) {
-          setMessage({ type: "err", text: result.error });
-          reportSiteIssue({ kind: "action_failed", section: "Roster add", message: result.error });
-          return;
-        }
-        setMessage({ type: "ok", text: `${w.name} added to your roster.` });
-        setPendingAdd(null);
-        setDropWrestlerId("");
-        await loadPool();
-        router.refresh();
-      } catch (err) {
-        const message = err instanceof Error ? err.message : "Add failed. Try again.";
-        setMessage({ type: "err", text: message });
-        reportSiteIssue({ kind: "action_failed", section: "Roster add", message });
-      }
-    });
-  }
-
   function handleAddClick(w: SalaryCapWrestlerOption) {
-    const block = addDisabledReason(w);
-    if (block) {
-      setPendingAdd(w);
-      setDropWrestlerId("");
-      setMessage({ type: "ok", text: `Choose who to drop below to add ${w.name}.` });
-      return;
-    }
-    confirmAdd(w, null);
-  }
-
-  function handleConfirmWithDrop() {
-    if (!pendingAdd) return;
-    if (!dropWrestlerId.trim()) {
-      setMessage({ type: "err", text: "Select a wrestler to drop." });
-      return;
-    }
-    if (tradeLocked.has(dropWrestlerId.trim())) {
-      setMessage({
-        type: "err",
-        text: "That wrestler is tied to a pending trade. Pick someone else or finish/cancel the trade first.",
-      });
-      return;
-    }
-    confirmAdd(pendingAdd, dropWrestlerId.trim());
+    router.push(`/leagues/${encodeURIComponent(leagueSlug)}/team?addFa=${encodeURIComponent(w.id)}`);
   }
 
   const highlightId = initialWrestlerId?.trim();
@@ -230,7 +157,6 @@ export function LeagueFreeAgentPicker({
                 <tbody>
                   {sortedAvailable.map((w) => {
                     const rating = w.rating2k26 ?? w.rating2k25 ?? null;
-                    const disabled = addDisabledReason(w);
                     const highlighted = highlightId === w.id;
                     return (
                       <tr
@@ -257,11 +183,10 @@ export function LeagueFreeAgentPicker({
                             type="button"
                             className="app-button"
                             style={{ fontSize: 12, padding: "4px 10px" }}
-                            disabled={pending}
-                            title={disabled ?? undefined}
+                            title="Add — choose who to drop"
                             onClick={() => handleAddClick(w)}
                           >
-                            Add
+                            + Add
                           </button>
                         </td>
                       </tr>
@@ -280,72 +205,6 @@ export function LeagueFreeAgentPicker({
         </>
       )}
 
-      {pendingAdd ? (
-        <div
-          ref={dropPanelRef}
-          style={{
-            marginTop: 16,
-            padding: 14,
-            borderRadius: 10,
-            border: "2px solid var(--color-blue)",
-            background: "var(--color-bg-elevated)",
-          }}
-        >
-          <p style={{ margin: "0 0 10px", fontWeight: 700 }}>
-            Add {pendingAdd.name} — drop someone to make room
-          </p>
-          <label htmlFor="league-fa-drop" style={{ display: "block", fontSize: 12, marginBottom: 4 }}>
-            Drop from your roster
-          </label>
-          <select
-            id="league-fa-drop"
-            value={dropWrestlerId}
-            onChange={(e) => setDropWrestlerId(e.target.value)}
-            style={{ padding: "8px 12px", minWidth: 220, marginBottom: 10 }}
-          >
-            <option value="">Select wrestler to drop…</option>
-            {myRosterWrestlers.map((w) => (
-              <option key={w.id} value={w.id} disabled={tradeLocked.has(w.id)}>
-                {tradeLocked.has(w.id) ? `${w.name ?? w.id} (pending trade)` : (w.name ?? w.id)}
-              </option>
-            ))}
-          </select>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button
-              type="button"
-              className="app-button"
-              disabled={pending || !dropWrestlerId.trim()}
-              onClick={handleConfirmWithDrop}
-            >
-              {pending ? "Adding…" : "Confirm add"}
-            </button>
-            <button
-              type="button"
-              className="app-button app-button--secondary"
-              disabled={pending}
-              onClick={() => {
-                setPendingAdd(null);
-                setDropWrestlerId("");
-              }}
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      ) : null}
-
-      {message ? (
-        <p
-          style={{
-            marginTop: 12,
-            marginBottom: 0,
-            fontSize: 14,
-            color: message.type === "err" ? "var(--color-red)" : "var(--color-success-muted)",
-          }}
-        >
-          {message.text}
-        </p>
-      ) : null}
     </div>
   );
 }

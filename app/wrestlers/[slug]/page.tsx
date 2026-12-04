@@ -37,7 +37,8 @@ import {
   inferReignsFromEvents,
   mergeReigns,
 } from "@/lib/scoring/endOfMonthBeltPoints.js";
-import { leagueUsesWeeklyPstBeltHold } from "@/lib/leagueStructure";
+import { leagueUsesSalaryCap, leagueUsesWeeklyPstBeltHold } from "@/lib/leagueStructure";
+import { getServerAuth } from "@/lib/supabase/serverAuth";
 import { normalizeChampionshipHistoryRow } from "@/lib/championshipHistoryNormalize";
 import type { ChampionshipReignRow } from "@/lib/championshipTitleHistory";
 import {
@@ -181,6 +182,8 @@ export default async function WrestlerProfilePage({
   const leagueStartDate = league ? getEffectiveLeagueStartDate(league) : null;
 
   let rosterOwner: { userId: string; label: string } | null = null;
+  const { user: viewer } = league ? await getServerAuth() : { user: null };
+  const isSalaryCapLeague = league ? leagueUsesSalaryCap(league.league_type) : false;
   if (league) {
     const [rosters, members] = await Promise.all([getRostersForLeague(league.id), getLeagueMembers(league.id)]);
     for (const [uid, entries] of Object.entries(rosters ?? {})) {
@@ -779,7 +782,7 @@ export default async function WrestlerProfilePage({
           }}
         >
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
-            {rosterOwner && leagueSlugParam ? (
+            {rosterOwner && leagueSlugParam && rosterOwner.userId !== viewer?.id ? (
               <Link
                 href={`/leagues/${encodeURIComponent(leagueSlugParam)}/team?proposeTradeTo=${encodeURIComponent(rosterOwner.userId)}#propose-trade`}
                 style={{
@@ -803,50 +806,47 @@ export default async function WrestlerProfilePage({
                 </svg>
                 Trade with {rosterOwner.label}
               </Link>
-            ) : (
-              <>
-                {leagueSlugParam && (
-                  <Link
-                    href={`/leagues/${encodeURIComponent(leagueSlugParam)}/team?addFa=${encodeURIComponent(wrestler.id)}#sign-free-agent`}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      padding: "5px 10px",
-                      fontSize: 12,
-                      fontWeight: 600,
-                      color: "#fff",
-                      background: "var(--color-blue)",
-                      border: "none",
-                      borderRadius: 4,
-                      textDecoration: "none",
-                    }}
-                  >
-                    + Add
-                  </Link>
-                )}
-                {leagueSlugParam ? (
-                  <Link
-                    href={`/leagues/${encodeURIComponent(leagueSlugParam)}/watchlist?add=${encodeURIComponent(wrestler.id)}`}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      padding: "5px 10px",
-                      fontSize: 12,
-                      fontWeight: 600,
-                      color: "var(--color-text)",
-                      background: "transparent",
-                      border: "1px solid var(--color-border)",
-                      borderRadius: 4,
-                      textDecoration: "none",
-                    }}
-                  >
-                    ⚑ Watchlist
-                  </Link>
-                ) : null}
-              </>
-            )}
+            ) : null}
+            {leagueSlugParam && (!rosterOwner || isSalaryCapLeague) && rosterOwner?.userId !== viewer?.id ? (
+              <Link
+                href={`/leagues/${encodeURIComponent(leagueSlugParam)}/team?addFa=${encodeURIComponent(wrestler.id)}`}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  padding: "5px 10px",
+                  fontSize: 12,
+                  fontWeight: 600,
+                  color: "#fff",
+                  background: "var(--color-blue)",
+                  border: "none",
+                  borderRadius: 4,
+                  textDecoration: "none",
+                }}
+              >
+                + Add
+              </Link>
+            ) : null}
+            {leagueSlugParam ? (
+              <Link
+                href={`/leagues/${encodeURIComponent(leagueSlugParam)}/watchlist?add=${encodeURIComponent(wrestler.id)}`}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  padding: "5px 10px",
+                  fontSize: 12,
+                  fontWeight: 600,
+                  color: "var(--color-text)",
+                  background: "transparent",
+                  border: "1px solid var(--color-border)",
+                  borderRadius: 4,
+                  textDecoration: "none",
+                }}
+              >
+                ⚑ Watchlist
+              </Link>
+            ) : null}
             <WrestlerPointsPeriodSelector currentPeriod={currentPeriod} leagueSlug={leagueSlugParam} compact />
           </div>
           <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", gap: 4 }}>

@@ -29,8 +29,10 @@ import {
 } from "@/lib/salaryCap";
 import {
   getLeagueFrozenSalaryCostsForRoster,
+  resolveSalaryCapCostForLeaguePool,
   resolveSalaryCapCostForRosterWrestler,
 } from "@/lib/salaryCapRosterCosts";
+import { AddFreeAgentTransaction } from "../AddFreeAgentTransaction";
 import { getSalaryCapWeeklyFaBudgetStatus } from "@/lib/salaryCapWeeklyLimits";
 import { ProposeTradeForm } from "../ProposeTradeForm";
 import { ProposeReleaseForm } from "../ProposeReleaseForm";
@@ -191,6 +193,12 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
   const isOwnTeam = currentUser.id === userId;
   const isSalaryCapLeague = leagueUsesSalaryCap(league.league_type);
 
+  if (addFa && !isOwnTeam) {
+    redirect(
+      `/leagues/${slug}/team/${encodeURIComponent(currentUser.id)}?addFa=${encodeURIComponent(addFa)}`
+    );
+  }
+
   if (isOwnTeam && isSalaryCapLeague) {
     const setupComplete = await isSalaryCapRosterSetupComplete(supabase, league.id, userId);
     if (!setupComplete) {
@@ -311,6 +319,95 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
     const w = wrestlers.find((x) => x.id === e.wrestler_id) as { id: string; name: string | null; gender?: string | null } | undefined;
     return { id: e.wrestler_id, name: w?.name ?? e.wrestler_id, gender: w?.gender ?? null };
   });
+
+  if (addFa && isOwnTeam) {
+    type WrestlerLite = {
+      id: string;
+      name: string | null;
+      gender?: string | null;
+      brand?: string | null;
+      image_url?: string | null;
+    };
+    const lite = wrestlers as WrestlerLite[];
+    const incomingRow = lite.find((w) => w.id === addFa) ?? null;
+    const onMyRoster = rosterEntries.some((e) => e.wrestler_id === addFa);
+    let onAnotherRoster = false;
+    if (!isSalaryCapLeague) {
+      for (const [uid, entries] of Object.entries(rosters)) {
+        if (uid === currentUser.id) continue;
+        if (entries.some((e) => e.wrestler_id === addFa)) {
+          onAnotherRoster = true;
+          break;
+        }
+      }
+    }
+    const unavailableReason = !incomingRow
+      ? "That wrestler could not be found."
+      : onMyRoster
+        ? "That wrestler is already on your roster."
+        : onAnotherRoster
+          ? "That wrestler is on another faction. Propose a trade from their page."
+          : null;
+    let addTradeLockedIds: string[] = [];
+    try {
+      addTradeLockedIds = await getWrestlerIdsLockedByPendingTrades(league.id, currentUser.id);
+    } catch {
+      addTradeLockedIds = [];
+    }
+    let weeklyAddRemaining: number | null = null;
+    if (isSalaryCapLeague) {
+      const weekly = await getSalaryCapWeeklyFaBudgetStatus(supabase, league.id, currentUser.id);
+      weeklyAddRemaining = weekly?.addRemaining ?? null;
+    }
+    const toCard = (row: WrestlerLite, rosterCost: number | null) => ({
+      id: row.id,
+      name: row.name?.trim() || row.id,
+      gender: row.gender ?? null,
+      brand: row.brand ?? null,
+      imageUrl: row.image_url ?? null,
+      salaryCapCost: rosterCost,
+    });
+    const addRoster = rosterEntries.map((entry) => {
+      const row = lite.find((w) => w.id === entry.wrestler_id);
+      const cost = isSalaryCapLeague ? salaryCapCostForWrestler(entry.wrestler_id) : null;
+      return toCard(
+        row ?? { id: entry.wrestler_id, name: entry.wrestler_id, gender: null, brand: null, image_url: null },
+        cost
+      );
+    });
+    const incomingCost =
+      incomingRow && isSalaryCapLeague
+        ? resolveSalaryCapCostForLeaguePool({
+            wrestlerId: incomingRow.id,
+            brand: incomingRow.brand ?? null,
+            frozenCostsByWrestlerId: frozenCostsByWrestlerId,
+          })
+        : null;
+
+    return (
+      <main className="app-page fa-add-page">
+        <p style={{ marginBottom: 16 }}>
+          <Link href={`/leagues/${slug}`} className="app-link">
+            ← {league.name}
+          </Link>
+        </p>
+        <AddFreeAgentTransaction
+          leagueSlug={slug}
+          incoming={incomingRow ? toCard(incomingRow, incomingCost) : null}
+          unavailableReason={unavailableReason}
+          roster={addRoster}
+          tradeLockedIds={addTradeLockedIds}
+          rosterSize={rosterRules?.rosterSize ?? (isSalaryCapLeague ? SALARY_CAP_MAX_ROSTER_SIZE : 0)}
+          minFemale={rosterRules?.minFemale ?? 0}
+          minMale={rosterRules?.minMale ?? 0}
+          isSalaryCap={isSalaryCapLeague}
+          budget={salaryCapRosterSummary?.budget ?? null}
+          spent={salaryCapRosterSummary?.spent ?? null}
+          weeklyAddRemaining={weeklyAddRemaining}
+        />
+      </main>
+    );
+  }
 
   const rosterIds = rosterEntries.map((e) => e.wrestler_id);
   let rosterTableRows: WrestlerRow[] = [];

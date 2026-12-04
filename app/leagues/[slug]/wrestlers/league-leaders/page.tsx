@@ -67,6 +67,7 @@ import {
 import { recordEngagementEvent } from "@/lib/engagementEvents";
 import { recordSiteIssueSafely } from "@/lib/siteIssues";
 import { getWrestlerIdsLockedByPendingTrades } from "@/lib/leagueOwner";
+import { loadRollingPointWindows, periodStatsFromWindows } from "@/lib/wrestlerListPointWindows";
 import { buildSalaryCapRosterActionsConfig } from "@/lib/salaryCapRosterActionsPayload";
 import type { SalaryCapRosterActionsConfig } from "@/lib/salaryCapRosterActionsTypes";
 import {
@@ -416,6 +417,9 @@ export default async function LeagueLeadersPage({
   }
   const endOfMonthBeltPoints2025 = computeHybridBeltHoldBySlugForCalendarYear(reigns, 2025);
   const endOfMonthBeltPoints2026 = computeHybridBeltHoldBySlugForCalendarYear(reigns, 2026);
+  const rollingWindows = liveLeadersBundle
+    ? liveLeadersBundle.rollingWindows
+    : await loadRollingPointWindows(supabase, brandBySlug, reigns).catch(() => []);
   const currentChampionsBySlug = getCurrentChampionsBySlug(reigns);
 
   error = wrestlersResult.error ? { message: wrestlersResult.error.message ?? "Unknown error" } : null;
@@ -566,6 +570,7 @@ export default async function LeagueLeadersPage({
       hasNxtPoints2025: Math.abs(totalPoints2025Row - totalPoints2025MainOnly) > 0.0001,
       hasNxtPoints2026: Math.abs(totalPoints2026Row - totalPoints2026MainOnly) > 0.0001,
       hasNxtPointsAllTime: Math.abs(allTimeParts.total - allTimeMainOnlyParts.total) > 0.0001,
+      periodStats: periodStatsFromWindows(rollingWindows, slugKey, nameKey),
       hasNxtStatsSinceStart:
         matchStats.mw !== matchStatsMainOnly.mw ||
         matchStats.win !== matchStatsMainOnly.win ||

@@ -1,6 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
+import Link from "next/link";
 import { useSalaryCapTableActions } from "./SalaryCapTableActionsProvider";
 
 type Props = {
@@ -30,6 +31,30 @@ const addBtnStyle: CSSProperties = {
   whiteSpace: "nowrap",
 };
 
+export function WrestlerCardAddButton({
+  leagueSlug,
+  wrestlerId,
+  wrestlerName,
+}: {
+  leagueSlug: string;
+  wrestlerId: string;
+  wrestlerName: string | null;
+  salaryCapCost?: number | null;
+}) {
+  const name = wrestlerName || wrestlerId;
+  const href = `/leagues/${encodeURIComponent(leagueSlug)}/team?addFa=${encodeURIComponent(wrestlerId)}`;
+  return (
+    <Link
+      href={href}
+      className="wrestler-card-add"
+      title="Add — choose who to drop"
+      aria-label={`Add ${name}`}
+    >
+      + Add
+    </Link>
+  );
+}
+
 export function SalaryCapTableAddDrop({
   wrestlerId,
   wrestlerName,
@@ -45,7 +70,7 @@ export function SalaryCapTableAddDrop({
     return <span style={{ fontSize: 10, color: "var(--color-text-muted)" }}>—</span>;
   }
 
-  const { pending, requestDrop, requestAdd, getAddButtonState } = actions;
+  const { pending, requestDrop, leagueSlug, getAddButtonState } = actions;
 
   if (isOnMyRoster) {
     if (tradeLocked) {
@@ -68,25 +93,25 @@ export function SalaryCapTableAddDrop({
     );
   }
 
-  const { isDisabled, disabledReason } = getAddButtonState(cost, wrestlerId);
-  const addDisabled = pending || isDisabled;
+  const href = `/leagues/${encodeURIComponent(leagueSlug)}/team?addFa=${encodeURIComponent(wrestlerId)}`;
+  const { disabledReason } = getAddButtonState(cost, wrestlerId);
 
   return (
-    <button
-      type="button"
-      disabled={addDisabled}
+    <Link
+      href={href}
       style={{
         ...addBtnStyle,
         borderRadius: 6,
-        border: addDisabled ? "1px solid #d1d5db" : "none",
-        background: addDisabled ? "#e5e7eb" : "var(--color-blue)",
-        color: addDisabled ? "#9ca3af" : "#fff",
-        cursor: addDisabled ? "not-allowed" : "pointer",
+        border: "none",
+        background: "var(--color-blue)",
+        color: "#fff",
+        textDecoration: "none",
+        display: "inline-flex",
+        alignItems: "center",
       }}
       title={disabledReason ?? `Add ${name}`}
-      onClick={() => requestAdd(wrestlerId, wrestlerName, cost)}
     >
-      Add
-    </button>
+      + Add
+    </Link>
   );
 }

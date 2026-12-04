@@ -127,7 +127,7 @@ export function LeagueHomeMobileLeagueView({
           },
         ]
       : []),
-    { href: `${base}/faction-actions`, label: isSalaryCapLeague ? "Add / Drop" : "Add / Drop / Trade" },
+    { href: `${base}/wrestlers/free-agents`, label: isSalaryCapLeague ? "Add / Drop" : "Add / Drop / Trade" },
     { href: `${base}/transactions`, label: "Transactions" },
     { href: nextPleHref, label: pleLabel },
     ...(showMatchupsInTopNav && !isSalaryCapLeague ? [{ href: `${base}/draft`, label: "Draft" }] : []),

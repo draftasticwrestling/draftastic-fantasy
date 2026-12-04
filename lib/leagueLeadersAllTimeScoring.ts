@@ -15,6 +15,7 @@ import {
 import { EVENT_STATUSES_FOR_SCORING, SCORING_EVENTS_FETCH_LIMIT } from "@/lib/eventsScoring";
 import { classifyEventType, EVENT_TYPES } from "@/lib/scoring/parsers/eventClassifier.js";
 import { brandByWrestlerSlugFromRows } from "@/lib/wrestlerBrandLookup";
+import { aggregateListPointWindows } from "@/lib/wrestlerListPointWindows";
 
 /** Events window for League Leaders “all-time” scoring (matches league-leaders page). */
 export const LEAGUE_LEADERS_ALL_TIME_EVENTS_FROM = "2020-01-01";
@@ -41,6 +42,8 @@ export type LeagueLeadersAllTimeScoringBundle = {
   matchStats2025MainOnlyBySlug: ReturnType<typeof aggregateWrestlerMatchStats>;
   matchStats2026BySlug: ReturnType<typeof aggregateWrestlerMatchStats>;
   matchStats2026MainOnlyBySlug: ReturnType<typeof aggregateWrestlerMatchStats>;
+  /** Last 90 days, last 365 days, and any calendar year after 2026. */
+  rollingWindows: ReturnType<typeof aggregateListPointWindows>;
 };
 
 type EventRow = { id: string; name: string; date: string; matches?: object[] };
@@ -118,6 +121,7 @@ export async function loadLeagueLeadersAllTimeScoringBundle(
   const matchStats2025MainOnlyBySlug = aggregateWrestlerMatchStats(events2025MainOnly);
   const matchStats2026BySlug = aggregateWrestlerMatchStats(events2026);
   const matchStats2026MainOnlyBySlug = aggregateWrestlerMatchStats(events2026MainOnly);
+  const rollingWindows = aggregateListPointWindows(eventsAll, brandMap, reigns);
   return {
     pointsAllTimeBySlug,
     pointsAllTimeMainOnlyBySlug,
@@ -132,6 +136,7 @@ export async function loadLeagueLeadersAllTimeScoringBundle(
     matchStats2025MainOnlyBySlug,
     matchStats2026BySlug,
     matchStats2026MainOnlyBySlug,
+    rollingWindows,
   };
 }
 

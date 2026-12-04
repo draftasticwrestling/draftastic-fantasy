@@ -49,6 +49,6 @@ export default async function TeamPage({
   if (addFa) queryParams.set("addFa", addFa);
   const qs = queryParams.toString();
   const url = qs ? `${base}?${qs}` : base;
-  const hash = proposeTradeTo ? "#propose-trade" : addFa ? "#sign-free-agent" : "";
+  const hash = proposeTradeTo ? "#propose-trade" : "";
   redirect(url + hash);
 }

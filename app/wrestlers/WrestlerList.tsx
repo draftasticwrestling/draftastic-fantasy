@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { createPortal } from "react-dom";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { normalizeWrestlerName } from "@/lib/scoring/parsers/participantParser.js";
 import { EVENT_LOGO_URLS } from "@/lib/howItWorksImages";
 import { WrestlerTableLegend } from "./WrestlerTableLegend";
@@ -10,12 +10,14 @@ import { passesGenderFilter } from "@/lib/wrestlerGenderFilter";
 import { getNationalityFlagDisplay } from "@/lib/nationalityFlag";
 import { wrestlerRosterFromBrand, type WrestlerRosterBucket } from "@/lib/wrestlerRosterFromBrand";
 import WrestlerHeadshotImage from "@/app/components/WrestlerHeadshotImage";
-import { SalaryCapTableAddDrop } from "./SalaryCapTableAddDrop";
+import { SalaryCapTableAddDrop, WrestlerCardAddButton } from "./SalaryCapTableAddDrop";
 import { SalaryCapTableActionsProvider } from "./SalaryCapTableActionsProvider";
 import {
   isSalaryCapRosterActionsConfig,
   type SalaryCapRosterActionsConfig,
 } from "@/lib/salaryCapRosterActionsTypes";
+import { pointsPeriodMenuOptions } from "@/lib/wrestlerPointsPeriods";
+import type { WrestlerPeriodStats } from "@/lib/wrestlerListPointWindows";
 
 /** Mobile list view: short roster labels (Raw / SD) per product request. */
 function mobileListRosterAbbrev(bucket: WrestlerRosterBucket): string {
@@ -100,6 +102,8 @@ export type WrestlerRow = {
   ncAllTime?: number;
   dqwAllTime?: number;
   dqlAllTime?: number;
+  /** Last 90, last 365, and calendar years after 2026. 2025 and 2026 stay on the fields above. */
+  periodStats?: Record<string, WrestlerPeriodStats>;
   /** Alter-ego persona text, e.g. "Also: El Grande Americano (from Jun 2025)" */
   personaDisplay?: string | null;
   /** Status from API (e.g. Injured, INJ). Used to show injury badge. */
@@ -125,7 +129,11 @@ function isInjured(status: string | null | undefined): boolean {
   return s === "injured" || s === "inj";
 }
 
-export type PointsPeriod = "sinceStart" | "2025" | "2026" | "allTime";
+export type PointsPeriod = "sinceStart" | "allTime" | "last90" | "last365" | `${number}`;
+
+function isWindowPeriod(period: string): boolean {
+  return period === "last90" || period === "last365" || (/^\d{4}$/.test(period) && period !== "2025" && period !== "2026");
+}
 
 /** Roster categories used for filter checkboxes. Order matches display. */
 const ROSTER_CATEGORIES = [
@@ -139,6 +147,23 @@ const ROSTER_CATEGORIES = [
   { value: "Unassigned", label: "Unassigned" },
   { value: "Other", label: "Other" },
 ] as const;
+
+/** Salary-cap prices are one of these five tiers. */
+const SALARY_CAP_VALUE_TIERS = [5, 10, 15, 20, 25] as const;
+
+function allSalaryCapValues(): Set<number> {
+  return new Set(SALARY_CAP_VALUE_TIERS);
+}
+
+/** A partial selection filters to those prices. Every tier selected means no value filter. */
+function passesSalaryValueFilter(
+  cost: number | null | undefined,
+  included: ReadonlySet<number>
+): boolean {
+  if (included.size >= SALARY_CAP_VALUE_TIERS.length) return true;
+  if (cost == null || !Number.isFinite(Number(cost))) return false;
+  return included.has(Number(cost));
+}
 
 const ROSTER_ORDER = [
   "Raw",
@@ -265,6 +290,7 @@ function RtsNxtPointSuffix({ w }: { w: WrestlerRow }) {
 }
 
 function hasNxtPointsInPeriod(w: WrestlerRow, period: PointsPeriod): boolean {
+  if (isWindowPeriod(period)) return Boolean(w.periodStats?.[period]?.hasNxtPoints);
   if (period === "2025") return Boolean(w.hasNxtPoints2025);
   if (period === "2026") return Boolean(w.hasNxtPoints2026);
   if (period === "allTime") return Boolean(w.hasNxtPointsAllTime);
@@ -272,6 +298,7 @@ function hasNxtPointsInPeriod(w: WrestlerRow, period: PointsPeriod): boolean {
 }
 
 function hasNxtStatsInPeriod(w: WrestlerRow, period: PointsPeriod): boolean {
+  if (isWindowPeriod(period)) return Boolean(w.periodStats?.[period]?.hasNxtStats);
   if (period === "2025") return Boolean(w.hasNxtStats2025);
   if (period === "2026") return Boolean(w.hasNxtStats2026);
   if (period === "allTime") return Boolean(w.hasNxtStatsAllTime);
@@ -317,6 +344,15 @@ function byName(a: WrestlerRow, b: WrestlerRow) {
 
 /** Get effective point values for display/sort based on selected period. */
 function getPointsForPeriod(w: WrestlerRow, period: PointsPeriod) {
+  if (isWindowPeriod(period)) {
+    const stats = w.periodStats?.[period];
+    return {
+      rsPoints: stats?.rsPoints ?? 0,
+      plePoints: stats?.plePoints ?? 0,
+      beltPoints: stats?.beltPoints ?? 0,
+      totalPoints: stats?.totalPoints ?? 0,
+    };
+  }
   if (period === "2025") {
     return {
       rsPoints: w.rsPoints2025 ?? 0,
@@ -351,6 +387,17 @@ function getPointsForPeriod(w: WrestlerRow, period: PointsPeriod) {
 
 /** Get effective match stats for display/sort based on selected period. */
 function getMatchStatsForPeriod(w: WrestlerRow, period: PointsPeriod) {
+  if (isWindowPeriod(period)) {
+    const stats = w.periodStats?.[period];
+    return {
+      mw: stats?.mw ?? 0,
+      win: stats?.win ?? 0,
+      loss: stats?.loss ?? 0,
+      nc: stats?.nc ?? 0,
+      dqw: stats?.dqw ?? 0,
+      dql: stats?.dql ?? 0,
+    };
+  }
   if (period === "2025") {
     return { mw: w.mw2025 ?? 0, win: w.win2025 ?? 0, loss: w.loss2025 ?? 0, nc: w.nc2025 ?? 0, dqw: w.dqw2025 ?? 0, dql: w.dql2025 ?? 0 };
   }
@@ -635,18 +682,6 @@ const TOT_HIGHLIGHT_STYLE: React.CSSProperties = { background: "#1a1a1a", color:
 
 const ALL_ROSTER_VALUES = ROSTER_CATEGORIES.map((c) => c.value);
 
-const POINTS_PERIOD_OPTIONS: { value: PointsPeriod; label: string }[] = [
-  { value: "sinceStart", label: "Since League Start" },
-  { value: "2025", label: "2025" },
-  { value: "2026", label: "2026" },
-  { value: "allTime", label: "All-time" },
-];
-const MOBILE_POINTS_PERIOD_OPTIONS: { value: PointsPeriod; label: string }[] = [
-  { value: "allTime", label: "All-time" },
-  { value: "2025", label: "2025" },
-  { value: "2026", label: "2026" },
-];
-
 /** Sort controls for Boxscore-style grid (subset of table columns). */
 const BOXSORT_OPTIONS: { value: SortColumn; label: string }[] = [
   { value: "name", label: "Name" },
@@ -706,6 +741,163 @@ function wrestlerProfileHref(wrestlerId: string, leagueSlug?: string | null, fro
   return `${base}?${params.toString()}`;
 }
 
+function SalaryCapValueFilter({
+  allSelected,
+  included,
+  onToggle,
+  onSelectAll,
+}: {
+  allSelected: boolean;
+  included: ReadonlySet<number>;
+  onToggle: (value: number) => void;
+  onSelectAll: () => void;
+}) {
+  return (
+    <div className="wrestler-list-value-filters" role="group" aria-label="Filter by salary cap value">
+      <button
+        type="button"
+        className="wrestler-list-value-chip"
+        aria-pressed={allSelected}
+        onClick={onSelectAll}
+      >
+        All
+      </button>
+      {SALARY_CAP_VALUE_TIERS.map((value) => (
+        <button
+          key={value}
+          type="button"
+          className="wrestler-list-value-chip"
+          aria-pressed={!allSelected && included.has(value)}
+          onClick={() => onToggle(value)}
+        >
+          ${value}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function CardStat({
+  label,
+  value,
+  title,
+  tone,
+}: {
+  label: string;
+  value: ReactNode;
+  title?: string;
+  tone?: "rating" | "value";
+}) {
+  return (
+    <span className={tone ? `wrestler-card-stat wrestler-card-stat--${tone}` : "wrestler-card-stat"} title={title}>
+      <span className="wrestler-card-stat-label">{label}</span>
+      <span className="wrestler-card-stat-value">{value}</span>
+    </span>
+  );
+}
+
+function PointsPeriodMenu({
+  value,
+  options,
+  onChange,
+  compact = false,
+}: {
+  value: PointsPeriod;
+  options: { value: string; label: string }[];
+  onChange: (value: PointsPeriod) => void;
+  compact?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null);
+  const current = options.find((option) => option.value === value) ?? options[0];
+
+  const place = () => {
+    const button = buttonRef.current;
+    if (!button) return;
+    const rect = button.getBoundingClientRect();
+    const width = Math.max(rect.width, 168);
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+    const spaceBelow = window.innerHeight - rect.bottom - 8;
+    const spaceAbove = rect.top - 8;
+    const openUp = spaceBelow < 180 && spaceAbove > spaceBelow;
+    const maxHeight = Math.max(120, Math.min(280, openUp ? spaceAbove : spaceBelow));
+    const top = openUp ? Math.max(8, rect.top - 4 - maxHeight) : rect.bottom + 4;
+    setBox({ top, left, width, maxHeight });
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    place();
+    const close = () => setOpen(false);
+    const onPointer = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (buttonRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", place);
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", place);
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        className={compact ? "wrestler-list-period-btn wrestler-list-period-btn--compact" : "wrestler-list-period-btn"}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label="Points period"
+        onClick={() => setOpen((was) => !was)}
+      >
+        <span>{current?.label ?? "Period"}</span>
+        <span aria-hidden>▾</span>
+      </button>
+      {open && box
+        ? createPortal(
+            <div
+              ref={menuRef}
+              role="listbox"
+              aria-label="Points period"
+              className="wrestler-list-period-menu"
+              style={{ top: box.top, left: box.left, width: box.width, maxHeight: box.maxHeight }}
+            >
+              {options.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="option"
+                  aria-selected={option.value === value}
+                  className="wrestler-list-period-option"
+                  onClick={() => {
+                    onChange(option.value as PointsPeriod);
+                    setOpen(false);
+                  }}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>,
+            document.body
+          )
+        : null}
+    </>
+  );
+}
+
 function SortableColumnHeader({
   label,
   column,
@@ -749,6 +941,7 @@ function SortableColumnHeader({
         alignItems: "center",
         justifyContent: align === "center" ? "center" : "flex-start",
         gap: 4,
+        whiteSpace: "nowrap",
       }}
     >
       <span>{label}</span>
@@ -824,6 +1017,7 @@ export default function WrestlerList({
   );
   const [includeMale, setIncludeMale] = useState(true);
   const [includeFemale, setIncludeFemale] = useState(true);
+  const [includedValues, setIncludedValues] = useState<Set<number>>(allSalaryCapValues);
   const [pointsPeriod, setPointsPeriod] = useState<PointsPeriod>(
     defaultPointsPeriod ?? "sinceStart"
   );
@@ -934,10 +1128,26 @@ export default function WrestlerList({
     setIncludeMale(false);
     setIncludeFemale(false);
   };
+  const selectAllValues = () => setIncludedValues(allSalaryCapValues());
+  const allValuesSelected = SALARY_CAP_VALUE_TIERS.every((value) => includedValues.has(value));
+  const toggleValue = (value: number) => {
+    setIncludedValues((prev) => {
+      const everyTier = SALARY_CAP_VALUE_TIERS.every((tier) => prev.has(tier));
+      if (everyTier) return new Set([value]);
+      const next = new Set(prev);
+      if (next.has(value)) next.delete(value);
+      else next.add(value);
+      if (next.size === 0) return allSalaryCapValues();
+      return next;
+    });
+  };
 
   const filteredAndSorted = useMemo(() => {
     let list = wrestlers.filter((w) => includedRosters.has(wrestlerRosterFromBrand(w.brand)));
     list = list.filter((w) => passesGenderFilter(w, includeMale, includeFemale));
+    if (showSalaryCapCost) {
+      list = list.filter((w) => passesSalaryValueFilter(w.salary_cap_cost, includedValues));
+    }
     const q = search.trim().toLowerCase();
     if (q) {
       list = list.filter(
@@ -951,12 +1161,15 @@ export default function WrestlerList({
       return cmp !== 0 ? cmp : byName(a, b);
     });
     return list;
-  }, [wrestlers, sortColumn, sortDir, search, includedRosters, includeMale, includeFemale, pointsPeriod]);
+  }, [wrestlers, sortColumn, sortDir, search, includedRosters, includeMale, includeFemale, pointsPeriod, showSalaryCapCost, includedValues]);
 
   /** Rank by total points (selected period) among filtered wrestlers; 1 = highest. */
   const rankByWrestlerId = useMemo(() => {
     let list = wrestlers.filter((w) => includedRosters.has(wrestlerRosterFromBrand(w.brand)));
     list = list.filter((w) => passesGenderFilter(w, includeMale, includeFemale));
+    if (showSalaryCapCost) {
+      list = list.filter((w) => passesSalaryValueFilter(w.salary_cap_cost, includedValues));
+    }
     const q = search.trim().toLowerCase();
     if (q) {
       list = list.filter(
@@ -971,7 +1184,7 @@ export default function WrestlerList({
     const map = new Map<string, number>();
     sorted.forEach((w, i) => map.set(w.id, i + 1));
     return map;
-  }, [wrestlers, includedRosters, includeMale, includeFemale, search, pointsPeriod]);
+  }, [wrestlers, includedRosters, includeMale, includeFemale, search, pointsPeriod, showSalaryCapCost, includedValues]);
 
   const flatList = filteredAndSorted;
   const totalCount = wrestlers.length;
@@ -1087,6 +1300,7 @@ export default function WrestlerList({
                     setSearch("");
                     selectAllRosters();
                     selectAllGenders();
+                    selectAllValues();
                   }}
                 >
                   Reset filters
@@ -1141,6 +1355,14 @@ export default function WrestlerList({
               style={mobileInputStyle}
             />
           </div>
+          {showSalaryCapCost ? (
+            <SalaryCapValueFilter
+              allSelected={allValuesSelected}
+              included={includedValues}
+              onToggle={toggleValue}
+              onSelectAll={selectAllValues}
+            />
+          ) : null}
         </div>
       )}
       {/* Toolbar: Roster checkboxes (optional), Period, Search, Reset */}
@@ -1202,21 +1424,22 @@ export default function WrestlerList({
             </button>
           </div>
         </div>
+        {showSalaryCapCost ? (
+          <SalaryCapValueFilter
+            allSelected={allValuesSelected}
+            included={includedValues}
+            onToggle={toggleValue}
+            onSelectAll={selectAllValues}
+          />
+        ) : null}
         {hasPointsPeriodFilter && (
           <div className="wrestler-list-filter-row">
-            <label htmlFor="wrestler-points-period">Period</label>
-            <select
-              id="wrestler-points-period"
+            <label>Period</label>
+            <PointsPeriodMenu
               value={pointsPeriod}
-              onChange={(e) => setPointsPeriod(e.target.value as PointsPeriod)}
-              aria-label="Points period"
-            >
-              {POINTS_PERIOD_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
+              options={pointsPeriodMenuOptions("desktop")}
+              onChange={setPointsPeriod}
+            />
           </div>
         )}
         <div className="wrestler-list-filter-row">
@@ -1240,6 +1463,7 @@ export default function WrestlerList({
             setSearch("");
             selectAllRosters();
             selectAllGenders();
+            selectAllValues();
           }}
         >
           Reset filters
@@ -1336,26 +1560,12 @@ export default function WrestlerList({
                 </button>
               </div>
               {hasPointsPeriodFilter && (
-                <select
-                  aria-label="Points period"
+                <PointsPeriodMenu
                   value={pointsPeriod}
-                  onChange={(e) => setPointsPeriod(e.target.value as PointsPeriod)}
-                  style={{
-                    border: "1px solid var(--color-border)",
-                    borderRadius: 8,
-                    padding: "8px 10px",
-                    fontSize: 12,
-                    fontWeight: 700,
-                    background: "var(--color-bg-card)",
-                    color: "var(--color-text)",
-                  }}
-                >
-                  {MOBILE_POINTS_PERIOD_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
+                  options={pointsPeriodMenuOptions("mobile")}
+                  onChange={setPointsPeriod}
+                  compact
+                />
               )}
             </div>
           )}
@@ -1374,12 +1584,17 @@ export default function WrestlerList({
           const style = BRAND_STYLES[roster] ?? BRAND_STYLES.Other;
           const age = calculateAge(w.dob);
           const pts = getPointsForPeriod(w, pointsPeriod);
+          const canAddFromCard = Boolean(leagueSlug) && !rosterByWrestler?.[w.id];
           return (
-            <Link
+            <article
               key={w.id}
-              href={wrestlerProfileHref(w.id, leagueSlug, wrestlerProfileFrom ?? undefined)}
               className="wrestler-card"
             >
+            <Link
+              href={wrestlerProfileHref(w.id, leagueSlug, wrestlerProfileFrom ?? undefined)}
+              className="wrestler-card-link"
+            >
+              <div className="wrestler-card-identity">
               <span
                 className="wrestler-card-roster"
                 style={{ background: style.showBg, color: "#fff" }}
@@ -1424,33 +1639,69 @@ export default function WrestlerList({
                     <>Rank {rankByWrestlerId.get(w.id)} · </>
                   )}
                   {normalizeGender(w.gender)} · {age != null ? age : "—"} yrs
-                  {(w.rating_2k26 != null || w.rating_2k25 != null) && (
-                    <> · 2K <span style={{ color: "#c00", fontWeight: 700 }}>{(w.rating_2k26 ?? w.rating_2k25) ?? ""}</span></>
-                  )}
-                  {showRosteredPercent && (
-                    <>
-                      {" "}
-                      · % Ros.{" "}
-                      <span title={rosteredPercentTitle(w.rosteredTeamCount, rosteredTeamTotal)}>
-                        {formatRosteredPercent(w.rosteredPercent)}
-                      </span>
-                    </>
-                  )}
-                  {showSalaryCapCost && w.salary_cap_cost != null && (
-                    <> · <span style={{ color: "#166534", fontWeight: 800 }}>${w.salary_cap_cost}</span></>
-                  )}
-                </span>
-                <span className="wrestler-card-pts">
-                  R/S {formatFantasyPoints(pts.rsPoints)}
-                  <NxtInclusionSuffix enabled={showNxtPointMarkers} w={w} period={pointsPeriod} mode="points" />
-                  <RtsNxtPointSuffix w={w} /> · PLE {formatFantasyPoints(pts.plePoints)}
-                  <NxtInclusionSuffix enabled={showNxtPointMarkers} w={w} period={pointsPeriod} mode="points" />
-                  <RtsNxtPointSuffix w={w} /> · Belt {formatFantasyPoints(pts.beltPoints)}
-                  <NxtInclusionSuffix enabled={showNxtPointMarkers} w={w} period={pointsPeriod} mode="points" />
-                  <RtsNxtPointSuffix w={w} />
                 </span>
               </div>
+              </div>
+              <div className="wrestler-card-stats">
+                <div className="wrestler-card-stats-row">
+                  <CardStat label="2K" tone="rating" value={w.rating_2k26 ?? w.rating_2k25 ?? "—"} />
+                  {showRosteredPercent ? (
+                    <CardStat
+                      label="% Ros."
+                      value={formatRosteredPercent(w.rosteredPercent)}
+                      title={rosteredPercentTitle(w.rosteredTeamCount, rosteredTeamTotal)}
+                    />
+                  ) : null}
+                  {showSalaryCapCost ? (
+                    <CardStat label="Value" tone="value" value={w.salary_cap_cost != null ? `$${w.salary_cap_cost}` : "—"} />
+                  ) : null}
+                </div>
+                <div className="wrestler-card-points">
+                  <span className="wrestler-card-points-label">Points</span>
+                <div className="wrestler-card-stats-row">
+                  <CardStat
+                    label="R/S"
+                    value={
+                      <>
+                        {formatFantasyPoints(pts.rsPoints)}
+                        <NxtInclusionSuffix enabled={showNxtPointMarkers} w={w} period={pointsPeriod} mode="points" />
+                        <RtsNxtPointSuffix w={w} />
+                      </>
+                    }
+                  />
+                  <CardStat
+                    label="PLE"
+                    value={
+                      <>
+                        {formatFantasyPoints(pts.plePoints)}
+                        <NxtInclusionSuffix enabled={showNxtPointMarkers} w={w} period={pointsPeriod} mode="points" />
+                        <RtsNxtPointSuffix w={w} />
+                      </>
+                    }
+                  />
+                  <CardStat
+                    label="Belt"
+                    value={
+                      <>
+                        {formatFantasyPoints(pts.beltPoints)}
+                        <NxtInclusionSuffix enabled={showNxtPointMarkers} w={w} period={pointsPeriod} mode="points" />
+                        <RtsNxtPointSuffix w={w} />
+                      </>
+                    }
+                  />
+                </div>
+                </div>
+              </div>
             </Link>
+            {canAddFromCard && leagueSlug ? (
+              <WrestlerCardAddButton
+                leagueSlug={leagueSlug}
+                wrestlerId={w.id}
+                wrestlerName={w.name}
+                salaryCapCost={w.salary_cap_cost}
+              />
+            ) : null}
+            </article>
           );
         })}
       </div>
@@ -1494,14 +1745,14 @@ export default function WrestlerList({
                 <th style={{ padding: "6px 6px", borderBottom: "1px solid var(--color-border-light)" }}>
                   <SortableColumnHeader label="Age" column="age" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="left" />
                 </th>
-                <th style={{ padding: "6px 6px", borderBottom: "1px solid var(--color-border-light)" }}>
-                  <SortableColumnHeader label="2K" column="rating2k" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="left" />
-                </th>
                 {showRosteredPercent ? (
                   <th style={{ padding: "6px 6px", borderBottom: "1px solid var(--color-border-light)" }}>
                     <SortableColumnHeader label="% Ros." column="rosteredPct" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="left" />
                   </th>
                 ) : null}
+                <th style={{ padding: "6px 6px", borderBottom: "1px solid var(--color-border-light)" }}>
+                  <SortableColumnHeader label="2K" column="rating2k" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="left" />
+                </th>
                 {showSalaryCapCost ? (
                   <th style={{ padding: "6px 6px", borderBottom: "1px solid var(--color-border-light)" }}>
                     <SortableColumnHeader label="Value" column="salaryCapCost" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="left" />
@@ -1607,7 +1858,6 @@ export default function WrestlerList({
                     ) : null}
                     <td style={{ padding: "7px 6px", whiteSpace: "nowrap" }}>{normalizeGender(w.gender)}</td>
                     <td style={{ padding: "7px 6px", whiteSpace: "nowrap" }}>{age != null ? age : "—"}</td>
-                    <td style={{ padding: "7px 6px", whiteSpace: "nowrap" }}>{rating != null ? rating : "—"}</td>
                     {showRosteredPercent ? (
                       <td
                         style={{ padding: "7px 6px", whiteSpace: "nowrap" }}
@@ -1616,12 +1866,37 @@ export default function WrestlerList({
                         {formatRosteredPercent(w.rosteredPercent)}
                       </td>
                     ) : null}
+                    <td style={{ padding: "7px 6px", whiteSpace: "nowrap" }}>{rating != null ? rating : "—"}</td>
                     {showSalaryCapCost ? (
                       <td style={{ padding: "7px 6px", whiteSpace: "nowrap", fontWeight: 800, color: "#166534" }}>
                         {w.salary_cap_cost != null ? `$${w.salary_cap_cost}` : "—"}
                       </td>
                     ) : (
-                      <td style={{ padding: "7px 6px", whiteSpace: "nowrap" }}>{statusText}</td>
+                      <td style={{ padding: "7px 6px", whiteSpace: "nowrap" }}>
+                        {leagueSlug && !rosterByWrestler?.[w.id] ? (
+                          <Link
+                            href={`/leagues/${encodeURIComponent(leagueSlug)}/team?addFa=${encodeURIComponent(w.id)}`}
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              minHeight: 28,
+                              padding: "4px 8px",
+                              borderRadius: 6,
+                              background: "var(--color-blue)",
+                              color: "#fff",
+                              fontSize: 11,
+                              fontWeight: 700,
+                              textDecoration: "none",
+                            }}
+                            title="Add — choose who to drop"
+                            aria-label={`Add ${w.name || w.id}`}
+                          >
+                            + Add
+                          </Link>
+                        ) : (
+                          statusText
+                        )}
+                      </td>
                     )}
                     <td style={{ padding: "7px 6px", whiteSpace: "nowrap" }}>
                       {formatFantasyPoints(pts.rsPoints)}
@@ -2015,8 +2290,8 @@ export default function WrestlerList({
                                     fontSize: 18,
                                     lineHeight: 1,
                                   }}
-                                  title={leagueSlug ? "Sign free agent (go to My Faction)" : "View wrestler"}
-                                  aria-label={leagueSlug ? `Sign ${w.name || w.id} as free agent` : `View ${w.name || w.id}`}
+                                  title={leagueSlug ? "Add — choose who to drop" : "View wrestler"}
+                                  aria-label={leagueSlug ? `Add ${w.name || w.id}` : `View ${w.name || w.id}`}
                                 >
                                   +
                                 </Link>

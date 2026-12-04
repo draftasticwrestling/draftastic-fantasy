@@ -56,6 +56,8 @@ import { recordEngagementEvent } from "@/lib/engagementEvents";
 import { getWrestlerIdsLockedByPendingTrades } from "@/lib/leagueOwner";
 import { buildSalaryCapRosterActionsConfig } from "@/lib/salaryCapRosterActionsPayload";
 import type { SalaryCapRosterActionsConfig } from "@/lib/salaryCapRosterActionsTypes";
+import { aggregateListPointWindows, periodStatsFromWindows } from "@/lib/wrestlerListPointWindows";
+import { getActiveLeagueRosteredShare, type ActiveLeagueRosteredShare } from "@/lib/activeLeagueRosteredShare";
 
 function read2kRating(row: Record<string, unknown>, key: string): number | null {
   const v = row[key];
@@ -124,7 +126,13 @@ export default async function WrestlersFreeAgentsPage({
     ? await getLeagueSalaryCapCostContext(supabase, league.id)
     : { frozenCostsByWrestlerId: {} as Record<string, number> };
 
-  const [wrestlersResult, rosters, { data: rawReigns }, currentFromTable, currentFromChanges] = await Promise.all([
+  const emptyRosteredShare: ActiveLeagueRosteredShare = {
+    percentByWrestlerId: {},
+    countByWrestlerId: {},
+    teamCount: 0,
+  };
+  const [wrestlersResult, rosters, { data: rawReigns }, currentFromTable, currentFromChanges, rosteredShare] =
+    await Promise.all([
     (async () => {
       // Column is "Status" (capital S) in DB; avoid .or("status...") and select "Status" only
       const r = await supabase
@@ -139,6 +147,7 @@ export default async function WrestlersFreeAgentsPage({
     supabase.from("championship_history").select("*"),
     getCurrentChampionsFromChampionshipsTable(supabase).catch((): Record<string, CurrentChampionFromChanges> => ({})),
     getCurrentChampionsFromChanges(supabase).catch((): Record<string, CurrentChampionFromChanges> => ({})),
+    getActiveLeagueRosteredShare().catch(() => emptyRosteredShare),
   ]);
 
   const wrestlers = wrestlersResult.data ?? [];
@@ -233,6 +242,7 @@ export default async function WrestlersFreeAgentsPage({
   const endOfMonthBeltPointsAllTime = computeHybridPublicBeltHoldBySlug(reigns);
   const endOfMonthBeltPoints2025 = computeHybridBeltHoldBySlugForCalendarYear(reigns, 2025);
   const endOfMonthBeltPoints2026 = computeHybridBeltHoldBySlugForCalendarYear(reigns, 2026);
+  const rollingWindows = aggregateListPointWindows(eventsAll, brandBySlug, reigns);
   const currentChampionsBySlug = getCurrentChampionsBySlug(reigns);
 
   const poolOpts = { includeNxt: leagueIncludesNxt(league) };
@@ -339,6 +349,9 @@ export default async function WrestlersFreeAgentsPage({
       salary_cap_cost: isSalaryCapLeague
         ? resolveSalaryCapCostForLeague(w.id, w.brand, salaryCapCostContext.frozenCostsByWrestlerId)
         : null,
+      rosteredPercent: rosteredShare.teamCount > 0 ? (rosteredShare.percentByWrestlerId[w.id] ?? 0) : null,
+      rosteredTeamCount: rosteredShare.countByWrestlerId[w.id] ?? 0,
+      periodStats: periodStatsFromWindows(rollingWindows, slugKey, nameKey),
     };
   });
 
@@ -411,7 +424,9 @@ export default async function WrestlersFreeAgentsPage({
       </nav>
       <h1 style={{ fontSize: "1.5rem", marginBottom: 8 }}>Free Agents</h1>
       <p style={{ color: "var(--color-text-muted)", marginBottom: 16, fontSize: 13 }}>
-        Wrestlers not on any faction in this league. Same table and filters as League Leaders; add them from your faction page (Roster) or during the draft.
+        {isSalaryCapLeague
+          ? "Wrestlers not on your faction. Another faction can roster the same wrestler. + Add opens the add screen so you can drop someone if you need to, then confirm."
+          : "Wrestlers not on any faction in this league. + Add opens the add screen so you can drop someone if you need to, then confirm."}
       </p>
       {showNxtPointMarkers && enforceNxtPendingOnlyForRts && (
         <p style={{ color: "#8a6d00", marginBottom: 16, fontSize: 13 }}>
@@ -445,6 +460,8 @@ export default async function WrestlersFreeAgentsPage({
           rtsNxtPointsFootnote={enforceNxtPendingOnlyForRts && showNxtPointMarkers}
           includeNxtInDefaultRosterFilter={isSalaryCapLeague || leagueIncludesNxt(league)}
           showSalaryCapCost={isSalaryCapLeague}
+          showRosteredPercent={rosteredShare.teamCount > 0}
+          rosteredTeamTotal={rosteredShare.teamCount}
           showNxtPointMarkers={showNxtPointMarkers}
           salaryCapRosterActions={salaryCapRosterActions}
         />

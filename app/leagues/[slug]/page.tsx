@@ -692,6 +692,10 @@ export default async function LeagueDetailPage({ params, searchParams }: Props) 
               ) : null}
               <Link href={currentUser ? `/leagues/${slug}/team/${encodeURIComponent(currentUser.id)}` : `/leagues/${slug}/team`}>My Faction</Link>
               <span className="lm-subnav-sep">|</span>
+              <Link href={`/leagues/${slug}/wrestlers/free-agents`}>
+                {leagueUsesSalaryCap(league.league_type) ? "Add / Drop" : "Add / Drop / Trade"}
+              </Link>
+              <span className="lm-subnav-sep">|</span>
               <Link href={`/leagues/${slug}/standings`}>Standings</Link>
               <span className="lm-subnav-sep">|</span>
               <Link href={nextPleLink.href}>
