@@ -31,6 +31,10 @@ const STATIC_PATHS: Array<{
   { path: "/championship", changeFrequency: "weekly", priority: 0.75 },
   { path: "/news", changeFrequency: "daily", priority: 0.8 },
   { path: "/event-results", changeFrequency: "daily", priority: 0.85 },
+  { path: "/event-results/raw", changeFrequency: "daily", priority: 0.9 },
+  { path: "/event-results/smackdown", changeFrequency: "daily", priority: 0.9 },
+  { path: "/event-results/nxt", changeFrequency: "daily", priority: 0.9 },
+  { path: "/event-results/main-event", changeFrequency: "daily", priority: 0.9 },
 ];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -88,12 +92,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
 
     for (const ev of eventRows ?? []) {
-      const slug = buildEventResultsSlug(ev as { name?: string | null; date?: string | null; id?: string | null });
+      const row = ev as { name?: string | null; date?: string | null; id?: string | null };
+      const slug = buildEventResultsSlug(row);
+      const iso = typeof row.date === "string" ? row.date.slice(0, 10) : "";
+      const eventTime = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T12:00:00Z`).getTime() : NaN;
+      const ageDays = Number.isNaN(eventTime) ? 999 : (now.getTime() - eventTime) / 86_400_000;
+      const recent = ageDays >= -2 && ageDays <= 21;
       entries.push({
         url: absoluteUrl(`/event-results/${encodeURIComponent(slug)}`),
-        lastModified: now,
-        changeFrequency: "weekly",
-        priority: 0.65,
+        lastModified: Number.isNaN(eventTime) ? now : new Date(eventTime),
+        changeFrequency: recent ? "daily" : "weekly",
+        priority: recent ? 0.9 : 0.65,
       });
     }
   } catch {

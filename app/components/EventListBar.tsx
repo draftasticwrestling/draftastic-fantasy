@@ -5,6 +5,7 @@ import { classifyEventType } from "@/lib/scoring/parsers/eventClassifier.js";
 import { getEventLogoUrl } from "@/lib/howItWorksImages";
 import type { RecentEvent } from "@/lib/eventsRecent";
 import { eventResultsHref } from "@/lib/event-results/eventResultsRoute";
+import { buildEventResultsHeading } from "@/lib/boxscore/eventShowHeader";
 
 function formatEventDate(dateStr: string | null): string {
   if (!dateStr || !dateStr.trim()) return "—";
@@ -29,13 +30,16 @@ export default function EventListBar({ events }: Props) {
           const href = eventResultsHref(event);
           const dateDisplay = formatEventDate(event.date);
           const locationDisplay = event.location?.trim() || "—";
+          const queryTitle = buildEventResultsHeading(event);
           const isLive = (event.status || "").toLowerCase() === "live";
+          const linkLabel = locationDisplay !== "—" ? `${queryTitle}, ${locationDisplay}` : queryTitle;
           return (
             <Link
               key={event.id}
               href={href}
               className={`event-list-bar-item${isLive ? " event-list-bar-item--live" : ""}`}
-              title={`${event.name ?? event.id} — ${dateDisplay} — ${locationDisplay}${isLive ? " (live)" : ""}`}
+              aria-label={linkLabel}
+              title={`${queryTitle} — ${dateDisplay} — ${locationDisplay}${isLive ? " (live)" : ""}`}
             >
               {isLive ? (
                 <span className="event-list-bar-live-pill" aria-hidden>

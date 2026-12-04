@@ -2,6 +2,7 @@
 
 import type { CSSProperties } from "react";
 import Link from "next/link";
+import { useSalaryCapSpendSession } from "./SalaryCapSpendSession";
 import { useSalaryCapTableActions } from "./SalaryCapTableActionsProvider";
 
 type Props = {
@@ -35,13 +36,35 @@ export function WrestlerCardAddButton({
   leagueSlug,
   wrestlerId,
   wrestlerName,
+  salaryCapCost = null,
 }: {
   leagueSlug: string;
   wrestlerId: string;
   wrestlerName: string | null;
   salaryCapCost?: number | null;
 }) {
+  const spend = useSalaryCapSpendSession();
   const name = wrestlerName || wrestlerId;
+  if (spend?.active) {
+    const picked = spend.adds.some((piece) => piece.id === wrestlerId);
+    const reason = spend.addBlockReason(salaryCapCost ?? null, wrestlerId);
+    return (
+      <button
+        type="button"
+        className={`wrestler-card-add${picked ? " is-on" : ""}`}
+        disabled={Boolean(reason) || spend.pending}
+        aria-pressed={picked}
+        title={reason ?? (picked ? `Remove ${name}` : `Add ${name} for $${salaryCapCost ?? "—"}`)}
+        aria-label={picked ? `Remove ${name}` : `Add ${name}`}
+        onClick={() => {
+          if (salaryCapCost == null || reason) return;
+          spend.toggleAdd({ id: wrestlerId, name, cost: salaryCapCost });
+        }}
+      >
+        {picked ? "Added" : "+ Add"}
+      </button>
+    );
+  }
   const href = `/leagues/${encodeURIComponent(leagueSlug)}/team?addFa=${encodeURIComponent(wrestlerId)}`;
   return (
     <Link
@@ -63,6 +86,7 @@ export function SalaryCapTableAddDrop({
   salaryCapCost = null,
 }: Props) {
   const actions = useSalaryCapTableActions();
+  const spend = useSalaryCapSpendSession();
   const name = wrestlerName || wrestlerId;
   const cost = salaryCapCost ?? 5;
 
@@ -89,6 +113,34 @@ export function SalaryCapTableAddDrop({
         onClick={() => requestDrop(wrestlerId, name)}
       >
         Drop
+      </button>
+    );
+  }
+
+  if (spend?.active) {
+    const picked = spend.adds.some((piece) => piece.id === wrestlerId);
+    const reason = spend.addBlockReason(salaryCapCost, wrestlerId);
+    return (
+      <button
+        type="button"
+        disabled={Boolean(reason) || spend.pending || pending}
+        aria-pressed={picked}
+        title={reason ?? (picked ? `Remove ${name}` : `Add ${name} for $${cost}`)}
+        onClick={() => {
+          if (salaryCapCost == null || reason) return;
+          spend.toggleAdd({ id: wrestlerId, name, cost });
+        }}
+        style={{
+          ...addBtnStyle,
+          borderRadius: 6,
+          border: picked ? "1px solid #166534" : "none",
+          background: picked ? "#dcfce7" : "var(--color-blue)",
+          color: picked ? "#166534" : "#fff",
+          cursor: reason ? "not-allowed" : "pointer",
+          opacity: reason ? 0.55 : 1,
+        }}
+      >
+        {picked ? "Added" : "+ Add"}
       </button>
     );
   }

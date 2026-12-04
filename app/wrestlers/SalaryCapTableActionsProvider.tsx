@@ -5,11 +5,11 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
   addFreeAgentAction,
-  dropWrestlerAction,
 } from "@/app/leagues/[slug]/team/actions";
 import { SALARY_CAP_MAX_ROSTER_SIZE } from "@/lib/leagueStructure";
 import type { SalaryCapRosterActionsConfig } from "@/lib/salaryCapRosterActionsTypes";
 import { reportSiteIssue } from "@/app/components/siteIssueReport";
+import { SalaryCapDropChoice, type SalaryCapDropChoiceWrestler } from "./SalaryCapDropChoice";
 
 type PendingAdd = {
   id: string;
@@ -51,6 +51,7 @@ export function SalaryCapTableActionsProvider({ leagueSlug, config, children }: 
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [pendingAdd, setPendingAdd] = useState<PendingAdd | null>(null);
   const [dropWrestlerId, setDropWrestlerId] = useState("");
+  const [dropChoice, setDropChoice] = useState<SalaryCapDropChoiceWrestler | null>(null);
 
   const tradeLocked = useMemo(
     () =>
@@ -151,27 +152,14 @@ export function SalaryCapTableActionsProvider({ leagueSlug, config, children }: 
 
   const requestDrop = useCallback(
     (wrestlerId: string, wrestlerName: string) => {
-      const name = wrestlerName.trim() || wrestlerId;
-      if (!window.confirm(`Drop ${name} from your roster?`)) return;
-      setMessage(null);
-      startTransition(async () => {
-        try {
-          const result = await dropWrestlerAction(leagueSlug, wrestlerId);
-          if (result.error) {
-            setMessage({ type: "err", text: result.error });
-            reportSiteIssue({ kind: "action_failed", section: "Salary cap", message: result.error });
-            return;
-          }
-          setMessage({ type: "ok", text: `${name} dropped.` });
-          router.refresh();
-        } catch (err) {
-          const message = err instanceof Error ? err.message : "Drop failed. Try again.";
-          setMessage({ type: "err", text: message });
-          reportSiteIssue({ kind: "action_failed", section: "Salary cap", message });
-        }
+      const row = config.myRosterWrestlers.find((w) => w.id === wrestlerId);
+      setDropChoice({
+        id: wrestlerId,
+        name: wrestlerName.trim() || row?.name?.trim() || wrestlerId,
+        cost: row?.salaryCapCost ?? 0,
       });
     },
-    [leagueSlug, router]
+    [config.myRosterWrestlers]
   );
 
   const handleConfirmWithDrop = () => {
@@ -311,6 +299,19 @@ export function SalaryCapTableActionsProvider({ leagueSlug, config, children }: 
   return (
     <SalaryCapTableActionsContext.Provider value={ctx}>
       {children}
+      {dropChoice ? (
+        <SalaryCapDropChoice
+          leagueSlug={leagueSlug}
+          wrestler={dropChoice}
+          room={{
+            budget: config.budget,
+            spent: config.spent,
+            weeklyAddRemaining: config.weeklyAddRemaining,
+            weeklyDropRemaining: config.weeklyDropRemaining,
+          }}
+          onClose={() => setDropChoice(null)}
+        />
+      ) : null}
       {dropBar}
       {statusBar}
     </SalaryCapTableActionsContext.Provider>

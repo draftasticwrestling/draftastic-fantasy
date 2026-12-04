@@ -12,6 +12,7 @@ export type SalaryCapRosterActionsConfig = {
   budget: number;
   spent: number;
   weeklyAddRemaining: number;
+  weeklyDropRemaining: number;
   rosterSize: number;
   myRosterWrestlers: SalaryCapRosterWrestler[];
 };

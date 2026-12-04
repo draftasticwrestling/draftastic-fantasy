@@ -5,6 +5,7 @@ import { getServerAuth } from "@/lib/supabase/serverAuth";
 import { getLeagueBySlug, getRostersForLeague, getEffectiveLeagueStartDate } from "@/lib/leagues";
 import { eventCountsForLeagueMatchPoints } from "@/lib/leagueEventScoring";
 import WrestlerList from "@/app/wrestlers/WrestlerList";
+import { SalaryCapSpendSession } from "@/app/wrestlers/SalaryCapSpendSession";
 import { aggregateWrestlerPoints } from "@/lib/scoring/aggregateWrestlerPoints.js";
 import { aggregateWrestlerMatchStats } from "@/lib/scoring/aggregateWrestlerMatchStats.js";
 import {
@@ -101,10 +102,14 @@ export async function generateMetadata({
 
 export default async function WrestlersFreeAgentsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams?: Promise<{ spendDrop?: string }>;
 }) {
   const { slug } = await params;
+  const sp = searchParams ? await searchParams : {};
+  const spendDrop = typeof sp.spendDrop === "string" ? sp.spendDrop.trim() : "";
   const { supabase, user } = await getServerAuth();
   const league = await getLeagueBySlug(slug);
   if (!league) {
@@ -422,9 +427,13 @@ export default async function WrestlersFreeAgentsPage({
           Free Agents
         </Link>
       </nav>
-      <h1 style={{ fontSize: "1.5rem", marginBottom: 8 }}>Free Agents</h1>
+      <h1 style={{ fontSize: "1.5rem", marginBottom: 8 }}>
+        {spendDrop && isSalaryCapLeague ? "Spend the drop" : "Free Agents"}
+      </h1>
       <p style={{ color: "var(--color-text-muted)", marginBottom: 16, fontSize: 13 }}>
-        {isSalaryCapLeague
+        {spendDrop && isSalaryCapLeague
+          ? "Pick free agents to sign with the money from this drop. The amount left updates as you add them. Nothing changes until you submit and confirm."
+          : isSalaryCapLeague
           ? "Wrestlers not on your faction. Another faction can roster the same wrestler. + Add opens the add screen so you can drop someone if you need to, then confirm."
           : "Wrestlers not on any faction in this league. + Add opens the add screen so you can drop someone if you need to, then confirm."}
       </p>
@@ -448,7 +457,26 @@ export default async function WrestlersFreeAgentsPage({
         </p>
       )}
 
-      {rows.length > 0 && (
+      {rows.length > 0 && spendDrop && isSalaryCapLeague && salaryCapRosterActions ? (
+        <SalaryCapSpendSession leagueSlug={slug} dropId={spendDrop} config={salaryCapRosterActions}>
+          <WrestlerList
+            wrestlers={rows}
+            defaultSortColumn="totalPoints"
+            defaultSortDir="desc"
+            defaultPointsPeriod="2026"
+            leagueSlug={slug}
+            wrestlerProfileFrom="free-agents"
+            enableViewToggle
+            rtsNxtPointsFootnote={enforceNxtPendingOnlyForRts && showNxtPointMarkers}
+            includeNxtInDefaultRosterFilter
+            showSalaryCapCost
+            showRosteredPercent={rosteredShare.teamCount > 0}
+            rosteredTeamTotal={rosteredShare.teamCount}
+            showNxtPointMarkers={showNxtPointMarkers}
+            salaryCapRosterActions={salaryCapRosterActions}
+          />
+        </SalaryCapSpendSession>
+      ) : rows.length > 0 ? (
         <WrestlerList
           wrestlers={rows}
           defaultSortColumn="totalPoints"
@@ -465,7 +493,11 @@ export default async function WrestlersFreeAgentsPage({
           showNxtPointMarkers={showNxtPointMarkers}
           salaryCapRosterActions={salaryCapRosterActions}
         />
-      )}
+      ) : spendDrop && isSalaryCapLeague && salaryCapRosterActions ? (
+        <SalaryCapSpendSession leagueSlug={slug} dropId={spendDrop} config={salaryCapRosterActions}>
+          <p style={{ color: "var(--color-text-muted)" }}>No free agents to spend this on.</p>
+        </SalaryCapSpendSession>
+      ) : null}
     </main>
   );
 }

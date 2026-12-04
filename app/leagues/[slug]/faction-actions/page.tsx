@@ -12,7 +12,6 @@ import {
 import { getSalaryCapWeeklyFaBudgetStatus } from "@/lib/salaryCapWeeklyLimits";
 import { getTradeProposalsForLeague } from "@/lib/leagueOwner";
 import { formatRecipientRosterCutsLine } from "@/lib/tradeDisplay";
-import { ProposeTradeForm } from "../team/ProposeTradeForm";
 import { ProposeReleaseForm } from "../team/ProposeReleaseForm";
 import { LeagueFreeAgentPicker } from "../team/LeagueFreeAgentPicker";
 import { SalaryCapFreeAgentPicker } from "../team/SalaryCapFreeAgentPicker";
@@ -49,6 +48,10 @@ export default async function FactionActionsPage({ params, searchParams }: Props
 
   if (addFa) {
     redirect(`/leagues/${slug}/team?addFa=${encodeURIComponent(addFa)}`);
+  }
+
+  if (proposeTradeTo && !leagueUsesSalaryCap(league.league_type)) {
+    redirect(`/leagues/${slug}/team?proposeTradeTo=${encodeURIComponent(proposeTradeTo)}`);
   }
 
   const rosterRules = getRosterRulesForLeague(
@@ -112,10 +115,6 @@ export default async function FactionActionsPage({ params, searchParams }: Props
   }
   const tradesForMe = tradeProposals.filter((p) => p.status === "pending" && p.to_user_id === user.id);
   const memberByUserId = Object.fromEntries(members.map((m) => [m.user_id, m]));
-  const otherMembers = members.filter((m) => m.user_id !== user.id);
-  const otherRosters = Object.fromEntries(
-    otherMembers.map((m) => [m.user_id, (rosters[m.user_id] ?? []).map((e) => e.wrestler_id)]),
-  );
 
   return (
     <main className="app-page" style={{ paddingTop: 10, maxWidth: 760 }}>
@@ -136,21 +135,9 @@ export default async function FactionActionsPage({ params, searchParams }: Props
           <p style={{ fontSize: 14, color: "#666", marginBottom: 12 }}>
             Offer wrestlers to another manager and request wrestlers in return.
           </p>
-          {otherMembers.length === 0 ? (
-            <p style={{ color: "#666" }}>No other members in the league.</p>
-          ) : (
-            <ProposeTradeForm
-              leagueSlug={slug}
-              myRosterWrestlers={rosterWrestlers}
-              otherMembers={otherMembers.map((m) => ({
-                id: m.user_id,
-                name: factionDisplayName(m, "Unknown"),
-              }))}
-              otherRosters={otherRosters}
-              wrestlerNames={wrestlerNamesMap}
-              initialToUserId={proposeTradeTo || undefined}
-            />
-          )}
+          <Link href={`/leagues/${slug}/team?proposeTrade=1`} className="fa-add__open-spot" style={{ textDecoration: "none" }}>
+            Propose a trade
+          </Link>
         </section>
       ) : null}
 

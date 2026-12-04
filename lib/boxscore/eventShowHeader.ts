@@ -7,6 +7,8 @@ import {
   EVENT_TYPES,
 } from "@/lib/scoring/parsers/eventClassifier.js";
 import { getEventLogoUrl } from "@/lib/howItWorksImages";
+import { getMondayOfWeek, getSundayOfWeek } from "@/lib/fantasyWeekBounds";
+import { getCivilYmdInPst } from "@/lib/pstCivilTime";
 
 export type EventShowFilter = "raw" | "smackdown" | "nxt" | "main-event" | "ple";
 
@@ -74,6 +76,16 @@ export function formatEventHeaderDateLong(dateStr: string | null | undefined): s
   });
 }
 
+/** US numeric date people type into search, e.g. 11/30/2026. */
+export function formatEventHeaderDateSlash(dateStr: string | null | undefined): string {
+  if (!dateStr) return "";
+  const iso = /^\d{4}-\d{2}-\d{2}/.exec(String(dateStr).trim())?.[0];
+  if (!iso) return "";
+  const [year, month, day] = iso.split("-").map(Number);
+  if (!year || !month || !day) return "";
+  return `${month}/${day}/${year}`;
+}
+
 export function formatEventHeaderDateShort(dateStr: string | null | undefined): string {
   if (!dateStr) return "";
   let dateObj: Date;
@@ -91,26 +103,36 @@ export function formatEventHeaderDateShort(dateStr: string | null | undefined): 
   });
 }
 
+function eventYmd(dateStr: string | null | undefined): string | null {
+  if (!dateStr) return null;
+  const match = String(dateStr).trim().match(/^(\d{4}-\d{2}-\d{2})/);
+  return match?.[1] ?? null;
+}
+
+function shiftYmd(ymd: string, days: number): string {
+  const d = new Date(`${ymd}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Today as YYYY-MM-DD in Pacific time, so "tonight" stays on the US show date. */
+export function resultsTodayYmd(now = new Date()): string {
+  return getCivilYmdInPst(now.getTime());
+}
+
+export function resultsThisWeekRange(now = new Date()): { start: string; end: string } {
+  const start = getMondayOfWeek(resultsTodayYmd(now));
+  return { start, end: getSundayOfWeek(start) };
+}
+
 function isTodayEvent(event: { date?: string | null }): boolean {
-  if (!event?.date) return false;
-  const parts = event.date.split("-").map(Number);
-  if (parts.length !== 3 || parts.some(Number.isNaN)) return false;
-  const [year, month, day] = parts;
-  const eventDate = new Date(year, month - 1, day);
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return eventDate.getTime() === today.getTime();
+  const ymd = eventYmd(event?.date);
+  return !!ymd && ymd === resultsTodayYmd();
 }
 
 function isYesterdayEvent(event: { date?: string | null }): boolean {
-  if (!event?.date) return false;
-  const parts = event.date.split("-").map(Number);
-  if (parts.length !== 3 || parts.some(Number.isNaN)) return false;
-  const [year, month, day] = parts;
-  const eventDate = new Date(year, month - 1, day);
-  const now = new Date();
-  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-  return eventDate.getTime() === yesterday.getTime();
+  const ymd = eventYmd(event?.date);
+  return !!ymd && ymd === shiftYmd(resultsTodayYmd(), -1);
 }
 
 export function getEventDateRecency(event: { date?: string | null } | null | undefined): "last night" | "tonight" | null {
@@ -183,43 +205,87 @@ export function formatEventResultsListMetaLine(event: { date?: string | null; lo
   return datePart || loc || "";
 }
 
-/** Grey meta line under H1 (Boxscore EventBoxScore). */
+/** Show name as people search it: "Raw", "SmackDown", or the PLE name. */
+export function buildResultsShowPhrase(event: { name?: string | null }): string {
+  const showType = getEventShowType(event);
+  if (showType === "raw") return "Raw";
+  if (showType === "smackdown") return "SmackDown";
+  if (showType === "nxt") return "NXT";
+  if (showType === "main-event") return "Main Event";
+  return (event.name || "").trim() || "WWE";
+}
+
+/** Title and H1 for a dated search: "WWE Raw Results 11/30/2026". */
+export function buildEventResultsQueryTitle(event: { name?: string | null; date?: string | null }): string {
+  const show = buildTitleShow(event);
+  const slash = formatEventHeaderDateSlash(event.date);
+  return slash ? `${show} Results ${slash}` : `${show} Results`;
+}
+
+function usableEventLocation(location: string | null | undefined): string {
+  const loc = location?.trim() ?? "";
+  if (!loc || loc.toLowerCase() === "tbd") return "";
+  return loc;
+}
+
+/**
+ * Heading for a single show. Tonight and last night lead when that is the show date.
+ * Other nights keep the numeric date: "WWE Raw Results 11/30/2026".
+ */
+export function buildEventResultsHeading(event: { name?: string | null; date?: string | null }): string {
+  const phrase = buildResultsShowPhrase(event);
+  const slash = formatEventHeaderDateSlash(event.date);
+  const recency = getEventDateRecency(event);
+  if (recency === "tonight") return slash ? `${phrase} Results Tonight — ${slash}` : `${phrase} Results Tonight`;
+  if (recency === "last night") {
+    return slash ? `${phrase} Results Last Night — ${slash}` : `${phrase} Results Last Night`;
+  }
+  return buildEventResultsQueryTitle(event);
+}
+
+/** Meta description and the sentence under the H1. Leads with the search phrase. */
 export function buildEventHeaderMetaDescription(event: {
   name?: string | null;
   date?: string | null;
   location?: string | null;
 }): string {
-  const formattedDate = formatEventHeaderDateLong(event.date);
+  const phrase = buildResultsShowPhrase(event);
+  const slash = formatEventHeaderDateSlash(event.date);
+  const longDate = formatEventHeaderDateLong(event.date);
   const recency = getEventDateRecency(event);
-  const showType = getEventShowType(event);
-  const showLabel =
-    showType === "raw"
-      ? "Raw"
-      : showType === "smackdown"
-        ? "SmackDown"
-        : showType === "nxt"
-          ? "NXT"
-          : showType === "main-event"
-            ? "Main Event"
-            : null;
-  const loc = event.location?.trim();
-  const locSuffix = loc ? ` in ${loc}` : "";
-
-  if (recency && showLabel) {
-    return `Full WWE ${showLabel} results from ${recency} (${formattedDate})${loc ? ` in ${loc}` : ""}. Match card, winners, times, and title changes.`;
-  }
-  if (recency) {
-    return `Full WWE results from ${recency} (${formattedDate})${locSuffix}. Match card, winners, times, and title changes.`;
-  }
-  if (showLabel) {
-    return `Full WWE ${showLabel} results for ${formattedDate}${locSuffix}. Match card, winners, methods, and championship updates.`;
-  }
-  return `Full WWE results for ${formattedDate}${locSuffix}. Match card, winners, methods, and championship updates.`;
+  const loc = usableEventLocation(event.location);
+  const lead = recency
+    ? `${phrase} results ${recency}${slash ? `, ${slash}` : ""}`
+    : slash
+      ? `${phrase} results ${slash}`
+      : `${phrase} results`;
+  const where = loc ? ` in ${loc}` : "";
+  const dated = longDate ? ` (${longDate})` : "";
+  const sentence = `${lead}${dated}. Full ${buildTitleShow(event)} match card${where}, with winners, methods, title changes, and fantasy points.`;
+  if (sentence.length <= 160) return sentence;
+  const shorter = `${lead}. Full ${buildTitleShow(event)} match card${where}, with winners, methods, and title changes.`;
+  if (shorter.length <= 160) return shorter;
+  return shorter.slice(0, 157).trimEnd() + "…";
 }
 
-/** Browser tab title (~60 chars), Boxscore-style. */
+export function buildEventSeoKeywords(event: { name?: string | null; date?: string | null }): string[] {
+  const phrase = buildResultsShowPhrase(event).toLowerCase();
+  const slash = formatEventHeaderDateSlash(event.date);
+  const longDate = formatEventHeaderDateLong(event.date).toLowerCase();
+  const recency = getEventDateRecency(event);
+  const keys = [`${phrase} results`, `wwe ${phrase} results`];
+  if (recency) keys.unshift(`${phrase} results ${recency}`);
+  if (slash) keys.push(`${phrase} results ${slash}`);
+  if (longDate) keys.push(`${phrase} results ${longDate}`);
+  const ymd = eventYmd(event.date);
+  const week = resultsThisWeekRange();
+  if (ymd && ymd >= week.start && ymd <= week.end) keys.push(`${phrase} results this week`);
+  return keys;
+}
+
+/** Browser tab title. Keeps the search phrase inside the first ~60 characters. */
 export function buildEventSeoTitle(event: { name?: string | null; date?: string | null }): string {
-  const titleShow = buildTitleShow(event);
-  const short = formatEventHeaderDateShort(event.date);
-  return `${titleShow} Results — ${short} | Draftastic Fantasy`;
+  const core = buildEventResultsHeading(event);
+  const branded = `${core} — Draftastic`;
+  return branded.length <= 60 ? branded : core;
 }

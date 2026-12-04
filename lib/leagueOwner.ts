@@ -11,7 +11,8 @@ import {
   SALARY_CAP_MAX_ROSTER_SIZE,
 } from "@/lib/leagueStructure";
 import { getActivePerEvent } from "@/lib/leagueStructure";
-import { getActivePerEventForSalaryCapRosterCount } from "@/lib/salaryCap";
+import { getActivePerEventForSalaryCapRosterCount, getWrestlerSalaryCapCost } from "@/lib/salaryCap";
+import { getSalaryCapWeeklyFaSpend, getSalaryCapWeeklyMoveBudget } from "@/lib/salaryCapWeeklyLimits";
 import { classifyEventType } from "@/lib/scoring/parsers/eventClassifier.js";
 import { removeWrestlerFromRoster } from "@/lib/leagues";
 import { addWrestlerToRoster } from "@/lib/leagues";
@@ -1799,6 +1800,143 @@ export async function respondToFreeAgentProposal(
 }
 
 // --- Owner self-service: drop and add FA without commissioner approval (first come, first serve) ---
+
+/**
+ * Salary-cap shopping trip: drop one roster wrestler and sign zero or more free agents.
+ * Nothing is written until the whole set passes. A later failure puts the drop back.
+ */
+export async function submitSalaryCapSpendImmediate(
+  leagueId: string,
+  dropWrestlerId: string,
+  addWrestlerIds: string[]
+): Promise<{ error?: string }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Not authenticated." };
+  const { data: member } = await supabase
+    .from("league_members")
+    .select("user_id")
+    .eq("league_id", leagueId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (!member) return { error: "You are not in this league." };
+  const eventLock = await getInEventLockMessage(supabase);
+  if (eventLock) return { error: eventLock };
+
+  const dropId = dropWrestlerId.trim();
+  const addIds = [...new Set(addWrestlerIds.map((id) => id.trim()).filter(Boolean))];
+  if (!dropId) return { error: "Choose a wrestler to drop." };
+  if (addIds.includes(dropId)) return { error: "You can't add the wrestler you're dropping." };
+
+  const { data: leagueMeta } = await supabase
+    .from("leagues")
+    .select("league_type, season_slug")
+    .eq("id", leagueId)
+    .maybeSingle();
+  const leagueType = (leagueMeta as { league_type?: string | null } | null)?.league_type ?? null;
+  const seasonSlug = (leagueMeta as { season_slug?: string | null } | null)?.season_slug;
+  if (!leagueUsesSalaryCap(leagueType)) return { error: "This league is not a salary cap league." };
+
+  const tradeLock = await assertWrestlerNotTradeLocked(leagueId, user.id, dropId);
+  if (tradeLock.error) return tradeLock;
+
+  const { data: rosterRows } = await supabase
+    .from("league_rosters")
+    .select("wrestler_id")
+    .eq("league_id", leagueId)
+    .eq("user_id", user.id)
+    .is("released_at", null);
+  const currentIds = (rosterRows ?? []).map((r: { wrestler_id: string }) => r.wrestler_id);
+  if (!currentIds.includes(dropId)) return { error: "That wrestler is not on your roster." };
+  for (const id of addIds) {
+    if (currentIds.includes(id)) return { error: "One of those free agents is already on your roster." };
+  }
+
+  const rules = await getRosterRulesForLeagueId(supabase, leagueId);
+  const maxRoster = rules?.rosterSize && rules.rosterSize > 0 ? rules.rosterSize : SALARY_CAP_MAX_ROSTER_SIZE;
+  if (currentIds.length - 1 + addIds.length > maxRoster) {
+    return { error: `That would put the roster over ${maxRoster} wrestlers.` };
+  }
+
+  const dropCheck = await assertFaSigningAllowedForLeague(
+    supabase,
+    leagueId,
+    user.id,
+    seasonSlug,
+    leagueType,
+    { dropWrestlerId: dropId }
+  );
+  if (dropCheck.error) return dropCheck;
+
+  const addCosts: number[] = [];
+  for (const id of addIds) {
+    const cost = await getWrestlerSalaryCapCost(supabase, id, leagueId);
+    if (cost == null) return { error: "A selected free agent does not have a salary cap value yet." };
+    addCosts.push(cost);
+  }
+  if (addIds.length > 0) {
+    const spend = await getSalaryCapWeeklyFaSpend(supabase, leagueId, user.id);
+    if (!spend) return { error: "Could not verify weekly free agent budget. Try again." };
+    const weekBudget = await getSalaryCapWeeklyMoveBudget(supabase, leagueId);
+    const addSum = addCosts.reduce((sum, cost) => sum + cost, 0);
+    if (spend.addSpent + addSum > weekBudget) {
+      const left = Math.max(0, weekBudget - spend.addSpent);
+      return {
+        error: `These adds cost $${addSum}, and $${left} is left in this week's add budget (Monday–Sunday, Pacific Time).`,
+      };
+    }
+  }
+
+  const removed = await removeWrestlerFromRoster(leagueId, user.id, dropId, undefined, true);
+  if (removed.error) return removed;
+
+  const added: string[] = [];
+  for (const id of addIds) {
+    const addedRes = await addWrestlerToRoster(leagueId, user.id, id, null, true);
+    if (addedRes.error) {
+      for (const addedId of [...added].reverse()) {
+        await removeWrestlerFromRoster(leagueId, user.id, addedId, undefined, true);
+      }
+      const restored = await addWrestlerToRoster(leagueId, user.id, dropId, null, true);
+      if (restored.error) {
+        return {
+          error: `${addedRes.error} Restoring the dropped wrestler also failed: ${restored.error}`,
+        };
+      }
+      return addedRes;
+    }
+    added.push(id);
+  }
+
+  if (addIds.length === 0) {
+    await insertLeagueActivityRow(supabase, {
+      league_id: leagueId,
+      activity_type: "drop",
+      user_id: user.id,
+      wrestler_id: dropId,
+      secondary_wrestler_id: null,
+    });
+    return {};
+  }
+
+  await insertLeagueActivityRow(supabase, {
+    league_id: leagueId,
+    activity_type: "fa_add",
+    user_id: user.id,
+    wrestler_id: addIds[0],
+    secondary_wrestler_id: dropId,
+  });
+  for (const id of addIds.slice(1)) {
+    await insertLeagueActivityRow(supabase, {
+      league_id: leagueId,
+      activity_type: "fa_add",
+      user_id: user.id,
+      wrestler_id: id,
+      secondary_wrestler_id: null,
+    });
+  }
+  return {};
+}
 
 /** Owner drops a wrestler from their own roster immediately. Fails if drop would break roster minimums. */
 export async function dropWrestlerImmediate(

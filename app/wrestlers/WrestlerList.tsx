@@ -2013,6 +2013,8 @@ export default function WrestlerList({
                     display: "grid",
                     gridTemplateColumns: stickyGridCols,
                     borderBottom: cellBorder,
+                    height: "100%",
+                    alignItems: "stretch",
                   }}
                 >
                   {stickyColumns.map((col) => {
@@ -2328,9 +2330,23 @@ export default function WrestlerList({
                 </div>
               );
             })}
-            {/* Right column: single cell spanning all rows, inner grid with same row template */}
-            <div style={{ gridColumn: 2, gridRow: "1 / -1", minWidth: 0, overflowX: "auto", WebkitOverflowScrolling: "touch", borderLeft: "1px solid " + BORDER_TABLE, background: HEADER_BG }}>
-              <div style={{ display: "grid", gridTemplateColumns: scrollCols, gridTemplateRows, width: scrollTotalWidth + "px", minWidth: scrollTotalWidth + "px" }}>
+            {/* Right column shares the outer row tracks (subgrid). A second grid with its own
+                minmax() rows drifts on Windows once a name, persona, or faction wraps past 80px,
+                so stats slide onto the wrestler above or below. */}
+            <div
+              style={{
+                gridColumn: 2,
+                gridRow: "1 / -1",
+                minWidth: 0,
+                display: "grid",
+                gridTemplateRows: "subgrid",
+                overflowX: "auto",
+                WebkitOverflowScrolling: "touch",
+                borderLeft: "1px solid " + BORDER_TABLE,
+                background: HEADER_BG,
+              }}
+            >
+              <div style={{ display: "grid", gridTemplateColumns: scrollCols, gridTemplateRows: "subgrid", gridRow: "1 / -1", width: scrollTotalWidth + "px", minWidth: scrollTotalWidth + "px" }}>
                 <div style={{ gridRow: 1, display: "grid", gridTemplateColumns: scrollCols, borderBottom: cellBorder }}>
                   <div style={{ ...thBase, gridColumn: `1 / ${pointsStartCol}`, borderRight: cellBorder, borderBottom: cellBorder }} />
                   <div style={{ ...thBase, gridColumn: `${pointsStartCol} / ${matchesStartCol}`, textAlign: "center", borderLeft: SECTION_BORDER, borderRight: SECTION_BORDER, borderBottom: cellBorder }}>Points</div>
@@ -2377,7 +2393,7 @@ export default function WrestlerList({
                   const cellStyle: React.CSSProperties = { borderRight: cellBorder, borderBottom: cellBorder, color: "#1a1a1a", background: rowBg, padding: "10px 8px", textAlign: "center", display: "flex", alignItems: "center", justifyContent: "center" };
                   const ppmVal = ms.mw > 0 ? ((pts.rsPoints + pts.plePoints) / ms.mw).toFixed(1) : "—";
                   return (
-                    <div key={w.id} style={{ gridRow: rowIndex + 3, display: "grid", gridTemplateColumns: scrollCols }}>
+                    <div key={w.id} style={{ gridRow: rowIndex + 3, display: "grid", gridTemplateColumns: scrollCols, height: "100%", alignItems: "stretch" }}>
                       <div style={cellStyle}>{normalizeGender(w.gender)}</div>
                       <div style={cellStyle}>{age != null ? age : "—"}</div>
                       <div style={{ ...cellStyle, fontVariantNumeric: "tabular-nums", fontWeight: 700, color: "#c00" }}>{w.rating_2k26 != null ? w.rating_2k26 : w.rating_2k25 != null ? w.rating_2k25 : "—"}</div>

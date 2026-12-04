@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: Props) {
   }
 }
 
-type SearchParams = Promise<{ proposeTradeTo?: string; addFa?: string }>;
+type SearchParams = Promise<{ proposeTradeTo?: string; proposeTrade?: string; addFa?: string }>;
 
 export default async function TeamPage({
   params,
@@ -42,13 +42,14 @@ export default async function TeamPage({
 
   const sp = searchParams ? await searchParams : {};
   const proposeTradeTo = typeof sp.proposeTradeTo === "string" ? sp.proposeTradeTo.trim() : undefined;
+  const proposeTrade = sp.proposeTrade === "1";
   const addFa = typeof sp.addFa === "string" ? sp.addFa.trim() : undefined;
   const base = `/leagues/${slug}/team/${encodeURIComponent(user.id)}`;
   const queryParams = new URLSearchParams();
   if (proposeTradeTo) queryParams.set("proposeTradeTo", proposeTradeTo);
+  if (proposeTrade) queryParams.set("proposeTrade", "1");
   if (addFa) queryParams.set("addFa", addFa);
   const qs = queryParams.toString();
   const url = qs ? `${base}?${qs}` : base;
-  const hash = proposeTradeTo ? "#propose-trade" : "";
-  redirect(url + hash);
+  redirect(url);
 }

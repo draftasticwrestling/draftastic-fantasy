@@ -10,6 +10,7 @@ import {
   upsertTradeVote,
   dropWrestlerImmediate,
   addFreeAgentImmediate,
+  submitSalaryCapSpendImmediate,
 } from "@/lib/leagueOwner";
 import type { SalaryCapWrestlerOption } from "@/app/leagues/[slug]/salary-cap/SalaryCapRosterBuilder";
 import { getLeagueBySlug, getRostersForLeague } from "@/lib/leagues";
@@ -65,6 +66,8 @@ export async function proposeTradeAction(
   const result = await createTradeProposal(league.id, user.id, toUserId, giveWrestlerIds, receiveWrestlerIds);
   if (result.error) return result;
   revalidatePath(`/leagues/${leagueSlug}/team`);
+  revalidatePath(`/leagues/${leagueSlug}/faction-actions`);
+  revalidatePath(`/leagues/${leagueSlug}`);
   return {};
 }
 
@@ -165,6 +168,27 @@ export async function loadSalaryCapFreeAgentPoolAction(
   const weeklyAddRemaining = weekly?.addRemaining ?? FA_SALARY_CAP_WEEKLY_BUDGET;
 
   return { pool, budget, spent, weeklyAddRemaining, myRosterIds };
+}
+
+/** Salary-cap drop-then-spend: one drop and any free agents chosen before confirm. */
+export async function submitSalaryCapSpendAction(
+  leagueSlug: string,
+  dropWrestlerId: string,
+  addWrestlerIds: string[]
+): Promise<{ error?: string }> {
+  const league = await getLeagueBySlug(leagueSlug);
+  if (!league) return { error: "League not found." };
+  const result = await submitSalaryCapSpendImmediate(league.id, dropWrestlerId, addWrestlerIds);
+  if (result.error) return result;
+  revalidatePath(`/leagues/${leagueSlug}/team`);
+  revalidatePath(`/leagues/${leagueSlug}/faction`);
+  revalidatePath(`/leagues/${leagueSlug}/faction-actions`);
+  revalidatePath(`/leagues/${leagueSlug}`);
+  revalidatePath(`/leagues/${leagueSlug}/proposals`);
+  revalidatePath(`/leagues/${leagueSlug}/transactions`);
+  revalidatePath(`/leagues/${leagueSlug}/wrestlers/league-leaders`);
+  revalidatePath(`/leagues/${leagueSlug}/wrestlers/free-agents`);
+  return {};
 }
 
 /** Owner adds a free agent to their roster immediately (first come, first serve; no commissioner approval). */

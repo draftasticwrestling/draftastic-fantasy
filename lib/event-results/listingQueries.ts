@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { resultsTodayYmd } from "@/lib/boxscore/eventShowHeader";
 
 export type EventListingRow = {
   id: string;
@@ -70,7 +71,7 @@ export async function fetchCompletedEventsForListing(
 
 /** Future events not marked completed (scheduled / in progress in Boxscore). */
 export async function fetchUpcomingEventsForListing(limit = 80): Promise<EventListingRow[]> {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = resultsTodayYmd();
   const { data, error } = await supabase
     .from("events")
     .select("id, name, date, location, status")
@@ -80,4 +81,17 @@ export async function fetchUpcomingEventsForListing(limit = 80): Promise<EventLi
   if (error) return [];
   const rows = (data ?? []) as EventListingRow[];
   return rows.filter((e) => (e.status || "").toLowerCase() !== "completed").slice(0, limit);
+}
+
+/** Events whose show date falls in an inclusive YYYY-MM-DD range. */
+export async function fetchEventsBetween(startYmd: string, endYmd: string): Promise<EventListingRow[]> {
+  const { data, error } = await supabase
+    .from("events")
+    .select("id, name, date, location, status")
+    .gte("date", startYmd)
+    .lte("date", endYmd)
+    .order("date", { ascending: false })
+    .limit(400);
+  if (error) return [];
+  return (data ?? []) as EventListingRow[];
 }

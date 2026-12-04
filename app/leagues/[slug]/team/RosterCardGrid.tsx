@@ -7,6 +7,7 @@ import Link from "next/link";
 import { WWE_2K_CARD_LOGO_SRC } from "@/lib/howItWorksImages";
 import { getWrestlerFullImageUrl } from "@/lib/wrestlerImages";
 import { WrestlerCardLegend } from "@/app/wrestlers/WrestlerTableLegend";
+import { SalaryCapDropChoice, type SalaryCapMoveRoom } from "@/app/wrestlers/SalaryCapDropChoice";
 
 const SORT_OPTIONS = [
   { value: "2k", label: "2K Rating" },
@@ -114,6 +115,8 @@ type Props = {
   tradeLockedWrestlerIds?: string[];
   /** Route card actions to mobile faction actions page */
   useFactionActionsPage?: boolean;
+  /** Season cap and this week's move room. Salary-cap Drop asks before spending or releasing. */
+  salaryCapMove?: SalaryCapMoveRoom | null;
 };
 
 function WrestlerCard({
@@ -532,9 +535,11 @@ export function RosterCardGrid({
   isOwnTeam = false,
   tradeLockedWrestlerIds,
   useFactionActionsPage = false,
+  salaryCapMove = null,
 }: Props) {
   const router = useRouter();
   const [sortBy, setSortBy] = useState<SortKey>("total");
+  const [dropChoice, setDropChoice] = useState<{ id: string; name: string; cost: number } | null>(null);
   const [sortDesc, setSortDesc] = useState(true);
   const tradeLockedSet = useMemo(
     () => new Set((tradeLockedWrestlerIds ?? []).map((id) => String(id).trim()).filter(Boolean)),
@@ -569,9 +574,19 @@ export function RosterCardGrid({
       );
       return;
     }
+    if (showSalaryCapCost) {
+      const cost = w.salaryCapCost;
+      if (salaryCapMove && cost != null) {
+        setDropChoice({ id: w.id, name: w.name ?? w.id, cost });
+        return;
+      }
+      router.push(
+        `/leagues/${encodeURIComponent(leagueSlug)}/wrestlers/free-agents?spendDrop=${encodeURIComponent(w.id)}`
+      );
+      return;
+    }
     const name = w.name ?? w.id;
     if (typeof window !== "undefined") {
-      // Simple confirmation before routing to the release section
       const ok = window.confirm(`Request to drop ${name} from your roster? This will open the release form.`);
       if (!ok) return;
     }
@@ -583,21 +598,11 @@ export function RosterCardGrid({
     router.push(url);
   }
 
-  function handleTrade(w: RosterCardWrestler) {
+  function handleTrade(_w: RosterCardWrestler) {
     if (!showTrade) return;
-    // For own team, open the mobile-friendly faction actions page.
-    // For other teams, preselect that manager on the same page.
-    const url = useFactionActionsPage
-      ? isOwnTeam
-        ? `/leagues/${encodeURIComponent(leagueSlug)}/faction-actions#propose-trade`
-        : `/leagues/${encodeURIComponent(leagueSlug)}/faction-actions?proposeTradeTo=${encodeURIComponent(teamUserId)}#propose-trade`
-      : isOwnTeam
-        ? `/leagues/${encodeURIComponent(leagueSlug)}/team/${encodeURIComponent(teamUserId)}#propose-trade`
-        : viewerUserId
-          ? `/leagues/${encodeURIComponent(leagueSlug)}/team/${encodeURIComponent(
-              viewerUserId,
-            )}?proposeTradeTo=${encodeURIComponent(teamUserId)}#propose-trade`
-          : `/leagues/${encodeURIComponent(leagueSlug)}/team?proposeTradeTo=${encodeURIComponent(teamUserId)}#propose-trade`;
+    const url = isOwnTeam
+      ? `/leagues/${encodeURIComponent(leagueSlug)}/team?proposeTrade=1`
+      : `/leagues/${encodeURIComponent(leagueSlug)}/team?proposeTradeTo=${encodeURIComponent(teamUserId)}`;
     router.push(url);
   }
 
@@ -670,6 +675,14 @@ export function RosterCardGrid({
         ))}
       </div>
       <WrestlerCardLegend />
+      {dropChoice && salaryCapMove ? (
+        <SalaryCapDropChoice
+          leagueSlug={leagueSlug}
+          wrestler={dropChoice}
+          room={salaryCapMove}
+          onClose={() => setDropChoice(null)}
+        />
+      ) : null}
     </>
   );
 }

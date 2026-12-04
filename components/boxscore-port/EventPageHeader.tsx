@@ -106,17 +106,17 @@ export function EventPageHeader({
         <h1 className="event-page-header__title">{h1Text}</h1>
         <p className="event-page-header__metaLine">{metaLine}</p>
         <nav className="event-page-header__jump" aria-label="Results by show">
-          <Link href="/event-results?show=raw" className="event-page-header__jumpLink">
+          <Link href="/event-results/raw" className="event-page-header__jumpLink">
             Raw results
           </Link>
-          <Link href="/event-results?show=smackdown" className="event-page-header__jumpLink">
+          <Link href="/event-results/smackdown" className="event-page-header__jumpLink">
             SmackDown results
           </Link>
-          <Link href="/event-results?show=main-event" className="event-page-header__jumpLink">
-            Main Event results
+          <Link href="/event-results/nxt" className="event-page-header__jumpLink">
+            NXT results
           </Link>
-          <Link href="/event-results?show=ple" className="event-page-header__jumpLink">
-            PLE results
+          <Link href="/event-results/main-event" className="event-page-header__jumpLink">
+            Main Event results
           </Link>
         </nav>
         <div className="event-page-header__when">

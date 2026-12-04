@@ -10,17 +10,20 @@ import { EventPageHeader } from "@/components/boxscore-port/EventPageHeader";
 import EventBoxscoreMatchList from "@/components/boxscore-port/EventBoxscoreMatchList";
 import {
   buildEventHeaderMetaDescription,
+  buildEventResultsHeading,
+  buildEventSeoKeywords,
   buildEventSeoTitle,
-  buildTitleShow,
   formatBroadcastDateTime,
   formatEventHeaderDateLong,
 } from "@/lib/boxscore/eventShowHeader";
 import { buildWrestlerMap } from "@/lib/boxscore/normalizeWrestlerForCard";
-import { buildEventResultsSlug, getEventForResultsRoute } from "@/lib/event-results/eventResultsRoute";
+import { buildEventResultsJsonLd, plainEventResultLines } from "@/lib/event-results/resultsSummary";
+import { buildEventResultsSlug, getEventForResultsRoute, normalizeEventDateForUrl } from "@/lib/event-results/eventResultsRoute";
 import { EVENT_STATUSES_FOR_SCORING } from "@/lib/eventsScoring";
 import { isWrestlerWinner } from "@/lib/event-results/winnerUtils";
 import type { ScoredEvent } from "@/lib/scoring/types";
 import { SEO_DEFAULT_OG_IMAGE_PATH, SEO_SITE_NAME } from "@/lib/seoDefaults";
+import { absoluteUrl } from "@/lib/sitePublicOrigin";
 
 export const revalidate = 120;
 
@@ -55,18 +58,19 @@ export async function generateMetadata({
   const canonicalSlug = buildEventResultsSlug(event);
   const title = buildEventSeoTitle(event);
   const description = buildEventHeaderMetaDescription(event);
-  const path = `/event-results/${canonicalSlug}`;
+  const canonical = absoluteUrl(`/event-results/${canonicalSlug}`);
   return {
-    title,
+    title: { absolute: title },
     description,
+    keywords: buildEventSeoKeywords(event),
     alternates: {
-      canonical: path,
+      canonical,
     },
     openGraph: {
       type: "article",
       title,
       description,
-      url: path,
+      url: canonical,
       siteName: SEO_SITE_NAME,
       images: [
         {
@@ -196,10 +200,24 @@ export default async function EventResultsPage({
     broadcast_start_ts?: string | null;
   };
   const formattedHeaderDate = formatEventHeaderDateLong(event.date);
-  const titleShowLine = buildTitleShow(event);
+  const queryTitle = buildEventResultsHeading(event);
+  const description = buildEventHeaderMetaDescription(event);
+  const resultLines = plainEventResultLines(event.matches, slugToName);
+  const canonical = absoluteUrl(`/event-results/${canonicalSlug}`);
+  const jsonLd = buildEventResultsJsonLd({
+    queryTitle,
+    description,
+    canonicalUrl: canonical,
+    isoDate: normalizeEventDateForUrl(event.date),
+    location: event.location?.trim() || null,
+    resultLines,
+    homeUrl: absoluteUrl("/"),
+    resultsIndexUrl: absoluteUrl("/event-results"),
+  });
 
   return (
     <main className="event-results-detail">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <Suspense fallback={null}>
         <EventResultsMatchScroll />
       </Suspense>
@@ -207,8 +225,8 @@ export default async function EventResultsPage({
       <EventPageHeader
         eventName={event.name ?? "Event"}
         eventId={event.id}
-        h1Text={`${titleShowLine} Results — ${formattedHeaderDate}`}
-        metaLine={buildEventHeaderMetaDescription(event)}
+        h1Text={queryTitle}
+        metaLine={description}
         formattedDateLong={formattedHeaderDate}
         location={event.location?.trim() || null}
         broadcastFormatted={formatBroadcastDateTime(evExtras.broadcast_start_ts ?? null)}
@@ -218,11 +236,22 @@ export default async function EventResultsPage({
         isLive={event.status === "live"}
       />
 
+      {resultLines.length > 0 ? (
+        <section className="event-results-summary" aria-label="Match results">
+          <h2 className="event-results-summary__title">Match results</h2>
+          <ol className="event-results-summary__list">
+            {resultLines.map((line, index) => (
+              <li key={`${index}-${line}`}>{line}</li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
+
             {scored.matches.length === 0 ? (
         <p style={{ color: "#ccc" }}>No matches in this event.</p>
       ) : (
         <>
-          <h3 style={{ marginTop: 24, marginBottom: 16, color: "#fff" }}>Match Results</h3>
+          <h2 style={{ marginTop: 24, marginBottom: 16, color: "#fff", fontSize: "1.15rem" }}>Match card</h2>
           <EventBoxscoreMatchList
             event={event}
             wrestlerMap={wrestlerMap}

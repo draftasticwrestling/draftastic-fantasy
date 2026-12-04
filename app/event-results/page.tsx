@@ -1,4 +1,6 @@
 import Link from "next/link";
+import type { Metadata } from "next";
+import { permanentRedirect } from "next/navigation";
 
 import {
   formatEventResultsListMetaLine,
@@ -11,17 +13,13 @@ import type { EventListingRow } from "@/lib/event-results/listingQueries";
 import { fetchCompletedEventsPage, fetchUpcomingEventsForListing } from "@/lib/event-results/listingQueries";
 import { eventResultsHref } from "@/lib/event-results/eventResultsRoute";
 import { BoxscoreAdminQuickLinks } from "@/app/components/BoxscoreAdminQuickLinks";
+import { isWeeklyShow, weeklyShowPath } from "@/lib/event-results/showResultsHub";
+import { absoluteUrl } from "@/lib/sitePublicOrigin";
 import { CompletedEventResultsList } from "./CompletedEventResultsList";
 
 import styles from "./event-results.module.css";
 
 export const revalidate = 120;
-
-export const metadata = {
-  title: "WWE Event Results — Draftastic Fantasy",
-  description:
-    "Raw results, SmackDown results, and WWE premium live event results with box score–style match details. Jump to Raw, SmackDown, or PLE-only listings, then open any show for Draftastic fantasy scoring.",
-};
 
 function filterLabel(f: EventShowFilter): string {
   if (f === "raw") return "Raw";
@@ -29,6 +27,13 @@ function filterLabel(f: EventShowFilter): string {
   if (f === "nxt") return "NXT";
   if (f === "main-event") return "Main Event";
   return "PLEs";
+}
+
+function parseShowFilter(show: string | undefined): EventShowFilter | null {
+  if (show === "raw" || show === "smackdown" || show === "nxt" || show === "ple" || show === "main-event") {
+    return show;
+  }
+  return null;
 }
 
 function buildListingHref(tab: "completed" | "upcoming", show: EventShowFilter | null): string {
@@ -41,8 +46,44 @@ function buildListingHref(tab: "completed" | "upcoming", show: EventShowFilter |
 
 type Search = { show?: string; tab?: string };
 
+export async function generateMetadata({ searchParams }: { searchParams: Promise<Search> }): Promise<Metadata> {
+  const sp = await searchParams;
+  if (sp?.show && isWeeklyShow(sp.show)) permanentRedirect(weeklyShowPath(sp.show));
+  const filter = parseShowFilter(sp?.show);
+  const tab = sp?.tab === "upcoming" ? "upcoming" : "completed";
+  const path = buildListingHref(tab, filter);
+  if (filter) {
+    const label = filterLabel(filter);
+    const phrase = filter === "ple" ? "PLE results" : `${label} results`;
+    const title = `${phrase.charAt(0).toUpperCase()}${phrase.slice(1)} — Draftastic`;
+    const description = `${phrase.charAt(0).toUpperCase()}${phrase.slice(1)} for WWE shows, listed by date. Open a night for the match card, winners, methods, title changes, and fantasy points.`;
+    return {
+      title: { absolute: title },
+      description,
+      keywords: [phrase.toLowerCase(), `wwe ${phrase.toLowerCase()}`, "wwe results"],
+      alternates: { canonical: absoluteUrl(path) },
+    };
+  }
+  const description =
+    "Raw results, SmackDown results, NXT results, and Main Event results. Open tonight, last night, or this week, or pick a date for the match card.";
+  return {
+    title: { absolute: "WWE Event Results — Draftastic" },
+    description,
+    keywords: [
+      "wwe results",
+      "raw results",
+      "raw results tonight",
+      "smackdown results",
+      "nxt results",
+      "main event results",
+    ],
+    alternates: { canonical: absoluteUrl("/event-results") },
+  };
+}
+
 export default async function EventResultsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
+  if (sp?.show && isWeeklyShow(sp.show)) permanentRedirect(weeklyShowPath(sp.show));
   const showParam = sp?.show;
   const filter: EventShowFilter | null =
     showParam === "raw" || showParam === "smackdown" || showParam === "ple" || showParam === "main-event"
@@ -63,6 +104,11 @@ export default async function EventResultsPage({ searchParams }: { searchParams:
 
   const list =
     tab === "upcoming" && filter ? upcomingRows.filter((e) => getEventShowType(e) === filter) : upcomingRows;
+  const heroTitle = filter
+    ? filter === "ple"
+      ? "PLE Results"
+      : `${filterLabel(filter)} Results`
+    : "WWE Event Results";
 
   return (
     <main className={styles.pageRoot}>
@@ -75,32 +121,10 @@ export default async function EventResultsPage({ searchParams }: { searchParams:
         <BoxscoreAdminQuickLinks />
 
         <header className={styles.hero}>
-          <h1 className={styles.heroH1}>WWE Event Results</h1>
+          <h1 className={styles.heroH1}>{heroTitle}</h1>
           <p className={styles.heroBody}>
-            Looking for Raw results tonight, SmackDown results tonight, or full WWE results? Pro Wrestling Boxscore tracks
-            every Raw, SmackDown, and premium live event with box score–style match details and championship updates—no
-            long recaps, just clear, scannable results.
+            Match cards, winners, and fantasy points for Raw, SmackDown, NXT, Main Event, and premium live events.
           </p>
-          <p className={styles.heroBody}>
-            Use the links below to jump to Raw, SmackDown, or PLE-only results, or browse the full list. Each completed
-            event opens to a full match card on Draftastic with fantasy scoring; click through for detailed results and
-            wrestler context.
-          </p>
-          <nav className={styles.heroNav} aria-label="Quick show links">
-            <Link href={buildListingHref(tab, "raw")}>Raw results</Link>
-            <span className={styles.heroNavSep} aria-hidden>
-              ·
-            </span>
-            <Link href={buildListingHref(tab, "smackdown")}>SmackDown results</Link>
-            <span className={styles.heroNavSep} aria-hidden>
-              ·
-            </span>
-            <Link href={buildListingHref(tab, "main-event")}>Main Event results</Link>
-            <span className={styles.heroNavSep} aria-hidden>
-              ·
-            </span>
-            <Link href={buildListingHref(tab, "ple")}>PLE results</Link>
-          </nav>
         </header>
 
         <div className={styles.primaryToggleRow}>
@@ -125,15 +149,17 @@ export default async function EventResultsPage({ searchParams }: { searchParams:
           >
             All
           </Link>
-          {(["raw", "smackdown", "main-event", "ple"] as const).map((key) => (
-            <Link
-              key={key}
-              href={buildListingHref(tab, key)}
-              className={`${styles.filterPill} ${filter === key ? styles.filterPillActive : ""}`}
-            >
+          {(["raw", "smackdown", "nxt", "main-event"] as const).map((key) => (
+            <Link key={key} href={weeklyShowPath(key)} className={styles.filterPill}>
               {filterLabel(key)}
             </Link>
           ))}
+          <Link
+            href={buildListingHref(tab, "ple")}
+            className={`${styles.filterPill} ${filter === "ple" ? styles.filterPillActive : ""}`}
+          >
+            PLEs
+          </Link>
         </div>
 
         {tab === "completed" && completedInitial.length === 0 && (

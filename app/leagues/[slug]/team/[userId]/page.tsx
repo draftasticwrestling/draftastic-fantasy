@@ -33,8 +33,8 @@ import {
   resolveSalaryCapCostForRosterWrestler,
 } from "@/lib/salaryCapRosterCosts";
 import { AddFreeAgentTransaction } from "../AddFreeAgentTransaction";
+import { ProposeTradeTransaction } from "../ProposeTradeTransaction";
 import { getSalaryCapWeeklyFaBudgetStatus } from "@/lib/salaryCapWeeklyLimits";
-import { ProposeTradeForm } from "../ProposeTradeForm";
 import { ProposeReleaseForm } from "../ProposeReleaseForm";
 import { LeagueFreeAgentPicker } from "../LeagueFreeAgentPicker";
 import { SalaryCapFreeAgentPicker } from "../SalaryCapFreeAgentPicker";
@@ -117,7 +117,7 @@ export const dynamic = "force-dynamic";
 
 type Props = {
   params: Promise<{ slug: string; userId: string }>;
-  searchParams?: Promise<{ proposeTradeTo?: string; addFa?: string; view?: string; layout?: string }>;
+  searchParams?: Promise<{ proposeTradeTo?: string; proposeTrade?: string; addFa?: string; view?: string; layout?: string }>;
 };
 
 function normalizeTeamUserIdParam(raw: string): string {
@@ -148,6 +148,7 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
   const userId = normalizeTeamUserIdParam(rawUserId);
   const sp = searchParams ? await searchParams : {};
   const proposeTradeTo = typeof sp.proposeTradeTo === "string" ? sp.proposeTradeTo.trim() : undefined;
+  const proposeTrade = sp.proposeTrade === "1";
   const addFa = typeof sp.addFa === "string" ? sp.addFa.trim() : undefined;
   const view = typeof sp.view === "string" ? sp.view.trim().toLowerCase() : "";
   const layoutParam = typeof sp.layout === "string" ? sp.layout.trim().toLowerCase() : "";
@@ -197,6 +198,17 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
     redirect(
       `/leagues/${slug}/team/${encodeURIComponent(currentUser.id)}?addFa=${encodeURIComponent(addFa)}`
     );
+  }
+
+  if ((proposeTradeTo || proposeTrade) && !isOwnTeam) {
+    const tradeQuery = new URLSearchParams();
+    if (proposeTradeTo) tradeQuery.set("proposeTradeTo", proposeTradeTo);
+    if (proposeTrade) tradeQuery.set("proposeTrade", "1");
+    redirect(`/leagues/${slug}/team/${encodeURIComponent(currentUser.id)}?${tradeQuery.toString()}`);
+  }
+
+  if ((proposeTradeTo || proposeTrade) && isOwnTeam && isSalaryCapLeague) {
+    redirect(`/leagues/${slug}/wrestlers/free-agents`);
   }
 
   if (isOwnTeam && isSalaryCapLeague) {
@@ -404,6 +416,58 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
           budget={salaryCapRosterSummary?.budget ?? null}
           spent={salaryCapRosterSummary?.spent ?? null}
           weeklyAddRemaining={weeklyAddRemaining}
+        />
+      </main>
+    );
+  }
+
+  if (isOwnTeam && !isSalaryCapLeague && (proposeTradeTo || proposeTrade)) {
+    type WrestlerLite = {
+      id: string;
+      name: string | null;
+      brand?: string | null;
+      image_url?: string | null;
+    };
+    const lite = wrestlers as WrestlerLite[];
+    const toTradeCard = (wrestlerId: string) => {
+      const row = lite.find((w) => w.id === wrestlerId);
+      return {
+        id: wrestlerId,
+        name: row?.name?.trim() || wrestlerId,
+        brand: row?.brand ?? null,
+        imageUrl: row?.image_url ?? null,
+      };
+    };
+    const tradePartners = members
+      .filter((m) => m.user_id !== currentUser.id)
+      .map((m) => ({ id: m.user_id, name: factionDisplayName(m, "Unknown") }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const rostersByUserId = Object.fromEntries(
+      tradePartners.map((partner) => [
+        partner.id,
+        (rosters[partner.id] ?? []).map((entry) => toTradeCard(entry.wrestler_id)),
+      ])
+    );
+    let tradeLockedIds: string[] = [];
+    try {
+      tradeLockedIds = await getWrestlerIdsLockedByPendingTrades(league.id, currentUser.id);
+    } catch {
+      tradeLockedIds = [];
+    }
+    return (
+      <main className="app-page fa-add-page">
+        <p style={{ marginBottom: 16 }}>
+          <Link href={`/leagues/${slug}`} className="app-link">
+            ← {league.name}
+          </Link>
+        </p>
+        <ProposeTradeTransaction
+          leagueSlug={slug}
+          partners={tradePartners}
+          initialPartnerId={proposeTradeTo}
+          myRoster={(rosters[currentUser.id] ?? []).map((entry) => toTradeCard(entry.wrestler_id))}
+          rostersByUserId={rostersByUserId}
+          lockedIds={tradeLockedIds}
         />
       </main>
     );
@@ -666,6 +730,16 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
           minMale={rosterRules?.minMale ?? 0}
           wrestlers={rosterCardWrestlers}
           salaryCapSummary={salaryCapRosterSummary}
+          salaryCapMove={
+            isSalaryCapLeague && salaryCapRosterSummary && salaryCapWeeklyFaBudget
+              ? {
+                  budget: salaryCapRosterSummary.budget,
+                  spent: salaryCapRosterSummary.spent,
+                  weeklyAddRemaining: salaryCapWeeklyFaBudget.addRemaining,
+                  weeklyDropRemaining: salaryCapWeeklyFaBudget.dropRemaining,
+                }
+              : null
+          }
           tradeLockedWrestlerIds={tradeLockedWrestlerIds}
           upcomingMatches={upcomingFactionCardsSimple.map((c) => ({
             key: c.key,
@@ -1082,6 +1156,16 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
             showTrade
             isOwnTeam={isOwnTeam}
             tradeLockedWrestlerIds={isOwnTeam ? tradeLockedWrestlerIds : undefined}
+            salaryCapMove={
+              isSalaryCapLeague && salaryCapRosterSummary && salaryCapWeeklyFaBudget
+                ? {
+                    budget: salaryCapRosterSummary.budget,
+                    spent: salaryCapRosterSummary.spent,
+                    weeklyAddRemaining: salaryCapWeeklyFaBudget.addRemaining,
+                    weeklyDropRemaining: salaryCapWeeklyFaBudget.dropRemaining,
+                  }
+                : null
+            }
           />
         ) : (
           <p style={{ color: "#666", fontSize: 14 }}>
@@ -1167,50 +1251,27 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
           {!isSalaryCapLeague ? (
             <section id="propose-trade" style={{ marginBottom: 32, scrollMarginTop: 16 }}>
               <h2 style={{ fontSize: "1.1rem", marginBottom: 12 }}>Propose trade</h2>
-              {proposeTradeTo && (() => {
-                const target = otherMembers.find((m) => m.user_id === proposeTradeTo);
-                if (!target) return null;
-                const name = factionDisplayName(target, "this manager");
-                return (
-                  <p style={{ fontSize: 14, color: "var(--color-blue)", fontWeight: 600, marginBottom: 12 }}>
-                    Propose a trade with {name} (selected below).
-                  </p>
-                );
-              })()}
               <p style={{ fontSize: 14, color: "#666", marginBottom: 12 }}>
                 Offer wrestlers to another manager and request wrestlers in return. They can accept, decline, or counter. If both agree, the GM must approve the trade.
               </p>
-              {otherMembers.length === 0 ? (
-                <p style={{ color: "#666" }}>No other members in the league.</p>
-              ) : (
-                <ProposeTradeForm
-                  leagueSlug={slug}
-                  myRosterWrestlers={rosterWrestlers}
-                  otherMembers={otherMembers.map((m) => ({
-                    id: m.user_id,
-                    name: factionDisplayName(m, "Unknown"),
-                  }))}
-                  otherRosters={Object.fromEntries(
-                    otherMembers.map((m) => [
-                      m.user_id,
-                      (rosters[m.user_id] ?? []).map((e) => e.wrestler_id),
-                    ])
-                  )}
-                  wrestlerNames={wrestlerNamesMap}
-                  initialToUserId={proposeTradeTo}
-                />
-              )}
+              <Link href={`/leagues/${slug}/team?proposeTrade=1`} className="fa-add__open-spot" style={{ textDecoration: "none" }}>
+                Propose a trade
+              </Link>
             </section>
           ) : null}
 
           <section id="request-release" style={{ marginBottom: 32, scrollMarginTop: 16 }}>
             <h2 style={{ fontSize: "1.1rem", marginBottom: 12 }}>Drop wrestler</h2>
+            {isSalaryCapLeague ? (
+              <p style={{ fontSize: 14, color: "#666", marginBottom: 12 }}>
+                Use Drop on a roster card. You can spend that salary on free agents right away, or drop now and keep the cap space for later. Nothing is final until you confirm.
+              </p>
+            ) : (
+              <>
             <p style={{ fontSize: 14, color: "#666", marginBottom: 12 }}>
-              {isSalaryCapLeague
-                ? "Drop a wrestler from your roster. Takes effect immediately."
-                : "Drop a wrestler from your roster. Takes effect immediately (first come, first serve)."}
+              Drop a wrestler from your roster. Takes effect immediately (first come, first serve).
             </p>
-            {!isSalaryCapLeague && tradeLockedWrestlerIds.length > 0 && (
+            {tradeLockedWrestlerIds.length > 0 && (
               <p
                 style={{
                   fontSize: 14,
@@ -1239,13 +1300,15 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
                 tradeLockedWrestlerIds={tradeLockedWrestlerIds}
               />
             )}
+              </>
+            )}
           </section>
 
           <section id="sign-free-agent" style={{ marginBottom: 32, scrollMarginTop: 16 }}>
             <h2 style={{ fontSize: "1.1rem", marginBottom: 12 }}>Add free agent</h2>
             <p style={{ fontSize: 14, color: "#666", marginBottom: 12 }}>
               {isSalaryCapLeague
-                ? "Browse the free agent pool (same as roster build). Adds take effect immediately. Drop someone first if you need cap room or roster space."
+                ? "Browse free agents. To spend money from a drop, use Drop on a roster card first. Nothing is final until you confirm."
                 : "Add a wrestler who isn’t on any roster. If your roster is full, drop one to make room. Takes effect immediately (first come, first serve)."}
             </p>
             {!isSalaryCapLeague && tradeLockedWrestlerIds.length > 0 && rosterRules && rosterWrestlers.length >= rosterRules.rosterSize && (

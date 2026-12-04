@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { RosterCardGrid, type RosterCardWrestler } from "./RosterCardGrid";
+import type { SalaryCapMoveRoom } from "@/app/wrestlers/SalaryCapDropChoice";
 
 type ViewMode = "list" | "cards" | "matches";
 
@@ -40,6 +41,8 @@ type Props = {
   initialLayout?: ViewMode | null;
   /** Season salary cap spent / budget (salary cap leagues). */
   salaryCapSummary?: { spent: number; budget: number } | null;
+  /** This week's add and drop room, used when Drop asks whether to spend now. */
+  salaryCapMove?: SalaryCapMoveRoom | null;
 };
 
 export function FactionSimpleRoster({
@@ -59,6 +62,7 @@ export function FactionSimpleRoster({
   upcomingMatches,
   initialLayout,
   salaryCapSummary = null,
+  salaryCapMove = null,
 }: Props) {
   const showSalaryCapCost = wrestlers.some((w) => w.salaryCapCost != null);
   const router = useRouter();
@@ -355,6 +359,7 @@ export function FactionSimpleRoster({
           showTrade={isOwnFaction}
           isOwnTeam={isOwnFaction}
           tradeLockedWrestlerIds={isOwnFaction ? tradeLockedWrestlerIds : []}
+          salaryCapMove={salaryCapMove}
         />
       ) : (
         <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}>

@@ -784,7 +784,7 @@ export default async function WrestlerProfilePage({
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
             {rosterOwner && leagueSlugParam && rosterOwner.userId !== viewer?.id ? (
               <Link
-                href={`/leagues/${encodeURIComponent(leagueSlugParam)}/team?proposeTradeTo=${encodeURIComponent(rosterOwner.userId)}#propose-trade`}
+                href={`/leagues/${encodeURIComponent(leagueSlugParam)}/team?proposeTradeTo=${encodeURIComponent(rosterOwner.userId)}`}
                 style={{
                   display: "inline-flex",
                   alignItems: "center",

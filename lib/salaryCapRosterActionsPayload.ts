@@ -102,6 +102,7 @@ export async function buildSalaryCapRosterActionsConfig(
     budget,
     spent,
     weeklyAddRemaining: weekly?.addRemaining ?? FA_SALARY_CAP_WEEKLY_BUDGET,
+    weeklyDropRemaining: weekly?.dropRemaining ?? FA_SALARY_CAP_WEEKLY_BUDGET,
     rosterSize,
     myRosterWrestlers,
   };
