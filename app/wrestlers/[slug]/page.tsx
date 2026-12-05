@@ -178,7 +178,7 @@ export default async function WrestlerProfilePage({
   searchParams: searchParamsPromise,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams?: Promise<{ period?: string; league?: string; from?: string }>;
+  searchParams?: Promise<{ period?: string; league?: string; from?: string; season?: string }>;
 }) {
   const { slug } = await params;
   if (slug === "nakkita-lyons") redirect("/wrestlers/nikkita-lyons");

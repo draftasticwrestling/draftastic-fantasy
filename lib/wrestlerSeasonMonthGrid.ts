@@ -47,6 +47,15 @@ export type SeasonMonthCell = {
 
 type GridEvent = { id: string; name?: string | null; date?: string | null; matches?: unknown };
 
+function toScoredEvents(events: GridEvent[]): { id: string; name: string; date: string; matches?: object[] }[] {
+  return events.map((event) => ({
+    id: event.id,
+    name: event.name ?? "",
+    date: (event.date ?? "").slice(0, 10),
+    matches: Array.isArray(event.matches) ? (event.matches as object[]) : undefined,
+  }));
+}
+
 function monthBounds(startYear: number, month: number): { year: number; start: string; end: string; key: string } {
   const year = month >= 5 ? startYear : startYear + 1;
   const mm = String(month).padStart(2, "0");
@@ -155,13 +164,14 @@ export function buildWrestlerSeasonMonthCells(input: {
           return ymd >= bounds.start && ymd <= through;
         })
       : [];
+    const scoredEvents = toScoredEvents(monthEvents);
     const pointsRow = getPointsForWrestler(
-      aggregateWrestlerPoints(monthEvents, input.brandBySlug),
+      aggregateWrestlerPoints(scoredEvents, input.brandBySlug),
       input.wrestlerId,
       input.nameKey
     );
     const stats = getMatchStatsForWrestler(
-      aggregateWrestlerMatchStats(monthEvents),
+      aggregateWrestlerMatchStats(scoredEvents),
       input.wrestlerId,
       input.nameKey
     );
