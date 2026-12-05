@@ -1,0 +1,126 @@
+.wrap {
+  margin-bottom: 32px;
+  max-width: 460px;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.navs {
+  display: flex;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.nav {
+  font-size: 12px;
+  font-weight: 600;
+  color: #1a73e8;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.nav:hover {
+  text-decoration: underline;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.cell {
+  padding: 6px 8px 5px;
+  background: #f5f5f5;
+  border-radius: 4px;
+  text-align: center;
+  color: #1a1a1a;
+}
+
+.cellCurrent {
+  background: #1a1a1a;
+  color: #fff;
+}
+
+.labelRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 14px;
+}
+
+.month {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  color: #666;
+}
+
+.cellCurrent .month {
+  color: #fff;
+  opacity: 0.9;
+}
+
+.monthFuture {
+  color: #9a9a9a;
+}
+
+.belt {
+  width: 16px;
+  height: 8px;
+  display: block;
+  flex: 0 0 auto;
+}
+
+.points {
+  margin-top: 1px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.cellCurrent .points {
+  font-size: 1.1rem;
+}
+
+.pointsEmpty {
+  color: #b0b0b0;
+  font-weight: 600;
+}
+
+.record {
+  display: block;
+  margin-top: 1px;
+  font-size: 9px;
+  line-height: 1.2;
+  color: #666;
+  font-variant-numeric: tabular-nums;
+  min-height: 11px;
+}
+
+.cellCurrent .record {
+  color: #fff;
+  opacity: 0.75;
+}
+
+.note {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: #666;
+  line-height: 1.45;
+}

@@ -14,5 +14,12 @@ export function mapSupabaseAuthErrorMessage(raw: string): string {
     );
   }
 
+  const waitSeconds = t.match(/after (\d+) seconds/i);
+  if (/for security purposes|only request this after/i.test(t)) {
+    return waitSeconds
+      ? `For security, wait ${waitSeconds[1]} seconds before requesting another email.`
+      : "For security, wait a minute before requesting another email.";
+  }
+
   return t;
 }

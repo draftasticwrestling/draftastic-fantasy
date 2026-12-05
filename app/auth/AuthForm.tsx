@@ -18,6 +18,7 @@ type Props = {
 
 const ERROR_MESSAGES: Record<string, string> = {
   callback: "Sign-in was interrupted. Please try again.",
+  link: "That email link could not be opened in this browser. Open it in the same browser where you requested it, or request a new email and try again.",
   "reset-success": "Password updated. Sign in with your new password.",
   default: "Something went wrong. Please try again.",
 };

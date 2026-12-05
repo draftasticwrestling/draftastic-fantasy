@@ -85,6 +85,16 @@ import { WrestlerMatchStatsDisclaimer } from "@/app/components/WrestlerMatchStat
 import { WrestlerProfileBackLink } from "./WrestlerProfileBackLink";
 import { WrestlerProfileImage } from "./WrestlerProfileImage";
 import { getWrestlerFullImageUrl } from "@/lib/wrestlerImages";
+import { getCivilYmdInPst } from "@/lib/pstCivilTime";
+import {
+  buildWrestlerSeasonMonthCells,
+  clampWrestlerSeasonStartYear,
+  WRESTLER_SEASON_FIRST_START_YEAR,
+  wrestlerSeasonRangeLabel,
+  wrestlerSeasonShortLabel,
+  wrestlerSeasonStartYearContaining,
+} from "@/lib/wrestlerSeasonMonthGrid";
+import { WrestlerSeasonMonthGrid } from "./WrestlerSeasonMonthGrid";
 import { Suspense } from "react";
 
 /** True if URL looks like a full-body image (e.g. .../cody-rhodes-full.png). */
@@ -686,6 +696,33 @@ export default async function WrestlerProfilePage({
   }));
   matchesWithPoints.sort((a, b) => b.date.localeCompare(a.date));
 
+  const seasonToday = getCivilYmdInPst(Date.now());
+  const seasonParam = Number((searchParams.season ?? "").trim());
+  const seasonStartYear = clampWrestlerSeasonStartYear(
+    (searchParams.season ?? "").trim() !== "" && Number.isFinite(seasonParam) ? seasonParam : null,
+    seasonToday
+  );
+  const currentSeasonStartYear = wrestlerSeasonStartYearContaining(seasonToday);
+  const seasonCells = buildWrestlerSeasonMonthCells({
+    startYear: seasonStartYear,
+    todayYmd: seasonToday,
+    events: allEvents,
+    brandBySlug: brandBySlugProfile,
+    wrestlerId: wrestler.id,
+    urlSlug: slug,
+    nameKey,
+    reigns: wrestlerHistoryRows,
+  });
+  function seasonHref(startYear: number): string {
+    const params = new URLSearchParams();
+    if ((searchParams.period ?? "").trim()) params.set("period", (searchParams.period ?? "").trim());
+    if (leagueSlugParam) params.set("league", leagueSlugParam);
+    if (fromParam) params.set("from", fromParam);
+    if (startYear !== currentSeasonStartYear) params.set("season", String(startYear));
+    const q = params.toString();
+    return `/wrestlers/${encodeURIComponent(canonicalSlug)}${q ? `?${q}` : ""}`;
+  }
+
   const displayName = wrestler.name ?? slug.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
   const age = calculateAge(wrestler.dob);
   const rawStatus = (wrestler as Record<string, unknown>).Status ?? (wrestler as Record<string, unknown>).status;
@@ -898,6 +935,15 @@ export default async function WrestlerProfilePage({
           </div>
         </div>
       </section>
+
+      <WrestlerSeasonMonthGrid
+        rangeLabel={wrestlerSeasonRangeLabel(seasonStartYear)}
+        cells={seasonCells}
+        prevHref={seasonStartYear > WRESTLER_SEASON_FIRST_START_YEAR ? seasonHref(seasonStartYear - 1) : null}
+        prevLabel={seasonStartYear > WRESTLER_SEASON_FIRST_START_YEAR ? wrestlerSeasonShortLabel(seasonStartYear - 1) : null}
+        nextHref={seasonStartYear < currentSeasonStartYear ? seasonHref(seasonStartYear + 1) : null}
+        nextLabel={seasonStartYear < currentSeasonStartYear ? wrestlerSeasonShortLabel(seasonStartYear + 1) : null}
+      />
 
       {primaryCurrentTitle && (
         <section style={{ marginBottom: 32 }}>

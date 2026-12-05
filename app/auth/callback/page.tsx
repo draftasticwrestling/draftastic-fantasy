@@ -21,6 +21,12 @@ function readCallbackIntent(origin: string) {
   };
 }
 
+function isExpectedAuthLinkError(message: string): boolean {
+  return /code verifier|pkce|missing tokens|invalid flow|flow state|expired|otp_expired|email link is invalid/i.test(
+    message
+  );
+}
+
 function hasAuthPayload(url: URL): boolean {
   if (url.searchParams.get("code")) return true;
   if (url.searchParams.get("token_hash") && url.searchParams.get("type")) return true;
@@ -49,7 +55,8 @@ export default function AuthCallbackPage() {
           router.replace(intent.next);
           router.refresh();
         } else {
-          router.replace("/auth/sign-in?error=callback");
+          const fail = intent.isRecovery ? "/auth/forgot-password?error=link" : "/auth/sign-in?error=link";
+          router.replace(fail);
         }
         return;
       }
@@ -94,14 +101,23 @@ export default function AuthCallbackPage() {
       if (cancelled) return;
 
       if (authErr) {
-        console.error("Auth callback:", authErr.message);
-        setHint("Something went wrong. Redirecting…");
-        reportSiteIssue({
-          kind: "something_went_wrong",
-          path: "/auth/callback",
-          message: authErr.message,
-        });
-        const fail = intent.isRecovery ? "/auth/forgot-password?error=callback" : "/auth/sign-in?error=callback";
+        const expectedLink = isExpectedAuthLinkError(authErr.message);
+        if (!expectedLink) {
+          console.error("Auth callback:", authErr.message);
+          reportSiteIssue({
+            kind: "something_went_wrong",
+            path: "/auth/callback",
+            message: authErr.message,
+          });
+        }
+        setHint(expectedLink ? "That link could not be used in this browser. Redirecting…" : "Something went wrong. Redirecting…");
+        const fail = expectedLink
+          ? intent.isRecovery
+            ? "/auth/forgot-password?error=link"
+            : "/auth/sign-in?error=link"
+          : intent.isRecovery
+            ? "/auth/forgot-password?error=callback"
+            : "/auth/sign-in?error=callback";
         router.replace(fail);
         return;
       }

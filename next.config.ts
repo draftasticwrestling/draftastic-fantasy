@@ -21,7 +21,12 @@ const nextConfig: NextConfig = {
     },
   },
   images: {
-    localPatterns: [{ pathname: "**" }],
+    // Query strings must be listed exactly. The default pattern allows no search,
+    // so a cache-buster like `?v=2` on a belt image crashes next/image.
+    localPatterns: [
+      { pathname: "**", search: "" },
+      { pathname: "/images/**", search: "?v=2" },
+    ],
     remotePatterns: [
       {
         protocol: "https",

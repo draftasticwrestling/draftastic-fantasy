@@ -20,16 +20,19 @@ export default function SeasonTimelineRail({ leagueSlug }: { leagueSlug: string 
     let cancelled = false;
     setLoading(true);
     setError(null);
-    fetch(`/api/leagues/${encodeURIComponent(leagueSlug)}/season-timeline`, {
-      credentials: "same-origin",
-    })
-      .then(async (res) => {
+    const load = () =>
+      fetch(`/api/leagues/${encodeURIComponent(leagueSlug)}/season-timeline`, {
+        credentials: "same-origin",
+      }).then(async (res) => {
         if (!res.ok) {
           const j = await res.json().catch(() => ({}));
           throw new Error((j as { error?: string }).error || res.statusText);
         }
         return res.json() as Promise<LeagueSeasonTimelinePayload>;
-      })
+      });
+
+    load()
+      .catch(() => new Promise((resolve) => setTimeout(resolve, 800)).then(load))
       .then((json) => {
         if (!cancelled) setData(json);
       })

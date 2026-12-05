@@ -30,7 +30,7 @@ export function siteIssueKindLabel(kind: string): string {
 export function isRoutineUserMessage(message: string): boolean {
   const text = message.trim();
   if (!text) return true;
-  return /invalid login|invalid credentials|email not confirmed|confirm your email|already registered|user already|enter (a|your)|select (a|your|who)|pick a manager|you must accept|passwords do not match|password must be at least|league is full|no open public|not authenticated|sign in to|not a member|you are not a member|not your turn|already been drafted|already drafted|already on your roster|roster full|cap room|weekly add|pending trade|league code|display name|catchphrase|at least \d+|female wrestler|add your ranked|token or code|ineligible|choose who to drop|need \$|offline leagues/i.test(
+  return /invalid login|invalid credentials|email not confirmed|confirm your email|already registered|user already|enter (a|your)|select (a|your|who)|pick a manager|you must accept|passwords do not match|password must be at least|league is full|no open public|not authenticated|sign in to|not a member|you are not a member|not your turn|already been drafted|already drafted|already on your roster|roster full|cap room|weekly add|pending trade|league code|display name|catchphrase|at least \d+|female wrestler|add your ranked|token or code|ineligible|choose who to drop|need \$|offline leagues|temporarily limiting messages|rate limit|for security, wait|for security purposes|only request this after|roster drops this week|remains for drops/i.test(
     text
   );
 }
