@@ -4614,183 +4614,157 @@ button.wrestler-card-add {
 
 .matchup-mobile-masthead {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  gap: 10px 8px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas:
+    "left right"
+    "week week"
+    "share share";
+  column-gap: 10px;
+  row-gap: 8px;
   align-items: start;
-  padding: 16px 14px 14px;
+  padding: 14px 12px 12px;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-bg-elevated);
 }
 
-.matchup-mobile-masthead__team {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
+.matchup-mobile-masthead__side {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  grid-template-areas:
+    "avatar score"
+    "name name";
+  column-gap: 8px;
+  row-gap: 2px;
+  align-items: start;
   min-width: 0;
-  text-align: center;
+}
+
+.matchup-mobile-masthead__side--left {
+  grid-area: left;
+}
+
+.matchup-mobile-masthead__side--right {
+  grid-area: right;
+  grid-template-columns: minmax(0, 1fr) 52px;
+  grid-template-areas:
+    "score avatar"
+    "name name";
 }
 
 .matchup-mobile-masthead__avatar {
+  grid-area: avatar;
   display: flex;
   flex-shrink: 0;
   line-height: 0;
 }
 
-.matchup-mobile-masthead__team--left {
-  align-items: center;
-}
-
-.matchup-mobile-masthead__team--right {
-  align-items: center;
-}
-
-.matchup-mobile-masthead__team-text {
+.matchup-mobile-masthead__scoreblock {
+  grid-area: score;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
   min-width: 0;
-  width: 100%;
 }
 
-.matchup-mobile-masthead__name {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--color-text);
-  line-height: 1.25;
-  word-break: break-word;
-}
-
-.matchup-mobile-masthead__badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  justify-content: center;
-  margin-top: 2px;
-}
-
-.matchup-mobile-masthead__pill {
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 6px;
-  border-radius: 4px;
-}
-
-.matchup-mobile-masthead__pill--win {
-  color: var(--color-success-muted);
-  background: var(--color-success-bg);
-}
-
-.matchup-mobile-masthead__pill--belt {
-  color: var(--color-blue);
-  background: var(--color-blue-bg);
-}
-
-.matchup-mobile-masthead__sub {
-  font-size: 10px;
-  color: var(--color-text-muted);
-  margin-top: 4px;
-  line-height: 1.35;
-}
-
-.matchup-mobile-masthead__sub--season {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  margin-top: 4px;
-}
-
-.matchup-mobile-masthead__season-num {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--color-text-muted);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.2;
-}
-
-.matchup-mobile-masthead__season-lbl {
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--color-text-muted);
-  text-transform: lowercase;
-  line-height: 1.2;
-}
-
-.matchup-mobile-masthead__center {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  min-width: 108px;
-}
-
-.matchup-mobile-masthead__scores {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 6px;
-  font-variant-numeric: tabular-nums;
+.matchup-mobile-masthead__side--right .matchup-mobile-masthead__scoreblock {
+  align-items: flex-end;
 }
 
 .matchup-mobile-masthead__score {
   font-size: 1.65rem;
   font-weight: 800;
-  color: var(--color-text);
   line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
 }
 
 .matchup-mobile-masthead__score--lead {
   color: var(--color-success-muted);
 }
 
-.matchup-mobile-masthead__score-sep {
-  font-size: 1rem;
-  font-weight: 600;
+.matchup-mobile-masthead__record {
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
   color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
-.matchup-mobile-masthead__vs {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  color: var(--color-text-muted);
-}
-
-.matchup-mobile-masthead__share-label {
-  font-size: 10px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--color-text-muted);
-  margin-top: 4px;
-}
-
-.matchup-mobile-masthead__share-bar {
-  display: flex;
-  width: 100%;
-  height: 8px;
-  border-radius: 999px;
-  overflow: hidden;
-  background: var(--color-border-light);
+.matchup-mobile-masthead__name {
+  grid-area: name;
+  max-width: 100%;
   margin-top: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.matchup-mobile-masthead__share-seg--left {
-  min-width: 2px;
-  background: linear-gradient(90deg, #9a1c1c, var(--color-red));
+.matchup-mobile-masthead__side--right .matchup-mobile-masthead__name {
+  text-align: right;
 }
 
-.matchup-mobile-masthead__share-seg--right {
-  min-width: 2px;
-  background: linear-gradient(90deg, #1557b8, var(--color-blue));
+.matchup-mobile-masthead__week {
+  grid-area: week;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.matchup-mobile-masthead__share {
+  grid-area: share;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.matchup-mobile-masthead__track {
+  flex: 1 1 0;
+  min-width: 28px;
+  height: 6px;
+  border-radius: 999px;
+  background: #e5e7eb;
+  overflow: hidden;
+  display: flex;
+}
+
+.matchup-mobile-masthead__track-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.matchup-mobile-masthead__track-fill--left {
+  margin-left: auto;
+  background: var(--color-red);
+}
+
+.matchup-mobile-masthead__track-fill--right {
+  background: var(--color-blue);
 }
 
 .matchup-mobile-masthead__share-pct {
-  display: flex;
-  justify-content: space-between;
-  width: 100%;
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.matchup-mobile-masthead__share-label {
+  flex: 0 0 auto;
   font-size: 11px;
   font-weight: 600;
   color: var(--color-text-muted);
-  margin-top: 2px;
+  white-space: nowrap;
 }
 
 .matchup-mobile-lineup {
@@ -4800,33 +4774,59 @@ button.wrestler-card-add {
 
 .matchup-mobile-slot-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr);
-  gap: 6px 4px;
-  align-items: stretch;
+  grid-template-columns: 40px minmax(0, 1fr) 32px minmax(0, 1fr) 40px;
+  grid-template-areas:
+    "photoL nameL hub nameR photoR"
+    "brandL brandL hub brandR brandR"
+    "ptsL ptsL hub ptsR ptsR";
+  column-gap: 6px;
+  row-gap: 2px;
+  align-items: start;
   padding: 12px 10px;
   border-bottom: 1px solid var(--color-border);
+}
+
+.matchup-mobile-slot-row--titled {
+  grid-template-areas:
+    "photoL nameL hub nameR photoR"
+    "brandL brandL hub brandR brandR"
+    "titleL titleL hub titleR titleR"
+    "ptsL ptsL hub ptsR ptsR";
+}
+
+.matchup-mobile-slot-row--noted {
+  grid-template-areas:
+    "photoL nameL hub nameR photoR"
+    "brandL brandL hub brandR brandR"
+    "ptsL ptsL hub ptsR ptsR"
+    "noteL noteL hub noteR noteR";
+}
+
+.matchup-mobile-slot-row--titled.matchup-mobile-slot-row--noted {
+  grid-template-areas:
+    "photoL nameL hub nameR photoR"
+    "brandL brandL hub brandR brandR"
+    "titleL titleL hub titleR titleR"
+    "ptsL ptsL hub ptsR ptsR"
+    "noteL noteL hub noteR noteR";
 }
 
 .matchup-mobile-slot-row:nth-child(even) {
   background: #f8f9fa;
 }
 
-.matchup-mobile-slot-side {
-  display: flex;
-  gap: 8px;
-  min-width: 0;
-}
-
-.matchup-mobile-slot-side--left {
-  flex-direction: row;
-  align-items: flex-start;
-}
-
-.matchup-mobile-slot-side--right {
-  flex-direction: row;
-  align-items: flex-start;
-  justify-content: flex-end;
-}
+.matchup-mobile-slot-photo--left { grid-area: photoL; }
+.matchup-mobile-slot-photo--right { grid-area: photoR; }
+.matchup-mobile-slot-name-wrap--left { grid-area: nameL; }
+.matchup-mobile-slot-name-wrap--right { grid-area: nameR; text-align: right; }
+.matchup-mobile-slot-brand-line--left { grid-area: brandL; }
+.matchup-mobile-slot-brand-line--right { grid-area: brandR; text-align: right; }
+.matchup-mobile-slot-title--left { grid-area: titleL; }
+.matchup-mobile-slot-title--right { grid-area: titleR; text-align: right; }
+.matchup-mobile-slot-pts--left { grid-area: ptsL; }
+.matchup-mobile-slot-pts--right { grid-area: ptsR; justify-content: flex-end; }
+.matchup-mobile-slot-txn--left { grid-area: noteL; }
+.matchup-mobile-slot-txn--right { grid-area: noteR; text-align: right; }
 
 .matchup-mobile-wrestler-thumb__img {
   display: block;
@@ -4853,20 +4853,17 @@ button.wrestler-card-add {
   border: 1px solid var(--color-border);
 }
 
-.matchup-mobile-slot-body {
-  min-width: 0;
-  flex: 1;
-}
-
-.matchup-mobile-slot-body--right {
-  text-align: right;
-}
-
 .matchup-mobile-slot-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  min-height: 2.5em;
   font-size: 13px;
   font-weight: 600;
   line-height: 1.25;
-  word-break: break-word;
+  word-break: normal;
+  overflow-wrap: normal;
 }
 
 .matchup-mobile-slot-name--empty {
@@ -4874,38 +4871,62 @@ button.wrestler-card-add {
   font-weight: 500;
 }
 
-.matchup-mobile-slot-champion-titles {
+.matchup-mobile-slot-brand-line {
+  min-height: 1.35em;
   font-size: 11px;
-  font-weight: 500;
-  color: #b8860b;
-  margin-top: 2px;
   line-height: 1.35;
-  word-break: break-word;
-}
-
-.matchup-mobile-slot-champion-titles--right {
-  text-align: right;
-}
-
-.matchup-mobile-slot-brand {
-  font-size: 11px;
   color: var(--color-text-muted);
-  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.matchup-mobile-slot-title {
+  min-height: 1.35em;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #8a6508;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .matchup-mobile-slot-pts {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 4px;
+  min-height: 18px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.matchup-mobile-slot-pts__event {
   font-size: 15px;
   font-weight: 800;
   color: var(--color-red);
-  margin-top: 4px;
-  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.matchup-mobile-slot-pts__belt {
+  font-size: 12px;
+  font-weight: 700;
+  color: #8a6508;
+  line-height: 1.1;
+  white-space: nowrap;
 }
 
 .matchup-mobile-slot-txn {
+  margin-top: 3px;
   font-size: 10px;
-  color: var(--color-text-muted);
-  margin-top: 4px;
   line-height: 1.35;
+  color: var(--color-text-muted);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 
 .matchup-mobile-slot-txn span {
@@ -4913,12 +4934,12 @@ button.wrestler-card-add {
 }
 
 .matchup-mobile-slot-hub {
+  grid-area: hub;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
   padding-top: 2px;
-  gap: 2px;
 }
 
 .matchup-mobile-slot-pill {
@@ -4991,61 +5012,25 @@ button.wrestler-card-add {
   border-top: 1px solid var(--color-border-light);
 }
 
-/* H2H masthead: roomier type + spacing on desktop/tablet landscape */
+/* H2H masthead: a bit more room on desktop, same arrangement as the phone card */
 @media (min-width: 1025px) {
   .matchups-detail-page .matchup-detail-card--h2h .matchup-mobile-masthead,
   .matchups-page .scoreboard-card .matchup-mobile-masthead {
-    padding: 22px 32px 20px;
-    gap: 12px 32px;
-  }
-  .matchups-detail-page .matchup-detail-card--h2h .matchup-mobile-masthead__avatar,
-  .matchups-page .scoreboard-card .matchup-mobile-masthead__avatar {
-    transform: scale(1.12);
-    transform-origin: center top;
-  }
-  .matchups-detail-page .matchup-detail-card--h2h .matchup-mobile-masthead__name,
-  .matchups-page .scoreboard-card .matchup-mobile-masthead__name {
-    font-size: 15px;
-    font-weight: 700;
-  }
-  .matchups-detail-page .matchup-detail-card--h2h .matchup-mobile-masthead__season-num,
-  .matchups-page .scoreboard-card .matchup-mobile-masthead__season-num {
-    font-size: 13px;
-  }
-  .matchups-detail-page .matchup-detail-card--h2h .matchup-mobile-masthead__season-lbl,
-  .matchups-page .scoreboard-card .matchup-mobile-masthead__season-lbl {
-    font-size: 11px;
-  }
-  .matchups-detail-page .matchup-detail-card--h2h .matchup-mobile-masthead__center,
-  .matchups-page .scoreboard-card .matchup-mobile-masthead__center {
-    min-width: 152px;
-    gap: 6px;
+    padding: 22px 32px 18px;
+    column-gap: 24px;
+    row-gap: 10px;
   }
   .matchups-detail-page .matchup-detail-card--h2h .matchup-mobile-masthead__score,
   .matchups-page .scoreboard-card .matchup-mobile-masthead__score {
     font-size: 2rem;
   }
-  .matchups-detail-page .matchup-detail-card--h2h .matchup-mobile-masthead__score-sep,
-  .matchups-page .scoreboard-card .matchup-mobile-masthead__score-sep {
-    font-size: 1.25rem;
-  }
-  .matchups-detail-page .matchup-detail-card--h2h .matchup-mobile-masthead__vs,
-  .matchups-page .scoreboard-card .matchup-mobile-masthead__vs {
-    font-size: 12px;
+  .matchups-detail-page .matchup-detail-card--h2h .matchup-mobile-masthead__name,
+  .matchups-page .scoreboard-card .matchup-mobile-masthead__name {
+    font-size: 14px;
   }
   .matchups-detail-page .matchup-detail-card--h2h .matchup-mobile-masthead__share-label,
   .matchups-page .scoreboard-card .matchup-mobile-masthead__share-label {
-    font-size: 11px;
-  }
-  .matchups-detail-page .matchup-detail-card--h2h .matchup-mobile-masthead__share-bar,
-  .matchups-page .scoreboard-card .matchup-mobile-masthead__share-bar {
-    height: 10px;
-    min-width: 200px;
-  }
-  .matchups-detail-page .matchup-detail-card--h2h .matchup-mobile-masthead__share-pct,
-  .matchups-page .scoreboard-card .matchup-mobile-masthead__share-pct {
     font-size: 12px;
-    font-weight: 600;
   }
 }
 

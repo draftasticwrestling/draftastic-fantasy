@@ -8,9 +8,10 @@ import {
   getRostersForLeague,
   getRostersForLeagueForWeek,
   type LeagueMember,
+  type LeagueRosterEntry,
 } from "@/lib/leagues";
 import { salaryCapHeadToHeadBreaksTiesWithSeasonPoints } from "@/lib/beatTheFoundersLeague";
-import { getRosterRulesForLeague, leagueIncludesNxt } from "@/lib/leagueStructure";
+import { leagueUsesHeadToHeadRecords } from "@/lib/leagueStructure";
 import {
   getLeagueWeeklyMatchups,
   leagueUsesOwnerMatchupBonuses,
@@ -21,7 +22,10 @@ import {
   getSundayOfWeek,
   getPointsByOwnerByWrestlerForWeek,
   getMonthlyBeltBySlugForWeek,
+  type MatchupTitleHoldForWeek,
   getPointsByOwnerForLeagueWithBonuses,
+  computeMatchupWltByUserId,
+  type MatchupWlt,
   leagueHasH2HPlayoffSchedule,
   playoffsUnlocked,
   playoffWeekLabel,
@@ -30,6 +34,10 @@ import {
 } from "@/lib/leagueMatchups";
 import { getMatchupWrestlerChampionTitleLineBySlug } from "@/lib/matchupWrestlerCurrentTitles";
 import { sumMonthlyBeltPointsForStint } from "@/lib/scoring/rosterStintEventPoints";
+import {
+  rosterStintActiveForMonthEndBelt,
+  rosterStintActiveForWeeklyBeltHold,
+} from "@/lib/scoring/rosterStintEventWindow";
 import { formatMatchupTotalPts } from "@/lib/formatMatchupTotalPts";
 import { factionDisplayName } from "@/lib/factionName";
 import { matchupRosterTransactionLines } from "@/lib/formatRosterMovePt";
@@ -70,6 +78,38 @@ type ScoreboardRosterRowLike = {
   txnLines: string[];
   championTitles?: string | null;
 };
+
+function titleHoldPointsForRosterEntry(
+  hold: MatchupTitleHoldForWeek,
+  userId: string,
+  entry: LeagueRosterEntry,
+  displayName: string | undefined
+): number {
+  if (!hold.lockYmd) return 0;
+  const stint = {
+    user_id: userId,
+    wrestler_id: entry.wrestler_id,
+    contract: entry.contract,
+    acquired_at: String(entry.acquired_at ?? "").slice(0, 10),
+    released_at: entry.released_at ? String(entry.released_at).slice(0, 10) : null,
+    acquired_at_ts: entry.acquired_at_ts ?? null,
+    released_at_ts: entry.released_at_ts ?? null,
+  };
+  const active = hold.weekly
+    ? rosterStintActiveForWeeklyBeltHold({
+        stint,
+        weekEndYmd: hold.lockYmd,
+        useBroadcastStart: hold.useBroadcastStart,
+        broadcastStartMs: hold.broadcastStartMs ?? undefined,
+      })
+    : rosterStintActiveForMonthEndBelt({
+        stint,
+        monthEndYmd: hold.lockYmd,
+        useBroadcastStart: hold.useBroadcastStart,
+      });
+  if (!active) return 0;
+  return sumMonthlyBeltPointsForStint(hold.bySlug, entry.wrestler_id, displayName, hold.lockYmd);
+}
 
 function scoreboardRowsToMobileLineup(rows: ScoreboardRosterRowLike[]): MatchupMobileRosterRow[] {
   return rows.map((r, i) => ({
@@ -369,6 +409,10 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
       ? playoffWeekLabel(idx + 1, weeks.length, members.length, league.slug)
       : null,
   }));
+  const selectedWeekOption = weekOptions.find((w) => w.weekStart === selectedWeekStart);
+  const matchupCenterLabel = selectedWeekOption
+    ? (selectedWeekOption.roundLabel ?? `Matchup ${selectedWeekOption.weekNumber}`)
+    : null;
 
   if (view === "bracket") {
     const bracket = arePlayoffsUnlocked
@@ -470,18 +514,16 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
     );
   }
 
-  const rosterRules = getRosterRulesForLeague(
-    members.length,
-    league.season_slug ?? null,
-    leagueIncludesNxt(league),
-    league.league_type ?? null,
-    league.slug
-  );
-
   let pointsByOwnerByWrestler: Record<string, Record<string, number>> = {};
   let wrestlerNames: Record<string, string> = {};
   let rosters: Awaited<ReturnType<typeof getRostersForLeague>> = {};
-  let monthlyBeltBySlug: Record<string, number> = {};
+  let titleHold: MatchupTitleHoldForWeek = {
+    bySlug: {},
+    lockYmd: null,
+    useBroadcastStart: false,
+    broadcastStartMs: null,
+    weekly: false,
+  };
   let beltWeekEndSunday: string | null = null;
   let championTitleByWrestlerId: Record<string, string | null> = {};
   let seasonPointsByUserId: Record<string, number> = {};
@@ -505,7 +547,7 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
         ? await supabase.from("wrestlers").select("id, name, image_url, brand").in("id", wrestlerIds)
         : { data: [] as { id: string; name: string | null; image_url?: string | null; brand?: string | null }[] };
     pointsByOwnerByWrestler = pts;
-    monthlyBeltBySlug = monthlyBelt;
+    titleHold = monthlyBelt;
     beltWeekEndSunday = getSundayOfWeek(selectedWeekStart);
     wrestlerNames = Object.fromEntries(
       ((wr.data ?? []) as { id: string; name: string | null }[]).map((w) => [w.id, w.name ?? w.id])
@@ -523,8 +565,31 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
     rosters = await getRostersForLeague(league.id);
   }
 
-  const maxRosterLen = Math.max(0, ...Object.values(rosters).map((a) => a.length));
-  const maxSlots = Math.max(rosterRules?.rosterSize ?? 12, maxRosterLen);
+  const memberUserIds = members.map((m) => m.user_id);
+  const showHeadToHeadRecord = leagueUsesHeadToHeadRecords(league.league_type);
+  const recordByUserId: Record<string, MatchupWlt> = showHeadToHeadRecord
+    ? computeMatchupWltByUserId(league.league_type ?? null, memberUserIds, matchups, {
+        matchupResolver: (week) =>
+          getScheduledMatchupsForWeek({
+            weekStart: week.weekStart,
+            weekStarts: weeks,
+            memberUserIds,
+            seededMemberUserIds,
+            maxTeams: league.max_teams ?? null,
+            draftStatus: league.draft_status ?? null,
+            weeklyResults: matchups,
+            breakTiedWeeksWithSeasonPoints: salaryCapHeadToHeadBreaksTiesWithSeasonPoints(
+              league.league_type,
+              league.slug
+            ),
+            leagueSlug: league.slug,
+          }),
+        breakTiedWeeksWithSeasonPoints: salaryCapHeadToHeadBreaksTiesWithSeasonPoints(
+          league.league_type,
+          league.slug
+        ),
+      })
+    : {};
 
   const matchupForWeek = selectedWeekStart
     ? matchups.find((m) => m.weekStart === selectedWeekStart)
@@ -635,7 +700,7 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
           </>
         ) : (
           <>
-            Each week (Monday–Sunday) teams face off. Weekly matchups are scored by event points only, and
+            Each week (Monday–Sunday) teams face off. Weekly matchups use event points plus title-hold points, and
             standings are based on win-loss-draw record.
           </>
         )}
@@ -680,18 +745,16 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
               championTitles?: string | null;
             };
             const rosterByTeam: ScoreboardRosterRow[][] = teamData.map((t) => {
-              const entries = (rosters[t.userId] ?? []).slice(0, maxSlots);
+              const entries = rosters[t.userId] ?? [];
               const byWrestler = pointsByOwnerByWrestler[t.userId] ?? {};
-              return entries.map((e, i): ScoreboardRosterRow => {
+              return entries.map((e): ScoreboardRosterRow => {
                 const eventPts = byWrestler[e.wrestler_id] ?? 0;
-                const monthlyPts = beltWeekEndSunday
-                  ? sumMonthlyBeltPointsForStint(
-                      monthlyBeltBySlug,
-                      e.wrestler_id,
-                      wrestlerNames[e.wrestler_id],
-                      beltWeekEndSunday
-                    )
-                  : 0;
+                const monthlyPts = titleHoldPointsForRosterEntry(
+                  titleHold,
+                  t.userId,
+                  e,
+                  wrestlerNames[e.wrestler_id]
+                );
                 const txnLines =
                   selectedWeekStart && beltWeekEndSunday
                     ? matchupRosterTransactionLines(selectedWeekStart, beltWeekEndSunday, e)
@@ -707,10 +770,11 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
                 };
               });
             });
-            while (rosterByTeam.some((r) => r.length < maxSlots)) {
-              rosterByTeam.forEach((r) => {
-                if (r.length < maxSlots)
-                  r.push({
+            const rowCount = Math.max(0, ...rosterByTeam.map((rows) => rows.length));
+            while (rosterByTeam.some((rows) => rows.length < rowCount)) {
+              rosterByTeam.forEach((rows) => {
+                if (rows.length < rowCount)
+                  rows.push({
                     name: "—",
                     points: 0,
                     eventPts: 0,
@@ -800,7 +864,7 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
                   </thead>
                 ) : null}
                 <tbody>
-                  {Array.from({ length: maxSlots }, (_, rowIdx) => (
+                  {Array.from({ length: rowCount }, (_, rowIdx) => (
                     <tr
                       key={rowIdx}
                       style={{
@@ -858,6 +922,7 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
                   <div className="scoreboard-card scoreboard-card--h2h" style={cardShellStyle}>
                     <div className="matchups-scoreboard-h2h-masthead">
                       <MatchupMobileH2hMasthead
+                        centerLabel={matchupCenterLabel}
                         teamA={{
                           userId: teamData[0]!.userId,
                           label: teamData[0]!.label,
@@ -869,6 +934,7 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
                           isWinner: isWinner(teamData[0]!.userId),
                           isBeltHolder: matchupForWeek?.beltHolderUserId === teamData[0]!.userId,
                           seasonTotalPts: seasonPointsByUserId[teamData[0]!.userId] ?? 0,
+                          record: showHeadToHeadRecord ? (recordByUserId[teamData[0]!.userId] ?? { w: 0, l: 0, t: 0 }) : null,
                         }}
                         teamB={{
                           userId: teamData[1]!.userId,
@@ -881,13 +947,14 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
                           isWinner: isWinner(teamData[1]!.userId),
                           isBeltHolder: matchupForWeek?.beltHolderUserId === teamData[1]!.userId,
                           seasonTotalPts: seasonPointsByUserId[teamData[1]!.userId] ?? 0,
+                          record: showHeadToHeadRecord ? (recordByUserId[teamData[1]!.userId] ?? { w: 0, l: 0, t: 0 }) : null,
                         }}
                       />
                     </div>
                     <div className="matchup-h2h-mobile-lineup-only">
                       <MatchupMobileH2hCollapsible
                         matchupKey={`${slug}-${selectedWeekStart}-${idx}`}
-                        maxSlots={maxSlots}
+                        maxSlots={rowCount}
                         rowsLeft={mobileRowsLeft}
                         rowsRight={mobileRowsRight}
                         leagueSlug={slug}

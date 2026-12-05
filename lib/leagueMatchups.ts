@@ -462,6 +462,37 @@ export function leagueUsesOwnerMatchupBonuses(leagueType: string | null | undefi
   return leagueType === "combo" || leagueType === null;
 }
 
+/** Title-hold points are part of the weekly team total for these formats. Lineups must use the same set. */
+export function leagueMatchupIncludesTitleHold(leagueType: string | null | undefined): boolean {
+  return (
+    leagueType === "head_to_head" ||
+    leagueType === "season_overall" ||
+    leagueType === "salary_cap" ||
+    leagueType === "salary_cap_h2h" ||
+    leagueType === "combo" ||
+    leagueType === null
+  );
+}
+
+export type MatchupTitleHoldForWeek = {
+  bySlug: Record<string, number>;
+  /** Snapshot date the team total used. Null when this week has no title-hold credit. */
+  lockYmd: string | null;
+  useBroadcastStart: boolean;
+  broadcastStartMs: number | null;
+  weekly: boolean;
+};
+
+function emptyMatchupTitleHold(): MatchupTitleHoldForWeek {
+  return {
+    bySlug: {},
+    lockYmd: null,
+    useBroadcastStart: false,
+    broadcastStartMs: null,
+    weekly: false,
+  };
+}
+
 export type GetLeagueWeeklyMatchupsOptions = {
   /**
    * When set, only compute this Mon–Sun week (skips other weeks).
@@ -514,14 +545,8 @@ export async function getLeagueWeeklyMatchups(
   const seasonSlug = (league as { season_slug?: string | null }).season_slug ?? null;
   const useOwnerMatchupBonuses = leagueUsesOwnerMatchupBonuses(leagueType);
   const useWeeklyBelt = leagueUsesWeeklyPstBeltHold(seasonSlug, leagueType);
-  /** Title-hold (monthly or weekly RTS) belt points — must run for season_overall too so per-week totals match `getLeagueScoring` / faction scoreboard. Owner matchup bonuses (+15 / Draftastic belt) stay gated by `leagueUsesOwnerMatchupBonuses`. */
-  const includeMonthlyBeltInMatchup =
-    leagueType === "head_to_head" ||
-    leagueType === "season_overall" ||
-    leagueType === "salary_cap" ||
-    leagueType === "salary_cap_h2h" ||
-    leagueType === "combo" ||
-    leagueType === null;
+  /** Title-hold (monthly or weekly) belt points — must run for season_overall too so per-week totals match `getLeagueScoring` / faction scoreboard. Owner matchup bonuses (+15 / Draftastic belt) stay gated by `leagueUsesOwnerMatchupBonuses`. */
+  const includeMonthlyBeltInMatchup = leagueMatchupIncludesTitleHold(leagueType);
 
   let reigns: Array<{
     champion_slug?: string | null;
@@ -895,7 +920,7 @@ export async function getPointsByOwnerForLeagueWeekFromMatchups(
 export async function getMonthlyBeltBySlugForWeek(
   leagueId: string,
   weekStartMonday: string
-): Promise<Record<string, number>> {
+): Promise<MatchupTitleHoldForWeek> {
   const weekEndSunday = getSundayOfWeek(weekStartMonday);
 
   const supabase = await createClient();
@@ -904,12 +929,10 @@ export async function getMonthlyBeltBySlugForWeek(
     .select("id, start_date, end_date, draft_date, league_type, season_slug")
     .eq("id", leagueId)
     .single();
-  if (!league) return {};
+  if (!league) return emptyMatchupTitleHold();
 
   const leagueType = (league as { league_type?: string | null }).league_type ?? null;
-  const include =
-    leagueType === "head_to_head" || leagueType === "combo" || leagueType === null;
-  if (!include) return {};
+  if (!leagueMatchupIncludesTitleHold(leagueType)) return emptyMatchupTitleHold();
 
   const start = getEffectiveLeagueStartDate(
     league as { start_date: string | null; draft_date?: string | null; end_date?: string | null; season_slug?: string | null }
@@ -934,14 +957,14 @@ export async function getMonthlyBeltBySlugForWeek(
       !isPastEndOfDayPst(beltLockInWeek) ||
       shouldSkipJulyMonthEndBeltForRts2026(beltLockInWeek, end)
     ) {
-      return {};
+      return emptyMatchupTitleHold();
     }
   }
 
   const beltEventStatuses = useWeeklyBelt ? EVENT_STATUSES_FOR_WEEK_SCHEDULE : [...EVENT_STATUSES_FOR_SCORING];
-  const beltEventSelect = "id, name, date, matches, status";
+  const beltEventSelect = "id, name, date, broadcast_start_ts, matches, status";
 
-  const [{ data: tableReigns }, { data: eventsInRange }, changesRes] = await Promise.all([
+  const [tableReignsRes, eventsRes, changesRes] = await Promise.all([
     supabase.from("championship_history").select("*"),
     supabase
       .from("events")
@@ -956,6 +979,27 @@ export async function getMonthlyBeltBySlugForWeek(
       .select("championship_type, champion, champion_slug, date")
       .order("date", { ascending: true }),
   ]);
+  const tableReigns = tableReignsRes.data;
+  type BeltEventRow = {
+    id: string;
+    name: string | null;
+    date: string | null;
+    matches?: unknown;
+    status?: string | null;
+    broadcast_start_ts?: string | null;
+  };
+  let eventsInRange = (eventsRes.data ?? null) as BeltEventRow[] | null;
+  if (eventsRes.error && /broadcast_start_ts/i.test(eventsRes.error.message ?? "")) {
+    const retry = await supabase
+      .from("events")
+      .select("id, name, date, matches, status")
+      .in("status", [...beltEventStatuses])
+      .gte("date", BELT_REIGN_INFERENCE_EVENTS_FROM)
+      .lte("date", end)
+      .order("date", { ascending: true })
+      .limit(SCORING_EVENTS_FETCH_LIMIT);
+    eventsInRange = (retry.data ?? null) as BeltEventRow[] | null;
+  }
   const changesRows = changesRes.error ? [] : (changesRes.data ?? []);
   const changesReigns = inferReignsFromChampionshipChanges(changesRows);
   let evForInfer = eventsInRange ?? [];
@@ -965,7 +1009,7 @@ export async function getMonthlyBeltBySlugForWeek(
       return s === "live" || s === "completed";
     });
   }
-  const inferredReigns = inferReignsFromEvents(evForInfer);
+  const inferredReigns = inferReignsFromEvents(evForInfer as Parameters<typeof inferReignsFromEvents>[0]);
   const reigns = mergeReigns(tableReigns ?? [], [...inferredReigns, ...changesReigns]) as Array<{
     champion_slug?: string | null;
     champion_id?: string | null;
@@ -978,7 +1022,9 @@ export async function getMonthlyBeltBySlugForWeek(
     lost_date?: string | null;
     end_date?: string | null;
   }>;
-  if (!reigns.length) return {};
+  if (!reigns.length) return emptyMatchupTitleHold();
+
+  const useBroadcastStart = (eventsInRange ?? []).some((e) => getEventBroadcastStartMs(e) != null);
 
   if (useWeeklyBelt) {
     const firstEligibleWeekEndSunday = firstEligibleWeekEndSundayForLeagueStart(start);
@@ -1003,14 +1049,23 @@ export async function getMonthlyBeltBySlugForWeek(
       (lastBeltWeekEnd && weekEndSunday > lastBeltWeekEnd) ||
       !fantasyWeekBeltScoringUnlocked(evRows, weekStartMonday, weekEndSunday, leagueStartYmd, leagueEndYmd)
     ) {
-      return {};
+      return emptyMatchupTitleHold();
     }
-    return computeWeeklyBeltHoldPointsForWeekEndSunday(
-      reigns,
-      beltLockYmd,
-      firstEligibleWeekEndSunday,
-      weekEndSunday
+    const lockEvent = (eventsInRange ?? []).find(
+      (e) => String((e as { date?: string | null }).date ?? "").slice(0, 10) === beltLockYmd
     );
+    return {
+      bySlug: computeWeeklyBeltHoldPointsForWeekEndSunday(
+        reigns,
+        beltLockYmd,
+        firstEligibleWeekEndSunday,
+        weekEndSunday
+      ),
+      lockYmd: beltLockYmd,
+      useBroadcastStart,
+      broadcastStartMs: lockEvent ? getEventBroadcastStartMs(lockEvent) : null,
+      weekly: true,
+    };
   }
   const monthEndInWeek = getMonthEndInWeek(weekStartMonday, weekEndSunday);
   const seasonEndSnapshot = legacySeasonEndBeltSnapshotYmd(end);
@@ -1021,7 +1076,7 @@ export async function getMonthlyBeltBySlugForWeek(
     seasonEndSnapshot <= weekEndSunday
       ? seasonEndSnapshot
       : null);
-  if (!beltLockYmd) return {};
+  if (!beltLockYmd) return emptyMatchupTitleHold();
   const bySlug = computeEndOfMonthBeltPointsForSingleMonth(
     reigns,
     beltLockYmd,
@@ -1034,7 +1089,13 @@ export async function getMonthlyBeltBySlugForWeek(
       bySlug[slug] = Math.max(bySlug[slug] ?? 0, pts);
     }
   }
-  return bySlug;
+  return {
+    bySlug,
+    lockYmd: beltLockYmd,
+    useBroadcastStart,
+    broadcastStartMs: null,
+    weekly: false,
+  };
 }
 
 /** Total bonus points per owner (weekly win +15 and belt +5/+4) for standings. */

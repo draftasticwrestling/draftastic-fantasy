@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { formatMatchupTotalPts } from "@/lib/formatMatchupTotalPts";
+import type { MatchupWlt } from "@/lib/leagueMatchups";
 import type { LeagueMember } from "@/lib/leagues";
 import { MatchupOwnerAvatarRing } from "./MatchupOwnerHeading";
 
@@ -16,6 +17,8 @@ export type MatchupMobileTeamMasthead = {
   isBeltHolder: boolean;
   /** Cumulative faction points for the league season (same basis as standings). */
   seasonTotalPts: number;
+  /** Season win-loss-tie, same basis as head-to-head standings. Omitted when the league does not use records. */
+  record?: MatchupWlt | null;
 };
 
 export type MatchupMobileRosterRow = {
@@ -33,6 +36,14 @@ function formatPts(n: number): string {
   if (!Number.isFinite(n)) return "0";
   if (Number.isInteger(n)) return String(n);
   return n.toFixed(1);
+}
+
+function recordLabel(rec: MatchupWlt): string {
+  return `${rec.w}-${rec.l}-${rec.t}`;
+}
+
+function recordAria(rec: MatchupWlt): string {
+  return `${rec.w} ${rec.w === 1 ? "win" : "wins"}, ${rec.l} ${rec.l === 1 ? "loss" : "losses"}, ${rec.t} ${rec.t === 1 ? "tie" : "ties"}`;
 }
 
 function MatchupMobileWrestlerThumb({
@@ -62,98 +73,144 @@ function MatchupMobileWrestlerThumb({
   );
 }
 
-/** ESPN-style mobile masthead: teams on the sides, big scores + share bar in the center. */
+/** ESPN-style masthead: avatar outside, weekly score beside it, name under the score, share bar below. */
 export function MatchupMobileH2hMasthead({
   teamA,
   teamB,
+  centerLabel,
 }: {
   teamA: MatchupMobileTeamMasthead;
   teamB: MatchupMobileTeamMasthead;
+  centerLabel?: string | null;
 }) {
   const sum = teamA.total + teamB.total;
   const leftShare = sum > 0 ? Math.round((teamA.total / sum) * 1000) / 10 : 50;
   const rightShare = sum > 0 ? Math.round((teamB.total / sum) * 1000) / 10 : 50;
   const leading = teamA.total > teamB.total ? "a" : teamB.total > teamA.total ? "b" : null;
 
-  const seasonSubline = (t: MatchupMobileTeamMasthead) => (
-    <div className="matchup-mobile-masthead__sub matchup-mobile-masthead__sub--season">
-      <span className="matchup-mobile-masthead__season-num">{formatMatchupTotalPts(t.seasonTotalPts)}</span>
-      <span className="matchup-mobile-masthead__season-lbl">season</span>
-    </div>
-  );
-
-  const teamCol = (t: MatchupMobileTeamMasthead, side: "left" | "right") => (
-    <div className={`matchup-mobile-masthead__team matchup-mobile-masthead__team--${side}`}>
-      <div className="matchup-mobile-masthead__avatar">
-        <MatchupOwnerAvatarRing member={t.member} size={44} />
-      </div>
-      <div className="matchup-mobile-masthead__team-text">
-        <div className="matchup-mobile-masthead__name">{t.label}</div>
-        <div className="matchup-mobile-masthead__badges">
-          {t.isWinner ? <span className="matchup-mobile-masthead__pill matchup-mobile-masthead__pill--win">Winner</span> : null}
-          {t.isBeltHolder && !t.isWinner ? (
-            <span className="matchup-mobile-masthead__pill matchup-mobile-masthead__pill--belt">Belt</span>
-          ) : null}
+  const side = (t: MatchupMobileTeamMasthead, which: "left" | "right") => {
+    const lead = (which === "left" && leading === "a") || (which === "right" && leading === "b");
+    return (
+      <div className={`matchup-mobile-masthead__side matchup-mobile-masthead__side--${which}`}>
+        <div className="matchup-mobile-masthead__avatar">
+          <MatchupOwnerAvatarRing member={t.member} size={52} />
         </div>
-        {seasonSubline(t)}
+        <div className="matchup-mobile-masthead__scoreblock">
+          <div
+            className={
+              lead
+                ? "matchup-mobile-masthead__score matchup-mobile-masthead__score--lead"
+                : "matchup-mobile-masthead__score"
+            }
+          >
+            {formatMatchupTotalPts(t.total)}
+          </div>
+          {t.record ? (
+            <div className="matchup-mobile-masthead__record" aria-label={recordAria(t.record)}>
+              {recordLabel(t.record)}
+            </div>
+          ) : (
+            <div className="matchup-mobile-masthead__record">{formatMatchupTotalPts(t.seasonTotalPts)}</div>
+          )}
+        </div>
+        <div className="matchup-mobile-masthead__name">{t.label}</div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <div className="matchup-mobile-h2h-header">
       <div className="matchup-mobile-masthead">
-        {teamCol(teamA, "left")}
-        <div className="matchup-mobile-masthead__center">
-          <div className="matchup-mobile-masthead__scores">
-            <span
-              className={
-                leading === "a"
-                  ? "matchup-mobile-masthead__score matchup-mobile-masthead__score--lead"
-                  : "matchup-mobile-masthead__score"
-              }
-            >
-              {formatMatchupTotalPts(teamA.total)}
-            </span>
-            <span className="matchup-mobile-masthead__score-sep">—</span>
-            <span
-              className={
-                leading === "b"
-                  ? "matchup-mobile-masthead__score matchup-mobile-masthead__score--lead"
-                  : "matchup-mobile-masthead__score"
-              }
-            >
-              {formatMatchupTotalPts(teamB.total)}
-            </span>
-          </div>
-          <div className="matchup-mobile-masthead__vs">VS</div>
-          <div className="matchup-mobile-masthead__share-label">Score share</div>
-          <div className="matchup-mobile-masthead__share-bar" aria-hidden>
+        {side(teamA, "left")}
+        {side(teamB, "right")}
+        {centerLabel ? <div className="matchup-mobile-masthead__week">{centerLabel}</div> : null}
+        <div className="matchup-mobile-masthead__share">
+          <div className="matchup-mobile-masthead__track" aria-hidden>
             <div
-              className="matchup-mobile-masthead__share-seg matchup-mobile-masthead__share-seg--left"
-              style={{ flex: Math.max(0, teamA.total) || 1 }}
-            />
-            <div
-              className="matchup-mobile-masthead__share-seg matchup-mobile-masthead__share-seg--right"
-              style={{ flex: Math.max(0, teamB.total) || 1 }}
+              className="matchup-mobile-masthead__track-fill matchup-mobile-masthead__track-fill--left"
+              style={{ width: `${leftShare}%` }}
             />
           </div>
-          <div className="matchup-mobile-masthead__share-pct">
-            <span>{leftShare}%</span>
-            <span>{rightShare}%</span>
+          <span className="matchup-mobile-masthead__share-pct">{leftShare}%</span>
+          <span className="matchup-mobile-masthead__share-label">Score share</span>
+          <span className="matchup-mobile-masthead__share-pct">{rightShare}%</span>
+          <div className="matchup-mobile-masthead__track" aria-hidden>
+            <div
+              className="matchup-mobile-masthead__track-fill matchup-mobile-masthead__track-fill--right"
+              style={{ width: `${rightShare}%` }}
+            />
           </div>
         </div>
-        {teamCol(teamB, "right")}
       </div>
     </div>
   );
 }
 
-function slotPointsLine(row: MatchupMobileRosterRow | undefined): string | null {
-  if (!row?.wrestlerId) return null;
-  if (row.points <= 0) return row.monthlyPts > 0 ? `0 + ${row.monthlyPts} belt` : "0";
-  if (row.monthlyPts > 0) return `+${formatPts(row.eventPts)} + ${row.monthlyPts} belt`;
-  return `+${formatPts(row.points)}`;
+const MATCHUP_TITLE_SHORT: Record<string, string> = {
+  "Undisputed WWE Championship": "Undisputed WWE",
+  "WWE Women's Championship": "WWE Women's",
+  "World Heavyweight Championship": "World Heavyweight",
+  "Women's World Championship": "Women's World",
+  "Women's IC Championship": "Women's IC",
+  "Men's IC Championship": "Men's IC",
+  "Women's US Championship": "Women's US",
+  "Men's US Championship": "Men's US",
+  "Raw Tag Team Championship": "Raw Tag",
+  "SmackDown Tag Team Championship": "SmackDown Tag",
+  "Women's Tag Team Championship": "Women's Tag",
+  "NXT Women's North American Championship": "NXT Women's NA",
+  "NXT North American Championship": "NXT NA",
+  "NXT Women's Speed Championship": "NXT Women's Speed",
+  "NXT Men's Speed Championship": "NXT Men's Speed",
+  "NXT Tag Team Championship": "NXT Tag",
+  "NXT Women's Championship": "NXT Women's",
+  "NXT Championship": "NXT",
+};
+
+function shortChampionshipLine(line: string): string {
+  return line
+    .split(",")
+    .map((part) => {
+      const trimmed = part.trim();
+      const suffix = trimmed.match(/\s*\((interim|inactive)\)\s*$/i);
+      const base = suffix?.index != null ? trimmed.slice(0, suffix.index).trim() : trimmed;
+      const short = MATCHUP_TITLE_SHORT[base] ?? base.replace(/\s+Championship$/i, "");
+      return suffix ? `${short} ${suffix[0].trim()}` : short;
+    })
+    .filter(Boolean)
+    .join(", ");
+}
+
+function formatBeltPts(n: number): string {
+  if (!Number.isFinite(n)) return "0";
+  const rounded = Math.round(n * 100) / 100;
+  return String(rounded);
+}
+
+function SlotPoints({ row }: { row: MatchupMobileRosterRow | undefined }) {
+  if (!row?.wrestlerId) return <>—</>;
+  const belt = row.monthlyPts;
+  const event = row.eventPts;
+  return (
+    <>
+      <span className="matchup-mobile-slot-pts__event">{event > 0 ? `+${formatPts(event)}` : "0"}</span>
+      {belt > 0 ? <span className="matchup-mobile-slot-pts__belt">+{formatBeltPts(belt)} belt</span> : null}
+    </>
+  );
+}
+
+function SlotName({ row, leagueSlug }: { row: MatchupMobileRosterRow | undefined; leagueSlug: string }) {
+  if (!row?.wrestlerId) {
+    return <span className="matchup-mobile-slot-name matchup-mobile-slot-name--empty">—</span>;
+  }
+  return (
+    <Link
+      href={`/wrestlers/${encodeURIComponent(row.wrestlerId)}?league=${encodeURIComponent(leagueSlug)}`}
+      className="app-link matchup-mobile-slot-name"
+    >
+      {row.name}
+    </Link>
+  );
 }
 
 /** Per-slot row: left wrestler | slot pill | right wrestler (mirrored like fantasy matchup apps). */
@@ -176,84 +233,80 @@ export function MatchupMobileH2hLineup({
         const left = rowsLeft[i];
         const right = rowsRight[i];
         const slot = i + 1;
+        const showNote = Boolean(left?.txnLines?.length || right?.txnLines?.length);
+        const showTitle = Boolean(left?.championTitles?.trim() || right?.championTitles?.trim());
+        const rowClass = [
+          "matchup-mobile-slot-row",
+          showTitle ? "matchup-mobile-slot-row--titled" : "",
+          showNote ? "matchup-mobile-slot-row--noted" : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
         return (
-          <div key={slot} className="matchup-mobile-slot-row">
-            <div className="matchup-mobile-slot-side matchup-mobile-slot-side--left">
+          <div key={slot} className={rowClass}>
+            <div className="matchup-mobile-slot-photo matchup-mobile-slot-photo--left">
               <MatchupMobileWrestlerThumb
                 imageUrl={left?.wrestlerId ? wrestlerMeta[left.wrestlerId]?.image_url : undefined}
                 name={left?.name ?? "—"}
               />
-              <div className="matchup-mobile-slot-body">
-                {left?.wrestlerId ? (
-                  <Link
-                    href={`/wrestlers/${encodeURIComponent(left.wrestlerId)}?league=${encodeURIComponent(leagueSlug)}`}
-                    className="app-link matchup-mobile-slot-name"
-                  >
-                    {left.name}
-                  </Link>
-                ) : (
-                  <span className="matchup-mobile-slot-name matchup-mobile-slot-name--empty">—</span>
-                )}
-                {left?.championTitles ? (
-                  <div className="matchup-mobile-slot-champion-titles">{left.championTitles}</div>
-                ) : null}
-                {left?.wrestlerId && wrestlerMeta[left.wrestlerId]?.brand ? (
-                  <div className="matchup-mobile-slot-brand">{wrestlerMeta[left.wrestlerId]!.brand}</div>
-                ) : null}
-                <div className="matchup-mobile-slot-pts">
-                  {slotPointsLine(left) ?? "—"}
-                </div>
-                {left?.txnLines?.length ? (
-                  <div className="matchup-mobile-slot-txn">
-                    {left.txnLines.map((line, li) => (
-                      <span key={li}>{line}</span>
-                    ))}
-                  </div>
-                ) : null}
-              </div>
             </div>
+            <div className="matchup-mobile-slot-name-wrap matchup-mobile-slot-name-wrap--left">
+              <SlotName row={left} leagueSlug={leagueSlug} />
+            </div>
+            <div className="matchup-mobile-slot-brand-line matchup-mobile-slot-brand-line--left">
+              {left?.wrestlerId ? wrestlerMeta[left.wrestlerId]?.brand?.trim() || "\u00a0" : "\u00a0"}
+            </div>
+            {showTitle ? (
+              <div
+                className="matchup-mobile-slot-title matchup-mobile-slot-title--left"
+                title={left?.championTitles?.trim() || undefined}
+              >
+                {left?.championTitles?.trim() ? shortChampionshipLine(left.championTitles) : "\u00a0"}
+              </div>
+            ) : null}
+            <div className="matchup-mobile-slot-pts matchup-mobile-slot-pts--left">
+              <SlotPoints row={left} />
+            </div>
+            {showNote ? (
+              <div className="matchup-mobile-slot-txn matchup-mobile-slot-txn--left">
+                {left?.txnLines?.map((line, li) => (
+                  <span key={li}>{line}</span>
+                ))}
+              </div>
+            ) : null}
             <div className="matchup-mobile-slot-hub">
               <span className="matchup-mobile-slot-pill">{slot}</span>
-              <span className="matchup-mobile-slot-chev" aria-hidden>
-                ▼
-              </span>
             </div>
-            <div className="matchup-mobile-slot-side matchup-mobile-slot-side--right">
-              <div className="matchup-mobile-slot-body matchup-mobile-slot-body--right">
-                {right?.wrestlerId ? (
-                  <Link
-                    href={`/wrestlers/${encodeURIComponent(right.wrestlerId)}?league=${encodeURIComponent(leagueSlug)}`}
-                    className="app-link matchup-mobile-slot-name"
-                  >
-                    {right.name}
-                  </Link>
-                ) : (
-                  <span className="matchup-mobile-slot-name matchup-mobile-slot-name--empty">—</span>
-                )}
-                {right?.championTitles ? (
-                  <div className="matchup-mobile-slot-champion-titles matchup-mobile-slot-champion-titles--right">
-                    {right.championTitles}
-                  </div>
-                ) : null}
-                {right?.wrestlerId && wrestlerMeta[right.wrestlerId]?.brand ? (
-                  <div className="matchup-mobile-slot-brand">{wrestlerMeta[right.wrestlerId]!.brand}</div>
-                ) : null}
-                <div className="matchup-mobile-slot-pts">
-                  {slotPointsLine(right) ?? "—"}
-                </div>
-                {right?.txnLines?.length ? (
-                  <div className="matchup-mobile-slot-txn">
-                    {right.txnLines.map((line, li) => (
-                      <span key={li}>{line}</span>
-                    ))}
-                  </div>
-                ) : null}
+            <div className="matchup-mobile-slot-name-wrap matchup-mobile-slot-name-wrap--right">
+              <SlotName row={right} leagueSlug={leagueSlug} />
+            </div>
+            <div className="matchup-mobile-slot-brand-line matchup-mobile-slot-brand-line--right">
+              {right?.wrestlerId ? wrestlerMeta[right.wrestlerId]?.brand?.trim() || "\u00a0" : "\u00a0"}
+            </div>
+            {showTitle ? (
+              <div
+                className="matchup-mobile-slot-title matchup-mobile-slot-title--right"
+                title={right?.championTitles?.trim() || undefined}
+              >
+                {right?.championTitles?.trim() ? shortChampionshipLine(right.championTitles) : "\u00a0"}
               </div>
+            ) : null}
+            <div className="matchup-mobile-slot-photo matchup-mobile-slot-photo--right">
               <MatchupMobileWrestlerThumb
                 imageUrl={right?.wrestlerId ? wrestlerMeta[right.wrestlerId]?.image_url : undefined}
                 name={right?.name ?? "—"}
               />
             </div>
+            <div className="matchup-mobile-slot-pts matchup-mobile-slot-pts--right">
+              <SlotPoints row={right} />
+            </div>
+            {showNote ? (
+              <div className="matchup-mobile-slot-txn matchup-mobile-slot-txn--right">
+                {right?.txnLines?.map((line, li) => (
+                  <span key={li}>{line}</span>
+                ))}
+              </div>
+            ) : null}
           </div>
         );
       })}
