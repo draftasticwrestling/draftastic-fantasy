@@ -15,9 +15,17 @@ import {
   buildEventSeoTitle,
   formatBroadcastDateTime,
   formatEventHeaderDateLong,
+  getEventShowType,
 } from "@/lib/boxscore/eventShowHeader";
 import { buildWrestlerMap } from "@/lib/boxscore/normalizeWrestlerForCard";
-import { buildEventResultsJsonLd, plainEventResultLines } from "@/lib/event-results/resultsSummary";
+import {
+  buildEventResultsJsonLd,
+  eventCardPerformerNames,
+  eventSchemaDateRange,
+  plainEventResultLines,
+} from "@/lib/event-results/resultsSummary";
+import { getEventLogoUrl } from "@/lib/howItWorksImages";
+import { classifyEventType } from "@/lib/scoring/parsers/eventClassifier.js";
 import { buildEventResultsSlug, getEventForResultsRoute, normalizeEventDateForUrl } from "@/lib/event-results/eventResultsRoute";
 import { EVENT_STATUSES_FOR_SCORING } from "@/lib/eventsScoring";
 import { isWrestlerWinner } from "@/lib/event-results/winnerUtils";
@@ -204,13 +212,23 @@ export default async function EventResultsPage({
   const description = buildEventHeaderMetaDescription(event);
   const resultLines = plainEventResultLines(event.matches, slugToName);
   const canonical = absoluteUrl(`/event-results/${canonicalSlug}`);
+  const schemaDates = eventSchemaDateRange({
+    dateYmd: normalizeEventDateForUrl(event.date),
+    broadcastStart: evExtras.broadcast_start_ts ?? null,
+    show: getEventShowType(event),
+  });
+  const logoPath = getEventLogoUrl(classifyEventType(event.name ?? "", event.id ?? ""));
+  const imageUrls = [...new Set([...(logoPath ? [absoluteUrl(logoPath)] : []), absoluteUrl(SEO_DEFAULT_OG_IMAGE_PATH)])];
   const jsonLd = buildEventResultsJsonLd({
     queryTitle,
     description,
     canonicalUrl: canonical,
-    isoDate: normalizeEventDateForUrl(event.date),
+    isoDate: schemaDates.startDate,
+    endDate: schemaDates.endDate,
     location: event.location?.trim() || null,
     resultLines,
+    performerNames: eventCardPerformerNames(event.matches, slugToName),
+    imageUrls,
     homeUrl: absoluteUrl("/"),
     resultsIndexUrl: absoluteUrl("/event-results"),
   });

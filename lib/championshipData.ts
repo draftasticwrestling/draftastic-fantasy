@@ -7,16 +7,138 @@ import {
   mergeReigns,
   REIGN_EFFECTIVE_START,
 } from "@/lib/scoring/endOfMonthBeltPoints.js";
-import { normalizeWrestlerName } from "@/lib/scoring/parsers/participantParser.js";
+import { normalizeWrestlerName, parseWinnersAndLosers } from "@/lib/scoring/parsers/participantParser.js";
 import { normalizeChampionshipHistoryRow } from "@/lib/championshipHistoryNormalize";
+import { getPwbsChampionshipPage, getPwbsReignGroupKey } from "@/lib/pwbsChampionshipSlug.js";
+import { isChampionshipRetiredAsOf } from "@/lib/retiredChampionships.js";
 import {
   buildTitleHistoryByChampionshipSlug,
+  canonicalChampionshipSlugFromId,
   enrichTitleHistoryItems,
   type ChampionshipReignRow,
   type TitleHistoryBucket,
 } from "@/lib/championshipTitleHistory";
 
 const LEAGUE_START_DATE = "2025-05-02";
+
+type InferredReign = {
+  champion?: string;
+  title?: string;
+  won_date?: string;
+  lost_date?: string | null;
+};
+
+type ReignMatch = {
+  title?: string | null;
+  titleOutcome?: string | null;
+  result?: string | null;
+  participants?: string | null;
+};
+
+type ReignEvent = {
+  name?: string | null;
+  date?: string | null;
+  matches?: ReignMatch[] | null;
+};
+
+/**
+ * Retired titles (the Speed championships) were stored as a current-champion snapshot,
+ * so championship_history is missing the earlier reigns. Those changes are on the event
+ * cards. Use that lineage for retired titles only; active titles stay on championship_history
+ * so a defense is not turned into a title change.
+ */
+function personLabel(
+  raw: string,
+  wrestlerBySlug: Map<string, WrestlerMini>,
+  wrestlerByNameKey: Map<string, WrestlerMini>
+): string {
+  const key = normalizeWrestlerName(raw);
+  const named = (key && wrestlerBySlug.get(key)?.name) || wrestlerByNameKey.get(key)?.name;
+  const trimmed = named?.trim();
+  if (trimmed) return trimmed;
+  return raw.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function retiredTitleReignsFromEvents(
+  events: ReignEvent[],
+  inferredReigns: InferredReign[],
+  wrestlerBySlug: Map<string, WrestlerMini>,
+  wrestlerByNameKey: Map<string, WrestlerMini>
+): ChampionshipReignRow[] {
+  const eventNameByStart = new Map<string, string>();
+  const beatenOnStart = new Map<string, { name: string; slug: string }>();
+  for (const event of events) {
+    const date = (event.date ?? "").slice(0, 10);
+    const name = (event.name ?? "").trim();
+    if (!date) continue;
+    for (const match of event.matches ?? []) {
+      const title = (match?.title ?? "").trim();
+      if (!title) continue;
+      const slug = getPwbsReignGroupKey(title);
+      if (!slug || !isChampionshipRetiredAsOf(slug)) continue;
+      const key = `${slug}|${date}`;
+      if (name && !eventNameByStart.has(key)) eventNameByStart.set(key, name);
+      const outcome = (match.titleOutcome ?? "").trim().toLowerCase();
+      if (outcome !== "new champion" || beatenOnStart.has(key)) continue;
+      const { losers } = parseWinnersAndLosers(match.result || "", match.participants || "");
+      const loser = losers.map((n) => n.trim()).filter(Boolean)[0];
+      if (!loser) continue;
+      beatenOnStart.set(key, {
+        name: personLabel(loser, wrestlerBySlug, wrestlerByNameKey),
+        slug: normalizeWrestlerName(loser),
+      });
+    }
+  }
+
+  const rows: ChampionshipReignRow[] = [];
+  for (const reign of inferredReigns) {
+    const title = (reign.title ?? "").trim();
+    const page = getPwbsChampionshipPage(title);
+    const slug = page?.slug || getPwbsReignGroupKey(title);
+    if (!slug || !isChampionshipRetiredAsOf(slug)) continue;
+    const won = (reign.won_date ?? "").slice(0, 10);
+    if (!won) continue;
+    const lost = reign.lost_date ? String(reign.lost_date).slice(0, 10) : null;
+    const champion = (reign.champion ?? "").trim();
+    if (!champion) continue;
+    const slugKey = normalizeWrestlerName(champion);
+    rows.push({
+      championship_id: slug,
+      champion,
+      champion_name: champion,
+      champion_slug: slugKey || null,
+      title: page?.displayTitle ?? title,
+      title_name: page?.displayTitle ?? title,
+      won_date: won,
+      date_won: won,
+      start_date: won,
+      lost_date: lost,
+      date_lost: lost,
+      end_date: lost,
+      event_name: eventNameByStart.get(`${slug}|${won}`) ?? null,
+    } as ChampionshipReignRow);
+  }
+
+  const firstWonBySlug = new Map<string, string>();
+  for (const row of rows) {
+    const slug = (row.championship_id ?? "").trim();
+    const won = (row.won_date ?? "").slice(0, 10);
+    if (!slug || !won) continue;
+    const prev = firstWonBySlug.get(slug);
+    if (!prev || won < prev) firstWonBySlug.set(slug, won);
+  }
+  for (const row of rows) {
+    const slug = (row.championship_id ?? "").trim();
+    const won = (row.won_date ?? "").slice(0, 10);
+    if (!slug || firstWonBySlug.get(slug) !== won) continue;
+    const beaten = beatenOnStart.get(`${slug}|${won}`);
+    if (!beaten) continue;
+    const withBeaten = row as ChampionshipReignRow & { defeated?: string | null; defeated_slug?: string | null };
+    withBeaten.defeated = beaten.name;
+    withBeaten.defeated_slug = beaten.slug || null;
+  }
+  return rows;
+}
 
 function titleHistoryBySlugFromReigns(
   source: ChampionshipReignRow[],
@@ -130,8 +252,28 @@ export const getChampionshipHistoryDataset = cache(async (): Promise<Championshi
     if (w.name) wrestlerByNameKey.set(normalizeWrestlerName(w.name), item);
   }
 
+  const retiredFromEvents = retiredTitleReignsFromEvents(
+    (eventsForReignInference ?? []) as ReignEvent[],
+    inferredReigns as InferredReign[],
+    wrestlerBySlug,
+    wrestlerByNameKey
+  );
+  const replacedSlugs = new Set(
+    retiredFromEvents.map((r) => (r.championship_id ?? "").trim()).filter(Boolean)
+  );
+  const tableForHistory = tableReigns.filter((r) => {
+    const fromId = canonicalChampionshipSlugFromId((r.championship_id ?? "").trim());
+    const fromTitle = getPwbsReignGroupKey((r.title ?? r.title_name ?? "").trim());
+    const slug = fromId || fromTitle;
+    return !slug || !replacedSlugs.has(slug);
+  });
+  const historySource =
+    tableForHistory.length > 0 || retiredFromEvents.length > 0
+      ? [...tableForHistory, ...retiredFromEvents]
+      : reigns;
+
   const historyBuckets = titleHistoryBySlugFromReigns(
-    tableReigns.length > 0 ? tableReigns : reigns,
+    historySource,
     wrestlerBySlug,
     wrestlerByNameKey
   );

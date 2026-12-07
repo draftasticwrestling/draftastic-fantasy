@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import { cache } from "react";
 import {
   autolinkWrestlersInMarkdown,
   getCachedWrestlerAutolinkEntries,
 } from "@/lib/articleWrestlerAutolink";
-import { getPublishedArticleBySlug } from "@/lib/articles";
+import { articleSlugWithoutCounterSuffix, getPublishedArticleBySlug, type ArticleRow } from "@/lib/articles";
 import { createClient } from "@/lib/supabase/server";
 import { ArticleMarkdown } from "@/app/components/articles/ArticleMarkdown";
 import { ArticleSeriesFooter } from "@/app/components/articles/ArticleSeriesFooter";
@@ -12,14 +13,24 @@ import { ArticleViewAnalytics } from "@/app/components/articles/ArticleViewAnaly
 
 export const revalidate = 120;
 
+const loadPublishedArticle = cache(async (slug: string): Promise<ArticleRow> => {
+  const article = await getPublishedArticleBySlug(slug);
+  if (article) return article;
+  const base = articleSlugWithoutCounterSuffix(slug);
+  if (base) {
+    const canonical = await getPublishedArticleBySlug(base);
+    if (canonical) permanentRedirect(`/news/${encodeURIComponent(canonical.slug)}`);
+  }
+  notFound();
+});
+
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const article = await getPublishedArticleBySlug(slug);
-  if (!article) return { title: "Article — Draftastic" };
+  const article = await loadPublishedArticle(slug);
   return {
     title: `${article.title} — Draftastic`,
     description: article.excerpt ?? article.title,
@@ -44,8 +55,7 @@ export default async function NewsArticlePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const article = await getPublishedArticleBySlug(slug);
-  if (!article) notFound();
+  const article = await loadPublishedArticle(slug);
 
   const autolinkEntries = await getCachedWrestlerAutolinkEntries();
   const bodyMarkdown = autolinkWrestlersInMarkdown(article.body || "", autolinkEntries);

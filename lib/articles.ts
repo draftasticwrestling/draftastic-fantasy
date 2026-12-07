@@ -127,3 +127,15 @@ export function slugifyTitle(title: string): string {
 export function isValidArticleSlug(slug: string): boolean {
   return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) && slug.length <= 96;
 }
+
+/**
+ * Old links append a short counter (`-0`, `-1`, `-6`) onto a real article slug.
+ * Returns the slug with that counter removed, or null when there is nothing to strip.
+ * Callers must still confirm the shorter slug is a published article before redirecting.
+ */
+export function articleSlugWithoutCounterSuffix(slug: string): string | null {
+  const match = slug.match(/^(.*)-(\d{1,2})$/);
+  const base = match?.[1]?.trim() ?? "";
+  if (!base || base === slug) return null;
+  return base;
+}

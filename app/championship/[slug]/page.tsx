@@ -1,12 +1,15 @@
 import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { getChampionshipHistoryDataset } from "@/lib/championshipData";
-import { titleToChampionshipSlug } from "@/lib/championshipPathSlug";
 import { getPwbsDisplayTitleForSlug } from "@/lib/pwbsChampionshipSlug.js";
 import { displayChampionshipDate, reignLengthDays } from "@/lib/championshipTitleHistory";
 import { getBeltImageUrlForTitle } from "@/lib/championshipBeltOverlay";
-import { isChampionshipRetiredAsOf, getChampionshipRetirementYmd } from "@/lib/retiredChampionships.js";
+import {
+  isChampionshipRetiredAsOf,
+  getChampionshipRetirementYmd,
+  getRetiredChampionshipEntry,
+} from "@/lib/retiredChampionships.js";
 import { buildCurrentChampionDisplay } from "@/lib/championshipCurrentReigns";
 import { reignKindLabel } from "@/lib/championshipReignKind";
 import styles from "../ChampionshipPages.module.css";
@@ -21,30 +24,44 @@ export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
   const data = await getChampionshipHistoryDataset();
   const bucket = data.titleHistoryBySlug.get(slug);
+  const retiredEntry = getRetiredChampionshipEntry(slug);
   const title =
-    bucket?.displayTitle ?? getPwbsDisplayTitleForSlug(slug) ?? titleToChampionshipSlug(slug);
-  if (!bucket?.items.length) {
+    bucket?.displayTitle ??
+    getPwbsDisplayTitleForSlug(slug) ??
+    retiredEntry?.displayNames?.[0] ??
+    null;
+  if (!title) {
     return { title: "Championship — Draftastic Fantasy" };
   }
   return {
     title: `${title} — Championship history — Draftastic Fantasy`,
     description: `Title history and current champion for the ${title}. Data from Pro Wrestling Boxscore.`,
     alternates: {
-      canonical: `/championship/${encodeURIComponent(slug)}`,
+      canonical: `/championship/${encodeURIComponent(retiredEntry?.id && retiredEntry.id !== slug ? retiredEntry.id : slug)}`,
     },
   };
 }
 
 export default async function ChampionshipDetailPage({ params }: Props) {
   const { slug } = await params;
+  const retiredAlias = getRetiredChampionshipEntry(slug);
+  if (retiredAlias && retiredAlias.id !== slug) {
+    permanentRedirect(`/championship/${encodeURIComponent(retiredAlias.id)}`);
+  }
+
   const data = await getChampionshipHistoryDataset();
   const bucket = data.titleHistoryBySlug.get(slug);
-  if (!bucket?.items.length) notFound();
+  const knownTitle =
+    bucket?.displayTitle ??
+    getPwbsDisplayTitleForSlug(slug) ??
+    retiredAlias?.displayNames?.[0] ??
+    null;
+  if (!knownTitle) notFound();
 
-  const title = bucket.displayTitle;
+  const title = knownTitle;
   const retired = isChampionshipRetiredAsOf(slug) || isChampionshipRetiredAsOf(title);
   const retiredAtYmd = getChampionshipRetirementYmd(slug) ?? getChampionshipRetirementYmd(title);
-  const items = [...bucket.items]
+  const items = [...(bucket?.items ?? [])]
     .map((h) => {
       if (h.lostDate != null && String(h.lostDate).trim() !== "") return h;
       if (!retiredAtYmd) return h;
@@ -52,7 +69,6 @@ export default async function ChampionshipDetailPage({ params }: Props) {
       return { ...h, lostDate: retiredAtYmd };
     })
     .sort((a, b) => b.wonDate.localeCompare(a.wonDate));
-  if (items.length === 0) notFound();
 
   const openItems = items.filter((h) => h.lostDate == null || String(h.lostDate).trim() === "");
   const display = retired
@@ -194,7 +210,13 @@ export default async function ChampionshipDetailPage({ params }: Props) {
       </article>
 
       <h2 className={styles.sectionTitle}>Title history</h2>
-      <p className={styles.sectionCaption}>Most recent champion at top; chronological order by date won.</p>
+      <p className={styles.sectionCaption}>
+        {rowsNewestFirst.length === 0
+          ? retired
+            ? "This title is retired. No reigns are on file."
+            : "No reigns are on file."
+          : "Most recent champion at top; chronological order by date won."}
+      </p>
       <div className={styles.tableWrap}>
         <table className={styles.table}>
           <thead>
@@ -209,6 +231,13 @@ export default async function ChampionshipDetailPage({ params }: Props) {
             </tr>
           </thead>
           <tbody>
+            {rowsNewestFirst.length === 0 ? (
+              <tr>
+                <td colSpan={7} className={styles.muted}>
+                  —
+                </td>
+              </tr>
+            ) : null}
             {rowsNewestFirst.map((h) => {
               const profileSlug = data.wrestlerBySlug.has(h.championSlug) ? h.championSlug : null;
               const defeatedSlug =
