@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerAuth } from "@/lib/supabase/serverAuth";
 import { getAdminClient } from "@/lib/supabase/admin";
+import { recordCrawlerHit, trafficContextFromRequest } from "@/lib/engagementTraffic";
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/i;
 
@@ -31,9 +32,20 @@ export async function POST(request: Request) {
 
   const { supabase, user } = await getServerAuth();
   const admin = getAdminClient();
+  const traffic = trafficContextFromRequest(request);
+  if (traffic.crawler) {
+    await recordCrawlerHit(traffic.country);
+    return NextResponse.json({ ok: true });
+  }
 
   const path = `/news/${slug}`;
   const occurredAt = new Date().toISOString();
+  const sharedMeta = {
+    article_slug: slug,
+    visitor_key: visitorKey,
+    country: traffic.country,
+    signed_in: Boolean(user),
+  };
 
   if (event === "view") {
     const row = {
@@ -42,7 +54,7 @@ export async function POST(request: Request) {
       league_id: null as string | null,
       season_slug: null as string | null,
       path,
-      metadata: { article_slug: slug, visitor_key: visitorKey },
+      metadata: sharedMeta,
       occurred_at: occurredAt,
     };
     if (user) {
@@ -65,7 +77,7 @@ export async function POST(request: Request) {
     league_id: null as string | null,
     season_slug: null as string | null,
     path,
-    metadata: { article_slug: slug, visitor_key: visitorKey, dwell_seconds: dwellSeconds },
+    metadata: { ...sharedMeta, dwell_seconds: dwellSeconds },
     occurred_at: occurredAt,
   };
   if (user) {

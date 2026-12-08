@@ -7,6 +7,7 @@ import EventListBar from "./EventListBar";
 import Nav from "./Nav";
 import PageLayout from "./PageLayout";
 import LoginNudges from "./LoginNudges";
+import { getOrCreateVisitorKey } from "@/lib/client/visitorKey";
 import type { RecentEvent } from "@/lib/eventsRecent";
 
 type RootShellProps = {
@@ -32,7 +33,7 @@ export default function RootShell({ children, recentEvents }: RootShellProps) {
       headers: { "Content-Type": "application/json" },
       credentials: "same-origin",
       keepalive: true,
-      body: JSON.stringify({ path: pathname, newSession }),
+      body: JSON.stringify({ path: pathname, newSession, visitorKey: getOrCreateVisitorKey() }),
     }).catch(() => {});
 
     const utcDay = new Date().toISOString().slice(0, 10);

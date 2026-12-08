@@ -20,6 +20,7 @@ export type EventResultsPageRow = {
 };
 
 const CANONICAL_SLUG_RE = /^(raw|smackdown|nxt|ple|main-event)-(\d{4}-\d{2}-\d{2})$/;
+const DATED_SLUG_RE = /^(.*)-(\d{4}-\d{2}-\d{2})$/;
 
 /** Normalize stored date to YYYY-MM-DD for URLs (matches boxscore-style slugs). */
 export function normalizeEventDateForUrl(dateStr: string | null | undefined): string | null {
@@ -36,9 +37,20 @@ export function normalizeEventDateForUrl(dateStr: string | null | undefined): st
   return `${y}-${mo}-${day}`;
 }
 
+/** Stable URL piece from an event name. Apostrophes drop out so "Night's" stays one word. */
+export function slugifyEventResultsName(name: string | null | undefined): string {
+  return (name ?? "")
+    .toLowerCase()
+    .replace(/[\u2018\u2019\u201B\u2032']/g, "")
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
 /**
- * SEO path segment: raw|smackdown|ple plus ISO date, e.g. smackdown-2026-03-27.
- * Falls back to DB id when date is missing.
+ * SEO path segment. Weekly shows stay `raw|smackdown|nxt|main-event` plus the date.
+ * Premium events use the show name plus the date, because two PLEs can share a night
+ * (Wrestlepalooza and NXT TLC are both 2026-12-12). Falls back to the DB id when the date is missing.
  */
 export function buildEventResultsSlug(event: {
   name?: string | null;
@@ -51,6 +63,10 @@ export function buildEventResultsSlug(event: {
     return id || "event";
   }
   const show = getEventShowType(event);
+  if (show === "ple") {
+    const nameSlug = slugifyEventResultsName(event.name);
+    if (nameSlug) return `${nameSlug}-${datePart}`;
+  }
   return `${show}-${datePart}`;
 }
 
@@ -90,8 +106,30 @@ function pickResolvedEvent(
   if (candidates.length === 0) return null;
   if (candidates.length === 1) return candidates[0];
   const exact = candidates.find((e) => buildEventResultsSlug(e) === decodedParam);
-  if (exact) return exact;
-  return [...candidates].sort((a, b) => a.id.localeCompare(b.id))[0];
+  return exact ?? null;
+}
+
+/**
+ * Pick the event a results URL refers to among rows already loaded for that calendar day.
+ * `ple-YYYY-MM-DD` still opens the only premium event that night. When two share the date,
+ * only the named slug (`wrestlepalooza-2026-12-12`) matches.
+ */
+export function matchEventResultsRows(
+  sameDay: EventResultsPageRow[],
+  param: string
+): EventResultsPageRow | null {
+  const decoded = decodeURIComponent(param.trim()).toLowerCase();
+  const dated = decoded.match(DATED_SLUG_RE);
+  if (!dated) return null;
+
+  const showParsed = parseEventResultsSlugParam(decoded);
+  if (showParsed) {
+    const candidates = sameDay.filter((e) => getEventShowType(e) === showParsed.show);
+    return pickResolvedEvent(candidates, decoded);
+  }
+
+  const named = sameDay.filter((e) => buildEventResultsSlug(e) === decoded);
+  return named.length === 1 ? named[0] : null;
 }
 
 /**
@@ -110,16 +148,15 @@ export const getEventForResultsRoute = cache(async (param: string): Promise<Even
   if (byId) return byId as unknown as EventResultsPageRow;
 
   const parsed = parseEventResultsSlugParam(decoded);
-  if (!parsed) return null;
+  const dated = decoded.toLowerCase().match(DATED_SLUG_RE);
+  if (!parsed && !dated) return null;
 
-  /** Same calendar day + show (raw/smackdown/ple) — include upcoming/live so hub links work before results post. */
+  /** Same calendar day — include upcoming/live so hub links work before results post. */
   const { data: rows } = await supabase
     .from("events")
     .select(EVENT_RESULTS_PAGE_SELECT)
-    .eq("date", parsed.date);
+    .eq("date", parsed?.date ?? dated?.[2]);
 
-  const candidates = (rows ?? []).filter((e) => getEventShowType(e) === parsed.show) as EventResultsPageRow[];
-
-  return pickResolvedEvent(candidates, decoded.toLowerCase());
+  return matchEventResultsRows((rows ?? []) as EventResultsPageRow[], decoded);
 });
 

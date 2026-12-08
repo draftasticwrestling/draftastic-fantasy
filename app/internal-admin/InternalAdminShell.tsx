@@ -71,11 +71,6 @@ const NAV = [
     label: "Articles",
     match: (p: string) => p.startsWith("/internal-admin/articles"),
   },
-  {
-    href: "/internal-admin/draft-testing",
-    label: "Draft testing",
-    match: (p: string) => p.startsWith("/internal-admin/draft-testing"),
-  },
 ] as const;
 
 export function InternalAdminShell({ children }: { children: React.ReactNode }) {

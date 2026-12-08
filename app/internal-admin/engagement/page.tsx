@@ -27,6 +27,8 @@ import {
   type ActivityAudience,
   type SeasonMemberActivity,
 } from "@/lib/internalAdmin/engagementUserActivity";
+import { getVisitorComparison } from "@/lib/internalAdmin/engagementAudience";
+import { VisitorComparison } from "./VisitorComparison";
 
 export const metadata = {
   title: "Engagement — Site admin",
@@ -239,6 +241,7 @@ export default async function InternalAdminEngagementPage({
   const userTable = !allTime && season ? await getEngagementAdminUserTableRows(season) : null;
   const periodSnapshot = snapshot?.periods[period] ?? null;
   const periodBounds = snapshot ? engagementPeriodBounds(period, allTime ? null : snapshot.seasonCalendar) : {};
+  const visitorComparison = snapshot ? await getVisitorComparison(admin, periodBounds) : null;
   const lookbackDays = allTime ? null : (userTable?.lookbackDays ?? 120);
   const now = snapshot ? new Date(snapshot.computedAt) : new Date();
 
@@ -507,6 +510,8 @@ export default async function InternalAdminEngagementPage({
               This season starts {snapshot.seasonCalendar.startYmd}. Activity recorded before that date still counts.
             </p>
           ) : null}
+
+          {visitorComparison ? <VisitorComparison report={visitorComparison} /> : null}
 
           <div
             style={{

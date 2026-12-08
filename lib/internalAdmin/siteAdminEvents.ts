@@ -6,7 +6,7 @@ import {
   EVENT_RESULTS_PAGE_SELECT,
   type EventResultsPageRow,
   parseEventResultsSlugParam,
-  buildEventResultsSlug,
+  matchEventResultsRows,
   normalizeEventDateForUrl,
 } from "@/lib/event-results/eventResultsRoute";
 import { escapeIlikePattern } from "@/lib/internalAdmin/escapeIlike";
@@ -50,15 +50,7 @@ export type SiteAdminSearchEventsResult = {
   show: SiteAdminEventShowFilter;
 };
 
-function pickResolvedEvent(candidates: EventResultsPageRow[], decodedParam: string): EventResultsPageRow | null {
-  if (candidates.length === 0) return null;
-  if (candidates.length === 1) return candidates[0];
-  const exact = candidates.find((e) => buildEventResultsSlug(e) === decodedParam);
-  if (exact) return exact;
-  return [...candidates].sort((a, b) => a.id.localeCompare(b.id))[0];
-}
-
-/** Resolve an event by DB id or canonical results slug (raw|smackdown|ple-YYYY-MM-DD). */
+/** Resolve an event by DB id, weekly slug, or premium-event name slug. */
 export async function siteAdminGetEventByParam(
   admin: SupabaseClient,
   param: string
@@ -74,13 +66,15 @@ export async function siteAdminGetEventByParam(
   if (byId) return byId as unknown as EventResultsPageRow;
 
   const parsed = parseEventResultsSlugParam(decoded);
-  if (!parsed) return null;
+  const dated = decoded.toLowerCase().match(/^(.*)-(\d{4}-\d{2}-\d{2})$/);
+  if (!parsed && !dated) return null;
 
-  const { data: rows } = await admin.from("events").select(EVENT_RESULTS_PAGE_SELECT).eq("date", parsed.date);
+  const { data: rows } = await admin
+    .from("events")
+    .select(EVENT_RESULTS_PAGE_SELECT)
+    .eq("date", parsed?.date ?? dated?.[2]);
 
-  const candidates = (rows ?? []).filter((e) => getEventShowType(e) === parsed.show) as EventResultsPageRow[];
-
-  return pickResolvedEvent(candidates, decoded.toLowerCase());
+  return matchEventResultsRows((rows ?? []) as EventResultsPageRow[], decoded);
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

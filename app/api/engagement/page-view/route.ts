@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { getServerAuth } from "@/lib/supabase/serverAuth";
 import { recordEngagementEvent } from "@/lib/engagementEvents";
+import {
+  pageAreaForPath,
+  recordCrawlerHit,
+  sanitizeVisitorKey,
+  trafficContextFromRequest,
+} from "@/lib/engagementTraffic";
 
 function normalizePath(value: unknown): string {
   const raw = typeof value === "string" ? value.trim() : "";
@@ -15,26 +21,49 @@ function normalizePath(value: unknown): string {
   return raw.startsWith("/") ? raw : `/${raw}`;
 }
 
-/** Pathname only; no query. */
-function classifyContentViews(path: string): { eventResults: boolean } {
-  const p = path.split("?")[0]?.replace(/\/+$/, "") || "/";
-  const eventResults = p === "/event-results" || p.startsWith("/event-results/");
-  return { eventResults };
-}
-
 export async function POST(request: Request) {
   const { supabase, user } = await getServerAuth();
-  if (!user) return NextResponse.json({ ok: true });
-
   const body = (await request.json().catch(() => ({}))) as {
     path?: string;
     newSession?: boolean;
+    visitorKey?: string;
   };
   const path = normalizePath(body.path);
+  const traffic = trafficContextFromRequest(request);
+  if (traffic.crawler) {
+    await recordCrawlerHit(traffic.country);
+    return NextResponse.json({ ok: true });
+  }
+
+  const visitorKey = sanitizeVisitorKey(body.visitorKey);
+  const area = pageAreaForPath(path);
+  const metadata = {
+    visitor_key: visitorKey,
+    country: traffic.country,
+    signed_in: Boolean(user),
+    area,
+  };
+
+  if (!user) {
+    await recordEngagementEvent({
+      eventName: "page.visit",
+      userId: null,
+      path,
+      metadata,
+    });
+    if (area === "results") {
+      await recordEngagementEvent({
+        eventName: "page.event_results_view",
+        userId: null,
+        path,
+        metadata,
+      });
+    }
+    return NextResponse.json({ ok: true });
+  }
 
   let leagueId: string | null = null;
   let seasonSlug: string | null = null;
-
   const leagueMatch = path.match(/^\/leagues\/([^/]+)/);
   if (leagueMatch?.[1]) {
     const slug = decodeURIComponent(leagueMatch[1]);
@@ -53,16 +82,15 @@ export async function POST(request: Request) {
     leagueId,
     seasonSlug,
     path,
+    metadata,
   });
 
-  const { eventResults } = classifyContentViews(path);
-  if (eventResults) {
+  if (area === "results") {
     await recordEngagementEvent({
       eventName: "page.event_results_view",
       userId: user.id,
-      leagueId: null,
-      seasonSlug: null,
       path,
+      metadata,
     });
   }
 
@@ -73,6 +101,7 @@ export async function POST(request: Request) {
       leagueId,
       seasonSlug,
       path,
+      metadata,
     });
   }
 

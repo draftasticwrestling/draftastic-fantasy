@@ -2,21 +2,9 @@
 
 import { useEffect, useRef } from "react";
 
-const VISITOR_KEY = "draftastic_analytics_visitor_v1";
-const VIEW_DEBOUNCE_KEY = "draftastic_article_view_debounce";
+import { getOrCreateVisitorKey } from "@/lib/client/visitorKey";
 
-function getOrCreateVisitorKey(): string {
-  try {
-    let k = window.localStorage.getItem(VISITOR_KEY)?.trim();
-    if (!k) {
-      k = crypto.randomUUID();
-      window.localStorage.setItem(VISITOR_KEY, k);
-    }
-    return k;
-  } catch {
-    return crypto.randomUUID();
-  }
-}
+const VIEW_DEBOUNCE_KEY = "draftastic_article_view_debounce";
 
 function shouldSkipDuplicateView(slug: string): boolean {
   try {

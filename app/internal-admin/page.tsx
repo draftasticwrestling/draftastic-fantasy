@@ -116,12 +116,6 @@ export default function InternalAdminHomePage() {
             <span className={styles.cardDesc}>Draft, publish, and edit Markdown posts for /news.</span>
           </Link>
         </li>
-        <li>
-          <Link href="/internal-admin/draft-testing" className={styles.cardLink}>
-            <span className={styles.cardTitle}>Draft testing</span>
-            <span className={styles.cardDesc}>Legacy draft flow experiments.</span>
-          </Link>
-        </li>
       </ul>
     </div>
   );

@@ -21,8 +21,8 @@ export type EngagementEventName =
   | "session.logged_in_start";
 
 type Payload = {
-  eventName: EngagementEventName;
-  userId: string;
+  eventName: EngagementEventName | "page.visit";
+  userId?: string | null;
   leagueId?: string | null;
   seasonSlug?: string | null;
   path?: string | null;
@@ -44,13 +44,14 @@ async function seasonSlugForLeague(
 export async function recordEngagementEvent(payload: Payload): Promise<void> {
   try {
     const admin = getAdminClient();
+    if (!payload.userId && !admin) return;
     const db = admin ?? (await createClient());
     const seasonSlug =
       payload.seasonSlug ?? (payload.leagueId ? await seasonSlugForLeague(db, payload.leagueId) : null);
 
     await db.from("engagement_events").insert({
       event_name: payload.eventName,
-      user_id: payload.userId,
+      user_id: payload.userId ?? null,
       league_id: payload.leagueId ?? null,
       season_slug: seasonSlug,
       path: payload.path ?? null,
