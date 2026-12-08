@@ -80,8 +80,10 @@ function retiredTitleReignsFromEvents(
       if (name && !eventNameByStart.has(key)) eventNameByStart.set(key, name);
       const outcome = (match.titleOutcome ?? "").trim().toLowerCase();
       if (outcome !== "new champion" || beatenOnStart.has(key)) continue;
-      const { losers } = parseWinnersAndLosers(match.result || "", match.participants || "");
-      const loser = losers.map((n) => n.trim()).filter(Boolean)[0];
+      const { losers } = parseWinnersAndLosers(match.result || "", match.participants || "") as {
+        losers?: string[];
+      };
+      const loser = (losers ?? []).map((n) => n.trim()).filter(Boolean)[0];
       if (!loser) continue;
       beatenOnStart.set(key, {
         name: personLabel(loser, wrestlerBySlug, wrestlerByNameKey),
