@@ -30,6 +30,8 @@ export type MatchupMobileRosterRow = {
   monthlyPts: number;
   txnLines: string[];
   championTitles?: string | null;
+  /** M/D when this wrestler was released during the selected week. */
+  releasedLabel?: string | null;
 };
 
 function formatPts(n: number): string {
@@ -203,13 +205,35 @@ function SlotName({ row, leagueSlug }: { row: MatchupMobileRosterRow | undefined
   if (!row?.wrestlerId) {
     return <span className="matchup-mobile-slot-name matchup-mobile-slot-name--empty">—</span>;
   }
+  const released = Boolean(row.releasedLabel);
   return (
     <Link
       href={`/wrestlers/${encodeURIComponent(row.wrestlerId)}?league=${encodeURIComponent(leagueSlug)}`}
-      className="app-link matchup-mobile-slot-name"
+      className={released ? "app-link matchup-mobile-slot-name matchup-mobile-slot-name--released" : "app-link matchup-mobile-slot-name"}
     >
       {row.name}
     </Link>
+  );
+}
+
+function DroppedRule({ align }: { align: "left" | "right" }) {
+  return (
+    <div className={`matchup-dropped-rule matchup-dropped-rule--${align}`} role="separator">
+      <span>Dropped</span>
+    </div>
+  );
+}
+
+function ReleaseMark({ label }: { label: string | null | undefined }) {
+  const text = label?.trim();
+  if (!text) return null;
+  return (
+    <span
+      className="matchup-release-mark"
+      title={`Released ${text}. Points shown are only from shows while they were on this roster.`}
+    >
+      R {text}
+    </span>
   );
 }
 
@@ -235,16 +259,27 @@ export function MatchupMobileH2hLineup({
         const slot = i + 1;
         const showNote = Boolean(left?.txnLines?.length || right?.txnLines?.length);
         const showTitle = Boolean(left?.championTitles?.trim() || right?.championTitles?.trim());
+        const leftDropStart = Boolean(left?.releasedLabel) && !rowsLeft[i - 1]?.releasedLabel;
+        const rightDropStart = Boolean(right?.releasedLabel) && !rowsRight[i - 1]?.releasedLabel;
         const rowClass = [
           "matchup-mobile-slot-row",
           showTitle ? "matchup-mobile-slot-row--titled" : "",
           showNote ? "matchup-mobile-slot-row--noted" : "",
+          leftDropStart || rightDropStart ? "matchup-mobile-slot-row--drop-start" : "",
         ]
           .filter(Boolean)
           .join(" ");
         return (
           <div key={slot} className={rowClass}>
-            <div className="matchup-mobile-slot-photo matchup-mobile-slot-photo--left">
+            {leftDropStart ? <DroppedRule align="left" /> : null}
+            {rightDropStart ? <DroppedRule align="right" /> : null}
+            <div
+              className={
+                left?.releasedLabel
+                  ? "matchup-mobile-slot-photo matchup-mobile-slot-photo--left matchup-mobile-slot-photo--released"
+                  : "matchup-mobile-slot-photo matchup-mobile-slot-photo--left"
+              }
+            >
               <MatchupMobileWrestlerThumb
                 imageUrl={left?.wrestlerId ? wrestlerMeta[left.wrestlerId]?.image_url : undefined}
                 name={left?.name ?? "—"}
@@ -252,6 +287,7 @@ export function MatchupMobileH2hLineup({
             </div>
             <div className="matchup-mobile-slot-name-wrap matchup-mobile-slot-name-wrap--left">
               <SlotName row={left} leagueSlug={leagueSlug} />
+              <ReleaseMark label={left?.releasedLabel} />
             </div>
             <div className="matchup-mobile-slot-brand-line matchup-mobile-slot-brand-line--left">
               {left?.wrestlerId ? wrestlerMeta[left.wrestlerId]?.brand?.trim() || "\u00a0" : "\u00a0"}
@@ -279,6 +315,7 @@ export function MatchupMobileH2hLineup({
             </div>
             <div className="matchup-mobile-slot-name-wrap matchup-mobile-slot-name-wrap--right">
               <SlotName row={right} leagueSlug={leagueSlug} />
+              <ReleaseMark label={right?.releasedLabel} />
             </div>
             <div className="matchup-mobile-slot-brand-line matchup-mobile-slot-brand-line--right">
               {right?.wrestlerId ? wrestlerMeta[right.wrestlerId]?.brand?.trim() || "\u00a0" : "\u00a0"}
@@ -291,7 +328,13 @@ export function MatchupMobileH2hLineup({
                 {right?.championTitles?.trim() ? shortChampionshipLine(right.championTitles) : "\u00a0"}
               </div>
             ) : null}
-            <div className="matchup-mobile-slot-photo matchup-mobile-slot-photo--right">
+            <div
+              className={
+                right?.releasedLabel
+                  ? "matchup-mobile-slot-photo matchup-mobile-slot-photo--right matchup-mobile-slot-photo--released"
+                  : "matchup-mobile-slot-photo matchup-mobile-slot-photo--right"
+              }
+            >
               <MatchupMobileWrestlerThumb
                 imageUrl={right?.wrestlerId ? wrestlerMeta[right.wrestlerId]?.image_url : undefined}
                 name={right?.name ?? "—"}

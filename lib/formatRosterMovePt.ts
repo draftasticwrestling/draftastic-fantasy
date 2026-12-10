@@ -60,13 +60,23 @@ export function matchupRosterTransactionLines(
       lines.push(`Added ${when}`);
     }
   }
-  if (
-    relYmd &&
-    /^\d{4}-\d{2}-\d{2}$/.test(relYmd) &&
-    relYmd >= weekStartMonday &&
-    relYmd <= weekEndSunday
-  ) {
+  if (matchupReleasedThisWeekLabel(weekStartMonday, weekEndSunday, entry)) {
     lines.push(`Dropped ${formatRosterMoveDateTimePt(entry.released_at_ts, relYmd)}`);
   }
   return lines;
+}
+
+/** Short release date (M/D) when the wrestler left the roster during this Monday–Sunday week. */
+export function matchupReleasedThisWeekLabel(
+  weekStartMonday: string,
+  weekEndSunday: string,
+  entry: { released_at?: string | null }
+): string | null {
+  const relYmd = entry.released_at ? entry.released_at.slice(0, 10) : null;
+  if (!relYmd || !/^\d{4}-\d{2}-\d{2}$/.test(relYmd)) return null;
+  if (relYmd < weekStartMonday || relYmd > weekEndSunday) return null;
+  const month = Number(relYmd.slice(5, 7));
+  const day = Number(relYmd.slice(8, 10));
+  if (!month || !day) return null;
+  return `${month}/${day}`;
 }

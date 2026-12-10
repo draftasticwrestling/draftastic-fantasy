@@ -40,7 +40,7 @@ import {
 } from "@/lib/scoring/rosterStintEventWindow";
 import { formatMatchupTotalPts } from "@/lib/formatMatchupTotalPts";
 import { factionDisplayName } from "@/lib/factionName";
-import { matchupRosterTransactionLines } from "@/lib/formatRosterMovePt";
+import { matchupReleasedThisWeekLabel, matchupRosterTransactionLines } from "@/lib/formatRosterMovePt";
 import { sortMatchupRosterRowsByWeekPointsDesc } from "@/lib/sortMatchupRosterRowsByWeekPoints";
 import { MatchupOwnerAvatarRing } from "./MatchupOwnerHeading";
 import { MatchupMobileH2hMasthead, type MatchupMobileRosterRow } from "./MatchupMobileH2h";
@@ -77,6 +77,8 @@ type ScoreboardRosterRowLike = {
   monthlyPts: number;
   txnLines: string[];
   championTitles?: string | null;
+  /** M/D when this wrestler was released during the selected week. */
+  releasedLabel?: string | null;
 };
 
 function titleHoldPointsForRosterEntry(
@@ -121,6 +123,7 @@ function scoreboardRowsToMobileLineup(rows: ScoreboardRosterRowLike[]): MatchupM
     monthlyPts: r.monthlyPts,
     txnLines: r.txnLines,
     championTitles: r.championTitles ?? null,
+    releasedLabel: r.releasedLabel ?? null,
   }));
 }
 
@@ -220,6 +223,7 @@ function RosterCell({
   borderLeft,
   leagueSlug,
   align,
+  droppedGroupStart = false,
 }: {
   row?:
     | {
@@ -230,12 +234,15 @@ function RosterCell({
         wrestlerId?: string;
         txnLines?: string[];
         championTitles?: string | null;
+        releasedLabel?: string | null;
       }
     | undefined;
   borderLeft?: boolean;
   leagueSlug?: string;
   /** Left: name left, points right (toward center). Right: points left, name right. */
   align: "left" | "right";
+  /** First wrestler in this column who was released during the week. */
+  droppedGroupStart?: boolean;
 }) {
   const name = row?.name ?? "—";
   const wrestlerId = row?.wrestlerId;
@@ -243,6 +250,10 @@ function RosterCell({
   const monthlyPts = row?.monthlyPts ?? 0;
   const eventPts = row?.eventPts ?? (pts - monthlyPts);
   const txnLines = row?.txnLines ?? [];
+  const releasedLabel = row?.releasedLabel?.trim() || null;
+  const releaseTitle = releasedLabel
+    ? `Released ${releasedLabel}. Points shown are only from shows while they were on this roster.`
+    : undefined;
   const ptsDisplay =
     wrestlerId != null && wrestlerId !== ""
       ? pts > 0
@@ -255,7 +266,11 @@ function RosterCell({
     <Link
       href={`/wrestlers/${encodeURIComponent(wrestlerId)}?league=${encodeURIComponent(leagueSlug)}`}
       className="app-link matchups-roster-name"
-      style={{ whiteSpace: "nowrap", fontWeight: 500 }}
+      style={{
+        whiteSpace: "nowrap",
+        fontWeight: 500,
+        color: releasedLabel ? "var(--color-text-muted)" : undefined,
+      }}
     >
       {name}
     </Link>
@@ -264,10 +279,31 @@ function RosterCell({
       {name}
     </span>
   );
+  const releaseMark = releasedLabel ? (
+    <span className="matchup-release-mark" title={releaseTitle}>
+      R {releasedLabel}
+    </span>
+  ) : null;
 
   const nameBlock = (
     <div style={{ minWidth: 0, textAlign: align === "right" ? "right" : "left" }}>
-      <div>{nameNode}</div>
+      {droppedGroupStart ? (
+        <div className="matchup-dropped-rule" role="separator">
+          <span>Dropped</span>
+        </div>
+      ) : null}
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "baseline",
+          gap: "4px 6px",
+          justifyContent: align === "right" ? "flex-end" : "flex-start",
+        }}
+      >
+        {nameNode}
+        {releaseMark}
+      </div>
       {row?.championTitles ? (
         <div
           className="matchups-roster-champion-titles"
@@ -743,6 +779,8 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
               monthlyPts: number;
               txnLines: string[];
               championTitles?: string | null;
+              releasedLabel?: string | null;
+              releasedThisWeek?: boolean;
             };
             const rosterByTeam: ScoreboardRosterRow[][] = teamData.map((t) => {
               const entries = rosters[t.userId] ?? [];
@@ -755,6 +793,10 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
                   e,
                   wrestlerNames[e.wrestler_id]
                 );
+                const releasedLabel =
+                  selectedWeekStart && beltWeekEndSunday
+                    ? matchupReleasedThisWeekLabel(selectedWeekStart, beltWeekEndSunday, e)
+                    : null;
                 const txnLines =
                   selectedWeekStart && beltWeekEndSunday
                     ? matchupRosterTransactionLines(selectedWeekStart, beltWeekEndSunday, e)
@@ -767,6 +809,8 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
                   monthlyPts,
                   txnLines,
                   championTitles: championTitleByWrestlerId[e.wrestler_id] ?? null,
+                  releasedLabel,
+                  releasedThisWeek: Boolean(releasedLabel),
                 };
               });
             });
@@ -781,6 +825,7 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
                     monthlyPts: 0,
                     txnLines: [],
                     championTitles: null,
+                    releasedLabel: null,
                   });
               });
             }
@@ -880,13 +925,25 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
                       </td>
                       {mu.type === "h2h" ? (
                         <>
-                          <RosterCell row={rosterByTeamSorted[0]?.[rowIdx]} borderLeft leagueSlug={slug} align="left" />
+                          <RosterCell
+                            row={rosterByTeamSorted[0]?.[rowIdx]}
+                            borderLeft
+                            leagueSlug={slug}
+                            align="left"
+                            droppedGroupStart={Boolean(rosterByTeamSorted[0]?.[rowIdx]?.releasedLabel) && !rosterByTeamSorted[0]?.[rowIdx - 1]?.releasedLabel}
+                          />
                           <td
                             className="matchups-vs-cell"
                             aria-hidden
                             style={{ borderLeft: "1px solid var(--color-border)", borderRight: "1px solid var(--color-border)" }}
                           />
-                          <RosterCell row={rosterByTeamSorted[1]?.[rowIdx]} borderLeft leagueSlug={slug} align="right" />
+                          <RosterCell
+                            row={rosterByTeamSorted[1]?.[rowIdx]}
+                            borderLeft
+                            leagueSlug={slug}
+                            align="right"
+                            droppedGroupStart={Boolean(rosterByTeamSorted[1]?.[rowIdx]?.releasedLabel) && !rosterByTeamSorted[1]?.[rowIdx - 1]?.releasedLabel}
+                          />
                         </>
                       ) : (
                         teamData.map((t, colIdx) => (
@@ -896,6 +953,10 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
                             borderLeft
                             leagueSlug={slug}
                             align={colIdx === teamData.length - 1 ? "right" : "left"}
+                            droppedGroupStart={
+                              Boolean(rosterByTeamSorted[colIdx]?.[rowIdx]?.releasedLabel) &&
+                              !rosterByTeamSorted[colIdx]?.[rowIdx - 1]?.releasedLabel
+                            }
                           />
                         ))
                       )}

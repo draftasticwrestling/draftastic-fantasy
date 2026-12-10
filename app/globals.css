@@ -4811,6 +4811,64 @@ button.wrestler-card-add {
     "noteL noteL hub noteR noteR";
 }
 
+.matchup-mobile-slot-row--drop-start {
+  grid-template-areas:
+    "ruleL ruleL hub ruleR ruleR"
+    "photoL nameL hub nameR photoR"
+    "brandL brandL hub brandR brandR"
+    "ptsL ptsL hub ptsR ptsR";
+}
+
+.matchup-mobile-slot-row--titled.matchup-mobile-slot-row--drop-start {
+  grid-template-areas:
+    "ruleL ruleL hub ruleR ruleR"
+    "photoL nameL hub nameR photoR"
+    "brandL brandL hub brandR brandR"
+    "titleL titleL hub titleR titleR"
+    "ptsL ptsL hub ptsR ptsR";
+}
+
+.matchup-mobile-slot-row--noted.matchup-mobile-slot-row--drop-start {
+  grid-template-areas:
+    "ruleL ruleL hub ruleR ruleR"
+    "photoL nameL hub nameR photoR"
+    "brandL brandL hub brandR brandR"
+    "ptsL ptsL hub ptsR ptsR"
+    "noteL noteL hub noteR noteR";
+}
+
+.matchup-mobile-slot-row--titled.matchup-mobile-slot-row--noted.matchup-mobile-slot-row--drop-start {
+  grid-template-areas:
+    "ruleL ruleL hub ruleR ruleR"
+    "photoL nameL hub nameR photoR"
+    "brandL brandL hub brandR brandR"
+    "titleL titleL hub titleR titleR"
+    "ptsL ptsL hub ptsR ptsR"
+    "noteL noteL hub noteR noteR";
+}
+
+.matchup-dropped-rule {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.matchup-dropped-rule::before,
+.matchup-dropped-rule::after {
+  content: "";
+  flex: 1 1 auto;
+  border-top: 1px dotted currentColor;
+}
+
+.matchup-dropped-rule--left { grid-area: ruleL; }
+.matchup-dropped-rule--right { grid-area: ruleR; }
+
 .matchup-mobile-slot-row:nth-child(even) {
   background: #f8f9fa;
 }
@@ -4918,15 +4976,32 @@ button.wrestler-card-add {
   white-space: nowrap;
 }
 
+.matchup-release-mark {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--color-red);
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+}
+
+a.matchup-mobile-slot-name--released,
+.matchup-mobile-slot-name--released {
+  color: var(--color-text-muted);
+}
+
+.matchup-mobile-slot-photo--released .matchup-mobile-wrestler-thumb__img,
+.matchup-mobile-slot-photo--released .matchup-mobile-wrestler-thumb__ph {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+
 .matchup-mobile-slot-txn {
   margin-top: 3px;
   font-size: 10px;
   line-height: 1.35;
   color: var(--color-text-muted);
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
 }
 
 .matchup-mobile-slot-txn span {
