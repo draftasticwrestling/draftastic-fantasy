@@ -7,7 +7,7 @@ import { articleFeedThumbnailUrl } from "@/lib/articleFirstImage";
 import {
   fetchHubRecentCompleted,
   fetchHubTodayPrimaryEvent,
-  fetchHubUpcomingSpotlight,
+  fetchHubUpcomingSpotlights,
 } from "@/lib/home/hubHomeEvents";
 import {
   getCivilYmdInEt,
@@ -156,7 +156,7 @@ export default async function HubLatestHeadlinesSection({
       supabase.from("wrestlers").select("id, name, image_url"),
       listPublishedArticles(articleLimit),
     ]);
-    const upcoming = await fetchHubUpcomingSpotlight(supabase, todayPrimary?.id ?? null);
+    const upcomingEvents = await fetchHubUpcomingSpotlights(supabase, todayPrimary?.id ?? null);
     const completedRows = await fetchHubRecentCompleted(
       supabase,
       LATEST_COMPLETED_EVENTS,
@@ -181,10 +181,9 @@ export default async function HubLatestHeadlinesSection({
       !live &&
       todayPrimary.date === etToday &&
       hubLatestIsInShowcasePinWindow(todayPrimary, nowMs);
-    const upcomingInWindow =
-      upcoming != null ? hubLatestIsInShowcasePinWindow(upcoming, nowMs) : false;
+    const upcomingInWindow = upcomingEvents.some((event) => hubLatestIsInShowcasePinWindow(event, nowMs));
 
-    const hasUpcoming = Boolean(upcoming);
+    const hasUpcoming = upcomingEvents.length > 0;
     const hasCompleted = Boolean(completedEvent);
     const hasArticles = latestArticles.length > 0;
     const hubSurfaceAnyEventCard =
@@ -202,7 +201,7 @@ export default async function HubLatestHeadlinesSection({
         />
       ) : null;
 
-    const upcomingCard = upcoming ? (
+    const upcomingCards = upcomingEvents.map((upcoming) => (
       <HubLatestEventPreview
         key={upcoming.id}
         event={upcoming}
@@ -210,7 +209,7 @@ export default async function HubLatestHeadlinesSection({
         variant="upcoming"
         whenLabel={upcoming.whenLabel}
       />
-    ) : null;
+    ));
 
     const completedCardFor = (event: (typeof completedRows)[number]) => (
       <HubLatestEventPreview
@@ -231,31 +230,31 @@ export default async function HubLatestHeadlinesSection({
       fullFeedNodes.push(completedCardFor(pinnedCompleted));
     } else if (todayInShowcaseWindow && todayEventCard) {
       fullFeedNodes.push(todayEventCard);
-    } else if (upcomingInWindow && upcomingCard) {
-      fullFeedNodes.push(upcomingCard);
+    } else if (upcomingInWindow && upcomingCards.length > 0) {
+      fullFeedNodes.push(...upcomingCards);
     }
 
     const todayNotInPrimary =
       Boolean(todayEventCard) && !(live || todayInShowcaseWindow);
-    const upcomingNotInPrimary = Boolean(upcomingCard) && !upcomingInWindow;
+    const upcomingNotInPrimary = upcomingCards.length > 0 && !upcomingInWindow;
 
     if (articlesMayLeadFeed) {
       if (latestArticles[0]) fullFeedNodes.push(hubArticleCardEl(latestArticles[0]));
       if (todayNotInPrimary && todayEventCard) fullFeedNodes.push(todayEventCard);
-      if (upcomingNotInPrimary && upcomingCard) fullFeedNodes.push(upcomingCard);
+      if (upcomingNotInPrimary) fullFeedNodes.push(...upcomingCards);
       if (latestArticles[1]) fullFeedNodes.push(hubArticleCardEl(latestArticles[1]));
       for (const card of completedCardsInFeed) fullFeedNodes.push(card);
       for (const article of latestArticles.slice(2)) fullFeedNodes.push(hubArticleCardEl(article));
     } else {
       // Stale articles: keep them in the feed, but put results / upcoming above so they aren't top-two.
       if (todayNotInPrimary && todayEventCard) fullFeedNodes.push(todayEventCard);
-      if (upcomingNotInPrimary && upcomingCard) fullFeedNodes.push(upcomingCard);
+      if (upcomingNotInPrimary) fullFeedNodes.push(...upcomingCards);
       for (const card of completedCardsInFeed) fullFeedNodes.push(card);
       for (const a of latestArticles) fullFeedNodes.push(hubArticleCardEl(a));
     }
     feedNodes = wrapHubFeedItemsForMobileOrder(fullFeedNodes);
 
-    if (hasCompleted === false && hasUpcoming && upcoming && !hasArticles && !todayPrimary && !live && !completedPin) {
+    if (hasCompleted === false && hasUpcoming && !hasArticles && !todayPrimary && !live && !completedPin) {
       latestBlockExtras = (
         <p className="hub-muted" style={{ marginTop: 16 }}>
           No completed events to show yet — check back after the show.

@@ -19,8 +19,9 @@ type Props = {
 };
 
 /**
- * Events that score in a Road to WrestleMania window: Wrestlepalooza, Saturday Night's Main Event,
- * Elimination Chamber, Royal Rumble, WrestleMania, Raw, SmackDown, and WWE Main Event.
+ * Events that score in a Road to WrestleMania window: Wrestlepalooza, Worlds Collide,
+ * Saturday Night's Main Event, Elimination Chamber, Royal Rumble, WrestleMania, Raw, SmackDown,
+ * and WWE Main Event.
  */
 export function HowItWorksRoadToWrestleManiaEvents({
   wrestlemaniaWhen,
@@ -31,8 +32,9 @@ export function HowItWorksRoadToWrestleManiaEvents({
       <section style={{ marginBottom: 40 }}>
         <h2 className={styles.sectionTitle}>Premium live events in this season</h2>
         <p style={{ marginBottom: 16, color: "#555" }}>
-          This window includes two <strong>minor PLEs</strong> (Wrestlepalooza on Dec 12, and Saturday Night&apos;s
-          Main Event), one <strong>medium PLE</strong> (Elimination Chamber), and two <strong>major PLEs</strong>{" "}
+          This window includes three <strong>minor PLEs</strong> (Wrestlepalooza on Dec 12, Worlds Collide:
+          Doomsday on Dec 15, and Saturday Night&apos;s Main Event), one <strong>medium PLE</strong> (Elimination
+          Chamber), and two <strong>major PLEs</strong>{" "}
           (Royal Rumble on Feb 6, and WrestleMania, {wrestlemaniaWhen}). {championshipNote} Saturday Night&apos;s Main
           Event and Elimination Chamber do not have announced dates yet. They use the structures below.
         </p>
@@ -131,6 +133,27 @@ export function HowItWorksRoadToWrestleManiaEvents({
                 eventKey="wrestlepalooza"
                 placeholderText="Wrestlepalooza"
                 className={styles.eventCardLogoTall}
+              />
+              {MINOR_PLE_BASE_POINTS.map(([action, pts], i) => (
+                <div key={i} className={styles.pointRow}>
+                  <span>{action}</span>
+                  <span className={styles.pointRowPoints}>{pts}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <h3 style={{ fontSize: "1.15rem", marginBottom: 12, marginTop: 24 }}>
+          Minor PLE — Worlds Collide: Doomsday (Dec 15)
+        </h3>
+        <div className={styles.pleDarkBox}>
+          <div className={styles.majorPleSingle}>
+            <div className={styles.eventCard}>
+              <HowItWorksEventLogo
+                eventKey="worlds-collide"
+                placeholderText="Worlds Collide"
+                className={styles.eventCardLogo}
               />
               {MINOR_PLE_BASE_POINTS.map(([action, pts], i) => (
                 <div key={i} className={styles.pointRow}>

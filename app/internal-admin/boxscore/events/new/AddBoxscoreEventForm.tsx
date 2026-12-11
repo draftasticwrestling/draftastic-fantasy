@@ -169,7 +169,7 @@ export function AddBoxscoreEventForm({
           ))}
         </select>
         <p style={helperStyle}>
-          RAW, SmackDown, NXT weekly, and NXT premium events (Stand and Deliver, Deadline, etc.). Add labels in{" "}
+          RAW, SmackDown, NXT weekly, NXT premium events, and AAA shows such as Worlds Collide. Add labels in{" "}
           <Link href="/internal-admin/boxscore/options" className="app-link">
             Boxscore dropdown options
           </Link>

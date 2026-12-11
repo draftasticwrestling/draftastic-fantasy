@@ -34,6 +34,7 @@ export type EventLogoKey =
   | "smackdown"
   | "nxt"
   | "aaa"
+  | "worlds-collide"
   | "wrestlemania"
   | "summerslam"
   | "survivor-series"
@@ -102,6 +103,7 @@ export const EVENT_LOGO_URLS: Partial<Record<EventLogoKey, string>> = {
   smackdown: `${EVENT_LOGOS_BASE}/Smackdown.png`,
   nxt: `${EVENT_LOGOS_BASE}/NXT.png`,
   aaa: `${EVENT_LOGOS_BASE}/AAA.png`,
+  "worlds-collide": `${EVENT_LOGOS_BASE}/AAA-worlds-collide.png`,
   wrestlemania: `${EVENT_LOGOS_BASE}/WrestleMania-White.png`,
   summerslam: `${EVENT_LOGOS_BASE}/Summer-Slam.png`,
   "survivor-series": `${EVENT_LOGOS_BASE}/Survivor-Series.png`,
@@ -159,6 +161,8 @@ export function eventTypeToLogoKey(eventType: string): EventLogoKey | null {
   if (t === "clash-in-italy") return "clash-in-italy";
   if (t === "clash-in-paris") return "clash-in-paris";
   if (t === "wrestlepalooza") return "wrestlepalooza";
+  if (t === "aaa") return "aaa";
+  if (t === "worlds-collide") return "worlds-collide";
   if (t === "nxt-battleground") return "nxt-battleground";
   if (t === "nxt-deadline") return "nxt-deadline";
   if (t === "nxt-gold-rush") return "nxt-gold-rush";

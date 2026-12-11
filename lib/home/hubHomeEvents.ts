@@ -4,6 +4,9 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { getEventShowType } from "@/lib/boxscore/eventShowHeader";
+import { classifyEventType, isNxtBrandEventType } from "@/lib/scoring/parsers/eventClassifier.js";
+
 export type HubPreviewEventRow = {
   id: string;
   name: string | null;
@@ -53,56 +56,57 @@ function notExcluded(id: string | undefined, excludeEventId: string | null | und
 }
 
 /**
- * Single next upcoming event for home “The latest”: not completed, not live.
- * Prefers today (ET), then tomorrow, then earliest future date with status still “upcoming”.
+ * Main-roster premium events lead a shared night. NXT premium events follow them,
+ * then weekly television. Name is only a tiebreaker inside the same group.
+ */
+function compareUpcomingFeedPriority(a: HubPreviewEventRow, b: HubPreviewEventRow): number {
+  const rank = upcomingFeedRank(a) - upcomingFeedRank(b);
+  if (rank !== 0) return rank;
+  return (a.name || "").localeCompare(b.name || "");
+}
+
+function upcomingFeedRank(event: HubPreviewEventRow): number {
+  const show = getEventShowType(event);
+  const nxt = isNxtBrandEventType(classifyEventType(event.name ?? "", event.id ?? ""));
+  if (show === "ple" && !nxt) return 0;
+  if (show === "ple") return 1;
+  if (show === "raw" || show === "smackdown") return 2;
+  return 3;
+}
+
+/**
+ * Upcoming cards for home “The latest”: every non-completed show on the next date,
+ * so two premium events on the same night both appear. Main-roster PLEs come first.
  * Includes events with no matches yet (card shows “No matches announced yet” in UI).
  * @param excludeEventId — e.g. the live / “today’s show” card so the same event is not shown twice.
  */
-export async function fetchHubUpcomingSpotlight(
+export async function fetchHubUpcomingSpotlights(
   supabase: SupabaseClient,
   excludeEventId?: string | null
-): Promise<HubUpcomingSpotlight | null> {
+): Promise<HubUpcomingSpotlight[]> {
   const { today, tomorrow } = getTodayTomorrowYmdET();
 
   const { data, error } = await supabase
     .from("events")
     .select("id, name, date, location, matches, status, broadcast_start_ts")
-    .in("date", [today, tomorrow])
-    .order("date", { ascending: true })
-    .order("name", { ascending: true });
-
-  if (!error && data?.length) {
-    const candidates = (data as HubPreviewEventRow[]).filter(
-      (e) => notExcluded(e.id, excludeEventId) && isUpcomingSpotlightStatus(e.status) && e.date
-    );
-    if (candidates.length > 0) {
-      candidates.sort((a, b) => {
-        const da = a.date || "";
-        const db = b.date || "";
-        if (da !== db) return da.localeCompare(db);
-        return (a.name || "").localeCompare(b.name || "");
-      });
-      const chosen = candidates[0];
-      return { ...chosen, whenLabel: whenLabelForDate(chosen.date, today, tomorrow) };
-    }
-  }
-
-  const { data: futureRows, error: futureErr } = await supabase
-    .from("events")
-    .select("id, name, date, location, matches, status, broadcast_start_ts")
     .gte("date", today)
     .order("date", { ascending: true })
-    .order("name", { ascending: true })
-    .limit(25);
+    .limit(40);
 
-  if (futureErr || !futureRows?.length) return null;
+  if (error || !data?.length) return [];
 
-  const future = (futureRows as HubPreviewEventRow[]).find(
+  const candidates = (data as HubPreviewEventRow[]).filter(
     (e) => notExcluded(e.id, excludeEventId) && isUpcomingSpotlightStatus(e.status) && e.date
   );
-  if (!future) return null;
+  if (!candidates.length) return [];
 
-  return { ...future, whenLabel: whenLabelForDate(future.date, today, tomorrow) };
+  const nextDate = candidates.reduce((min, event) => ((event.date || "") < min ? event.date || min : min), candidates[0].date || "");
+  if (!nextDate) return [];
+
+  return candidates
+    .filter((event) => event.date === nextDate)
+    .sort(compareUpcomingFeedPriority)
+    .map((event) => ({ ...event, whenLabel: whenLabelForDate(event.date, today, tomorrow) }));
 }
 
 /** Recent completed events with full row payload for hub previews (most recent first). */

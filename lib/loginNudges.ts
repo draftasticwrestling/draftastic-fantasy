@@ -30,6 +30,7 @@ export type DynamicLoginNudgeKey =
   | "salary_cap_budget_remaining"
   | "drafts_ready_for_review"
   | "beat_the_founders_invite"
+  | "worlds_collide_minor_ple"
   | `scoring_start_correction:${string}`;
 
 export type LoginNudgeConfig = {
@@ -91,6 +92,22 @@ const DEFAULT_CONFIGS: Record<LoginNudgeKey, LoginNudgeConfig> = {
     secondary_cta_href: null,
   },
 };
+
+/** One-time notice for every signed-in user. Dismissing it hides it on later visits. */
+function worldsCollideMinorPleNudge(): UserLoginNudge {
+  return {
+    key: "worlds_collide_minor_ple",
+    kicker: "League update",
+    title: "AAA Worlds Collide is a minor PLE",
+    body: "AAA Worlds Collide: Doomsday on December 15 has been added as a minor premium live event for every league. It scores the same as Saturday Night's Main Event.",
+    primaryCta: {
+      label: "View the event",
+      href: "/event-results/worlds-collide-doomsday-2026-12-15",
+    },
+    secondaryCta: null,
+    persist: "once",
+  };
+}
 
 function renderTemplate(
   template: string,
@@ -293,7 +310,7 @@ export async function getLoginNudgesForCurrentUser(): Promise<UserLoginNudge[]> 
             : null,
       });
     }
-    return nudges;
+    return [worldsCollideMinorPleNudge(), ...nudges];
   }
 
   const pendingPlacementRows = leagueRows.filter((row) => {
@@ -527,5 +544,5 @@ export async function getLoginNudgesForCurrentUser(): Promise<UserLoginNudge[]> 
   const scoringCorrections = await scoringStartCorrectionNudges(supabase, user.id, leagueRows);
   nudges.unshift(...scoringCorrections);
 
-  return nudges;
+  return [worldsCollideMinorPleNudge(), ...nudges];
 }

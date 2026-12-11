@@ -10,6 +10,7 @@ export type BoxscoreUiOptionCategory = "event_type" | "stipulation" | "special_w
  * DB rows in boxscore_ui_options merge on top; these fill gaps (e.g. NXT PLEs).
  */
 export const DEFAULT_EVENT_TYPE_LABELS = [
+  "AAA",
   "RAW",
   "SmackDown",
   "WWE NXT",
@@ -46,6 +47,7 @@ export const DEFAULT_EVENT_TYPE_LABELS = [
   "WrestleMania night 1",
   "WrestleMania night 2",
   "Wrestlepalooza",
+  "Worlds Collide: Doomsday",
 ] as const;
 
 export const LOCATION_PLACEHOLDER = "e.g. Dallas, TX";
