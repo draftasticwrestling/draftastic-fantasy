@@ -32,9 +32,9 @@ export function HowItWorksRoadToWrestleManiaEvents({
       <section style={{ marginBottom: 40 }}>
         <h2 className={styles.sectionTitle}>Premium live events in this season</h2>
         <p style={{ marginBottom: 16, color: "#555" }}>
-          This window includes three <strong>minor PLEs</strong> (Wrestlepalooza on Dec 12, Worlds Collide:
-          Doomsday on Dec 15, and Saturday Night&apos;s Main Event), one <strong>medium PLE</strong> (Elimination
-          Chamber), and two <strong>major PLEs</strong>{" "}
+          This window includes two <strong>minor PLEs</strong> (Wrestlepalooza on Dec 12, and Saturday Night&apos;s
+          Main Event), <strong>Worlds Collide: Doomsday</strong> on Dec 15 scored as an NXT PLE, one{" "}
+          <strong>medium PLE</strong> (Elimination Chamber), and two <strong>major PLEs</strong>{" "}
           (Royal Rumble on Feb 6, and WrestleMania, {wrestlemaniaWhen}). {championshipNote} Saturday Night&apos;s Main
           Event and Elimination Chamber do not have announced dates yet. They use the structures below.
         </p>
@@ -145,7 +145,7 @@ export function HowItWorksRoadToWrestleManiaEvents({
         </div>
 
         <h3 style={{ fontSize: "1.15rem", marginBottom: 12, marginTop: 24 }}>
-          Minor PLE — Worlds Collide: Doomsday (Dec 15)
+          NXT PLE scale — Worlds Collide: Doomsday (Dec 15)
         </h3>
         <div className={styles.pleDarkBox}>
           <div className={styles.majorPleSingle}>
@@ -155,7 +155,14 @@ export function HowItWorksRoadToWrestleManiaEvents({
                 placeholderText="Worlds Collide"
                 className={styles.eventCardLogo}
               />
-              {MINOR_PLE_BASE_POINTS.map(([action, pts], i) => (
+              {(
+                [
+                  ["Winning the main event", 4],
+                  ["Main eventing", 3],
+                  ["Winning your match", 3],
+                  ["Being on the card (non–main event)", 2],
+                ] as [string, number][]
+              ).map(([action, pts], i) => (
                 <div key={i} className={styles.pointRow}>
                   <span>{action}</span>
                   <span className={styles.pointRowPoints}>{pts}</span>

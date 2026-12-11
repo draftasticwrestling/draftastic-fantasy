@@ -30,7 +30,7 @@ export type DynamicLoginNudgeKey =
   | "salary_cap_budget_remaining"
   | "drafts_ready_for_review"
   | "beat_the_founders_invite"
-  | "worlds_collide_minor_ple"
+  | "worlds_collide_nxt_ple"
   | `scoring_start_correction:${string}`;
 
 export type LoginNudgeConfig = {
@@ -96,10 +96,10 @@ const DEFAULT_CONFIGS: Record<LoginNudgeKey, LoginNudgeConfig> = {
 /** One-time notice for every signed-in user. Dismissing it hides it on later visits. */
 function worldsCollideMinorPleNudge(): UserLoginNudge {
   return {
-    key: "worlds_collide_minor_ple",
+    key: "worlds_collide_nxt_ple",
     kicker: "League update",
-    title: "AAA Worlds Collide is a minor PLE",
-    body: "AAA Worlds Collide: Doomsday on December 15 has been added as a minor premium live event for every league. It scores the same as Saturday Night's Main Event.",
+    title: "AAA Worlds Collide scores as an NXT PLE",
+    body: "AAA Worlds Collide: Doomsday on December 15 has been added for every league. It scores like an NXT premium event, the same scale as NXT TLC.",
     primaryCta: {
       label: "View the event",
       href: "/event-results/worlds-collide-doomsday-2026-12-15",
