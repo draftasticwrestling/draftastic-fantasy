@@ -23,6 +23,7 @@ import { MockDraftQueueBuilder, mockQueueFromBoard, type MockListSource } from "
 import { MockDraftRoom } from "./MockDraftRoom";
 import styles from "./mock-draft.module.css";
 import { reportSiteIssue } from "@/app/components/siteIssueReport";
+import { createBrowserId } from "@/lib/client/visitorKey";
 
 const CLOCKS = [30, 60, 90, 120] as const;
 
@@ -90,7 +91,7 @@ export function MockDraftApp({ pool }: Props) {
   function start() {
     if (!rules || pool.length === 0) return;
     const draft: SavedMockDraft = {
-      id: crypto.randomUUID(),
+      id: createBrowserId(),
       createdAt: new Date().toISOString(),
       teamCount,
       userSlot,

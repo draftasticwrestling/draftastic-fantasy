@@ -6589,14 +6589,15 @@ a.matchup-mobile-slot-name--released,
   color: #e0f2fe;
 }
 .hub-steps-cta-strip--draft {
-  width: min(100%, 22rem);
-  padding: 5px 12px 6px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 7px 22px 8px;
 }
 .hub-steps-slide-inner--draft .hub-steps-cta-strip--draft::before {
-  left: 16%;
-  right: 16%;
+  left: 0;
+  right: 0;
   height: 100%;
-  transform: translateY(-50%) skewX(-10deg);
+  transform: translateY(-50%) skewX(-8deg);
   border-radius: 2px;
   background: linear-gradient(90deg, #d97706, #fbbf24 52%, #f59e0b);
   box-shadow: 0 0 0 1px rgba(12, 18, 32, 0.55);
@@ -6604,7 +6605,8 @@ a.matchup-mobile-slot-name--released,
 .hub-steps-cta-strip--draft .hub-steps-cta-text {
   color: #0c1224;
   font-style: normal;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
   text-shadow: none;
 }
 .hub-steps-slide-inner--draft .hub-steps-promo-link {
@@ -8669,8 +8671,8 @@ button.hub-leaderboard-week-nav-btn:disabled {
   }
   .hub-steps-slide-inner--draft .hub-steps-cta-strip--draft::before {
     height: 100%;
-    left: 6%;
-    right: 6%;
+    left: 0;
+    right: 0;
   }
   .hub-steps-slide-inner--founders .hub-steps-cta-strip--founders::before {
     height: 100%;

@@ -77,6 +77,9 @@ export default async function RootLayout({
   return (
     <html lang="en">
       <body>
+        <Script id="random-uuid-polyfill" strategy="beforeInteractive">
+          {`(function(){if(typeof crypto==="undefined"||typeof crypto.randomUUID==="function")return;crypto.randomUUID=function(){var bytes=new Uint8Array(16);crypto.getRandomValues(bytes);bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;var hex="";for(var i=0;i<bytes.length;i++)hex+=("0"+bytes[i].toString(16)).slice(-2);return hex.slice(0,8)+"-"+hex.slice(8,12)+"-"+hex.slice(12,16)+"-"+hex.slice(16,20)+"-"+hex.slice(20);};})();`}
+        </Script>
         <SeoSiteJsonLd />
         <Script
           src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
