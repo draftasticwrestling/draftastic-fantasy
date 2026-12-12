@@ -19,6 +19,7 @@ import {
 } from './utils/matchOutcomes';
 import { buildEventResultsSlug, eventResultsHref } from '@/lib/event-results/eventResultsRoute';
 import MatchCardTabsSection from './MatchCardTabsSection';
+import { isMatchPageMobileViewport } from './matchPageMobile';
 
 // Helper functions
 function getSpecialWinnerIcon(specialWinnerType) {
@@ -191,27 +192,59 @@ const OUTCOME_COLORS = { W: '#2e7d32', D: '#f9a825', L: '#c62828' };
 function LastFiveBoxes({ outcomes, size = 24 }) {
   if (!outcomes || outcomes.length === 0) return null;
   return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: 6 }}>
+    <div className="match-card__last-five">
       {outcomes.map((outcome, i) => (
         <div
           key={i}
+          className="match-card__last-five-box"
           title={outcome === 'W' ? 'Win' : outcome === 'D' ? 'Draw' : 'Loss'}
           style={{
             width: size,
             height: size,
-            borderRadius: 4,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: size * 0.45,
-            fontWeight: 700,
-            color: '#fff',
+            fontSize: Math.round(size * 0.45),
             background: OUTCOME_COLORS[outcome] || '#555',
           }}
         >
           {outcome}
         </div>
       ))}
+    </div>
+  );
+}
+
+/** Last-5 W/D/L for one side. Tag partners get a name; phones stack that name above the boxes. */
+function LastFiveForSide({ slugs, statsParticipantData, wrestlerTo, sideIdx, size = 22 }) {
+  if (!slugs?.length || !statsParticipantData?.length) return null;
+  const showName = slugs.length > 1;
+  const nameRight = showName && sideIdx === 1;
+  const rows = slugs.map((slug) => {
+    const d = statsParticipantData.find((x) => x.slug === slug);
+    if (!d?.outcomes?.length) return null;
+    return (
+      <div key={slug} className="match-card__last-five-row">
+        {showName ? (
+          <Link
+            to={wrestlerTo(slug)}
+            onClick={(e) => e.stopPropagation()}
+            className="match-card__last-five-name"
+          >
+            {d.name}
+          </Link>
+        ) : null}
+        <LastFiveBoxes outcomes={d.outcomes} size={size} />
+      </div>
+    );
+  });
+  if (!rows.some(Boolean)) return null;
+  return (
+    <div
+      className={[
+        'match-card__last-five-list',
+        showName ? 'match-card__last-five-list--team' : '',
+        nameRight ? 'match-card__last-five-list--right' : '',
+      ].filter(Boolean).join(' ')}
+    >
+      {rows}
     </div>
   );
 }
@@ -229,6 +262,7 @@ function FantasyPtsLine({ slug, fantasyPointsBySlug, marginTop = 4, compact = fa
   const showBreakdown = !totalsOnly && breakdown.length > 0;
   return (
     <div
+      className="match-card__fantasy-pts"
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -276,6 +310,15 @@ function FantasyPtsLine({ slug, fantasyPointsBySlug, marginTop = 4, compact = fa
  * PWBS-style tag side: avatar row, team title + italic roster (or bold names if no team), compact fantasy row.
  * Full per-line fantasy breakdown is in each +N tooltip (hover) so the card stays visually clean like PWBS.
  */
+function TagPartnerSep() {
+  return (
+    <>
+      <span className="match-card__tag-amp"> & </span>
+      <br className="match-card__tag-name-break" />
+    </>
+  );
+}
+
 function TagTeamPartnerNamesAndFantasyGrid({
   slugs,
   teamName = null,
@@ -348,6 +391,7 @@ function TagTeamPartnerNamesAndFantasyGrid({
         </div>
       ) : null}
       <span
+        className="match-card__tag-names"
         style={{
           fontWeight: 700,
           color: nameColor,
@@ -367,7 +411,7 @@ function TagTeamPartnerNamesAndFantasyGrid({
                   <Link to={wrestlerTo(slug)} onClick={(e) => e.stopPropagation()} style={{ color: '#bbb', textDecoration: 'none' }}>
                     {wrestlerMap[slug]?.name || slug}
                   </Link>
-                  {i < slugs.length - 1 ? ' & ' : ''}
+                  {i < slugs.length - 1 ? <TagPartnerSep /> : null}
                 </React.Fragment>
               ))}
             </div>
@@ -379,7 +423,7 @@ function TagTeamPartnerNamesAndFantasyGrid({
                 <Link to={wrestlerTo(slug)} onClick={(e) => e.stopPropagation()} style={{ color: '#bbb', textDecoration: 'none' }}>
                   {wrestlerMap[slug]?.name || slug}
                 </Link>
-                {i < slugs.length - 1 ? ' & ' : ''}
+                {i < slugs.length - 1 ? <TagPartnerSep /> : null}
               </React.Fragment>
             ))}
           </div>
@@ -393,7 +437,7 @@ function TagTeamPartnerNamesAndFantasyGrid({
               >
                 {wrestlerMap[slug]?.name || slug}
               </Link>
-              {i < slugs.length - 1 ? ' & ' : ''}
+              {i < slugs.length - 1 ? <TagPartnerSep /> : null}
             </React.Fragment>
           ))
         )}
@@ -533,7 +577,7 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
   );
 
   const handleClick = React.useCallback((e) => {
-    if (!isClickable || !eventResultsPath || navigationIndex == null) {
+    if (!isClickable || isMatchPageMobileViewport() || !eventResultsPath || navigationIndex == null) {
       return;
     }
     
@@ -584,13 +628,8 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
     
     return (
       <div
-        onClick={(e) => {
-          if (isClickable && eventResultsPath && navigationIndex != null) {
-            e.preventDefault();
-            e.stopPropagation();
-            navigate(`${eventResultsPath}/match/${navigationIndex}`);
-          }
-        }}
+        className="match-card"
+        onClick={handleClick}
         style={{
           display: 'flex',
           flexDirection: 'column',
@@ -912,13 +951,8 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
     
     return (
       <div
-        onClick={(e) => {
-          if (isClickable && eventResultsPath && navigationIndex != null) {
-            e.preventDefault();
-            e.stopPropagation();
-            navigate(`${eventResultsPath}/match/${navigationIndex}`);
-          }
-        }}
+        className="match-card"
+        onClick={handleClick}
         style={{
           display: 'flex',
           flexDirection: 'column',
@@ -1266,13 +1300,7 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
   return (
     <div
       className="match-card"
-      onClick={(e) => {
-        if (isClickable && eventResultsPath && navigationIndex != null) {
-          e.preventDefault();
-          e.stopPropagation();
-          navigate(`${eventResultsPath}/match/${navigationIndex}`);
-        }
-      }}
+      onClick={handleClick}
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -2588,13 +2616,13 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                         {syncMultiSideTagHeader ? (
                           <div style={{ minHeight: 40, marginBottom: 8, width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'flex-start' }}>
                             {teamName ? (
-                              <div style={{ fontSize: 20, fontWeight: 800, color: winnerIndex === sideIdx ? '#C6A04F' : '#fff', textAlign: 'center', lineHeight: 1.2 }}>
+                              <div className="match-card__team-title" style={{ fontSize: 20, fontWeight: 800, color: winnerIndex === sideIdx ? '#C6A04F' : '#fff', textAlign: 'center', lineHeight: 1.2 }}>
                                 {teamName}
                               </div>
                             ) : null}
                           </div>
                         ) : teamName ? (
-                          <div style={{ fontSize: 20, fontWeight: 800, color: winnerIndex === sideIdx ? '#C6A04F' : '#fff', textAlign: 'center', marginBottom: 8 }}>
+                          <div className="match-card__team-title" style={{ fontSize: 20, fontWeight: 800, color: winnerIndex === sideIdx ? '#C6A04F' : '#fff', textAlign: 'center', marginBottom: 8 }}>
                             {teamName}
                           </div>
                         ) : null}
@@ -2673,7 +2701,7 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                         <span className="match-card__participant-name-block" style={{ fontWeight: 700, color: winnerIndex === sideIdx ? '#C6A04F' : '#fff', fontSize: 18, textAlign: 'center', marginBottom: 2 }}>
                           {teamName ? (
                             <>
-                              <div style={{ fontSize: 20, fontWeight: 800, color: winnerIndex === sideIdx ? '#C6A04F' : '#fff' }}>{teamName}</div>
+                              <div className="match-card__team-title" style={{ fontSize: 20, fontWeight: 800, color: winnerIndex === sideIdx ? '#C6A04F' : '#fff' }}>{teamName}</div>
                               <div style={{ fontSize: 15, color: '#bbb', fontStyle: 'italic' }}>
                                 {slugs.map((slug, i) => (
                                   <React.Fragment key={slug}>
@@ -2695,21 +2723,13 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                       </>
                     )}
                     {cardView === 'statistics' && showStatsLastFive && (
-                      <div style={{ alignSelf: slugs.length > 1 ? 'stretch' : 'center', display: 'flex', flexDirection: 'column', alignItems: slugs.length > 1 ? (sideIdx === 1 ? 'flex-end' : 'flex-start') : 'center', marginTop: 2 }}>
-                        {slugs.map((slug) => {
-                          const d = statsParticipantData.find((x) => x.slug === slug);
-                          if (!d) return null;
-                          const showName = slugs.length > 1;
-                          const nameRight = sideIdx === 1;
-                          return (
-                            <div key={slug} style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, justifyContent: showName ? (nameRight ? 'flex-end' : 'flex-start') : 'center' }}>
-                              {showName && !nameRight && <Link to={wrestlerTo(slug)} onClick={e => e.stopPropagation()} style={{ color: '#bbb', fontSize: 11, minWidth: 72, maxWidth: 110, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: 'none' }}>{d.name}</Link>}
-                              <LastFiveBoxes outcomes={d.outcomes} size={22} />
-                              {showName && nameRight && <Link to={wrestlerTo(slug)} onClick={e => e.stopPropagation()} style={{ color: '#bbb', fontSize: 11, minWidth: 72, maxWidth: 110, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: 'none' }}>{d.name}</Link>}
-                            </div>
-                          );
-                        })}
-                      </div>
+                      <LastFiveForSide
+                        slugs={slugs}
+                        statsParticipantData={statsParticipantData}
+                        wrestlerTo={wrestlerTo}
+                        sideIdx={sideIdx}
+                        size={22}
+                      />
                     )}
                     <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', minHeight: 24, marginTop: 2 }}>
                       {shouldShowBeltIcon && championIndex === sideIdx && !match.title?.includes('Tag Team Championship') ? (
@@ -2752,7 +2772,7 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                 {syncTagTopHeader ? (
                   <div style={{ minHeight: 40, marginBottom: 8, width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'flex-start' }}>
                     {slugs.length > 1 && teamName ? (
-                      <div style={{ fontSize: 18, fontWeight: 800, color: won ? '#C6A04F' : '#fff', textAlign: 'center', lineHeight: 1.2 }}>{teamName}</div>
+                      <div className="match-card__team-title" style={{ fontSize: 18, fontWeight: 800, color: won ? '#C6A04F' : '#fff', textAlign: 'center', lineHeight: 1.2 }}>{teamName}</div>
                     ) : null}
                   </div>
                 ) : null}
@@ -2814,7 +2834,7 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                     <span className="match-card__participant-name-block" style={{ fontWeight: 700, color: won ? '#C6A04F' : '#fff', fontSize: 16, textAlign: 'center', marginBottom: 2 }}>
                       {teamName ? (
                         <>
-                          <div style={{ fontSize: 18, fontWeight: 800, color: won ? '#C6A04F' : '#fff' }}>{teamName}</div>
+                          <div className="match-card__team-title" style={{ fontSize: 18, fontWeight: 800, color: won ? '#C6A04F' : '#fff' }}>{teamName}</div>
                           <div style={{ fontSize: 13, color: '#bbb', fontStyle: 'italic' }}>
                             {slugs.map((slug, i) => (
                               <React.Fragment key={slug}>
@@ -2846,19 +2866,15 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
             const expandedWrestler = sideExpandedSlug ? wrestlerMap[sideExpandedSlug] : null;
             return (
               <div className="match-card__two-side-col" style={{ flex: 0.7, display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 90 }}>
-                {cardView === 'statistics' && showStatsLastFive && slugs.map((slug) => {
-                  const d = statsParticipantData.find((x) => x.slug === slug);
-                  if (!d) return null;
-                  const showName = slugs.length > 1;
-                  const nameRight = sideIdx === 1;
-                  return (
-                    <div key={slug} style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, justifyContent: showName ? (nameRight ? 'flex-end' : 'flex-start') : 'center' }}>
-                      {showName && !nameRight && <Link to={wrestlerTo(slug)} onClick={e => e.stopPropagation()} style={{ color: '#bbb', fontSize: 11, minWidth: 60, maxWidth: 110, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: 'none' }}>{d.name}</Link>}
-                      <LastFiveBoxes outcomes={d.outcomes} size={24} />
-                      {showName && nameRight && <Link to={wrestlerTo(slug)} onClick={e => e.stopPropagation()} style={{ color: '#bbb', fontSize: 11, minWidth: 60, maxWidth: 110, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: 'none' }}>{d.name}</Link>}
-                    </div>
-                  );
-                })}
+                {cardView === 'statistics' && showStatsLastFive && (
+                  <LastFiveForSide
+                    slugs={slugs}
+                    statsParticipantData={statsParticipantData}
+                    wrestlerTo={wrestlerTo}
+                    sideIdx={sideIdx}
+                    size={22}
+                  />
+                )}
                 {expandedWrestler && renderWrestlerMeta(expandedWrestler)}
                 <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', minHeight: 18, marginTop: 2 }}>
                   {shouldShowBeltIcon && champ ? (

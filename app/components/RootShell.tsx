@@ -8,6 +8,7 @@ import Nav from "./Nav";
 import PageLayout from "./PageLayout";
 import LoginNudges from "./LoginNudges";
 import { getOrCreateVisitorKey } from "@/lib/client/visitorKey";
+import { notePath } from "./navigationOrigin";
 import type { RecentEvent } from "@/lib/eventsRecent";
 
 type RootShellProps = {
@@ -17,6 +18,7 @@ type RootShellProps = {
 
 export default function RootShell({ children, recentEvents }: RootShellProps) {
   const pathname = usePathname() ?? "";
+  notePath(pathname);
   const isInternalAdminShell = pathname.startsWith("/internal-admin");
 
   useEffect(() => {

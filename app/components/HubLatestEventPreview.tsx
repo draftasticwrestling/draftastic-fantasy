@@ -9,7 +9,9 @@ import {
 import { getEventShowType } from "@/lib/boxscore/eventShowHeader";
 import type { HubPreviewEventRow } from "@/lib/home/hubHomeEvents";
 import { splitUpcomingMatchSides } from "@/lib/home/hubUpcomingMatchSides";
+import { HubHeadlineRow } from "@/app/components/HubHeadlineRow";
 import { eventResultsHref } from "@/lib/event-results/eventResultsRoute";
+import { assignArticlesToEventCard, type HubArticleRef } from "@/lib/home/hubArticleAttachments";
 import { isWrestlerWinner } from "@/lib/event-results/winnerUtils";
 import { extractMatchParticipants, normalizeWrestlerName } from "@/lib/scoring/parsers/participantParser.js";
 import { scoreEvent } from "@/lib/scoring/scoreEvent.js";
@@ -384,6 +386,7 @@ export default function HubLatestEventPreview({
   allowedMatchOrders,
   /** Shown when there are no match blocks (e.g. filtered roster view). */
   fallbackOverride,
+  articles = [],
 }: {
   event: HubPreviewEventRow;
   wrestlerRows: WrestlerRow[];
@@ -391,6 +394,8 @@ export default function HubLatestEventPreview({
   whenLabel?: "Tonight" | "Tomorrow" | "Upcoming";
   allowedMatchOrders?: number[];
   fallbackOverride?: string;
+  /** Published stories that may attach to this card by event or wrestler name. */
+  articles?: HubArticleRef[];
 }) {
   const wrestlerMap = buildWrestlerMap(wrestlerRows);
   const sortedBase = getSortedMatchesForEvent(event);
@@ -410,7 +415,14 @@ export default function HubLatestEventPreview({
 
   const maxMatches = 8;
   const maxParticipantsPerMatch = 12;
-  const matchBlocks: ReactNode[] = [];
+  const matchEntries: { names: string[]; node: ReactNode }[] = [];
+  const pushMatch = (raw: Record<string, unknown>, node: ReactNode) => {
+    const names = participantNamesFromRaw(raw).map((nm) => {
+      const slug = normalizeWrestlerName(nm) || nm.toLowerCase().replace(/\s+/g, "-");
+      return wrestlerMap[slug]?.name || nm;
+    });
+    matchEntries.push({ names, node });
+  };
   const ptsHeader = variant === "upcoming" ? "Pts" : "Points";
 
   if (variant === "upcoming") {
@@ -442,7 +454,7 @@ export default function HubLatestEventPreview({
       let rk = 0;
 
       if (displayNames.length === 0) {
-        matchBlocks.push(
+        pushMatch(raw, 
           <div key={rowBase} className="hub-match-block">
             {hubMatchBlockHeader(ptsHeader)}
             {hubMetaStrip(center, `${rowBase}-meta`)}
@@ -509,7 +521,7 @@ export default function HubLatestEventPreview({
         }
       }
 
-      matchBlocks.push(
+      pushMatch(raw, 
         <div key={rowBase} className="hub-match-block">
           {hubMatchBlockHeader(ptsHeader)}
           {rowsInner}
@@ -580,7 +592,7 @@ export default function HubLatestEventPreview({
             <div className="hub-condensed-points" />
           </div>
         );
-        matchBlocks.push(
+        pushMatch(raw, 
           <div key={`empty-${i}`} className="hub-match-block">
             {hubMatchBlockHeader(ptsHeader)}
             {hubMetaStrip(center, `empty-${i}-meta`)}
@@ -603,7 +615,7 @@ export default function HubLatestEventPreview({
             rowsInner.push(completedParticipantFallbackRow(nm, `${rowBase}-p-${displayNames.indexOf(nm)}`, wrestlerMap));
           }
         }
-        matchBlocks.push(
+        pushMatch(raw, 
           <div key={rowBase} className="hub-match-block">
             {hubMatchBlockHeader(ptsHeader)}
             {rowsInner}
@@ -638,7 +650,7 @@ export default function HubLatestEventPreview({
         }
       }
 
-      matchBlocks.push(
+      pushMatch(raw, 
         <div key={rowBase} className="hub-match-block">
           {hubMatchBlockHeader(ptsHeader)}
           {rowsInner}
@@ -646,6 +658,13 @@ export default function HubLatestEventPreview({
       );
     }
   }
+
+  const attachment = assignArticlesToEventCard(
+    articles,
+    event.name,
+    matchEntries.map((entry, index) => ({ key: String(index), names: entry.names })),
+    { eventDate: event.date }
+  );
 
   const href = eventResultsHref(event);
   const showType = getEventShowType(event);
@@ -673,25 +692,53 @@ export default function HubLatestEventPreview({
         : "No scored matches to preview yet — open for full card and promos.";
   const fallback = fallbackOverride ?? fallbackDefault;
 
+  const attachedRow = (article: HubArticleRef) => (
+    <li key={article.slug}>
+      <HubHeadlineRow href={`/news/${encodeURIComponent(article.slug)}`} title={article.title} tone="on-dark" />
+    </li>
+  );
+
   return (
-    <Link href={href} className="hub-event-preview-link">
-      <div className={`hub-event-bar ${barToneClass}`}>
-        <span className="hub-event-bar-text">{barText}</span>
-      </div>
+    <div className="hub-event-preview hub-event-preview-link">
+      <Link href={href} className="hub-event-face-link">
+        <div className={`hub-event-bar ${barToneClass}`}>
+          <span className="hub-event-bar-text">{barText}</span>
+        </div>
+      </Link>
       <div className="hub-event-card hub-event-card-condensed">
-        {matchBlocks.length > 0 ? (
+        {matchEntries.length > 0 ? (
           <div className="hub-match-blocks-wrap" role="presentation">
-            {matchBlocks}
+            {matchEntries.map((entry, index) => {
+              const related = attachment.byMatchKey.get(String(index)) ?? [];
+              return (
+                <div key={`match-${index}`} className="hub-match-with-stories">
+                  <Link href={href} className="hub-event-face-link">
+                    {entry.node}
+                  </Link>
+                  {related.length > 0 ? (
+                    <ul className="hub-attached-headlines">{related.map(attachedRow)}</ul>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
         ) : (
-          <p className="hub-muted hub-condensed-fallback">{fallback}</p>
+          <Link href={href} className="hub-event-face-link">
+            <p className="hub-muted hub-condensed-fallback">{fallback}</p>
+          </Link>
         )}
-        <span
+        {attachment.eventFooter.length > 0 ? (
+          <ul className="hub-attached-headlines hub-attached-headlines--event">
+            {attachment.eventFooter.map(attachedRow)}
+          </ul>
+        ) : null}
+        <Link
+          href={href}
           className={`hub-event-cta hub-event-cta-condensed ${showType === "raw" ? "hub-event-cta-raw" : ""}`}
         >
           {cta}
-        </span>
+        </Link>
       </div>
-    </Link>
+    </div>
   );
 }

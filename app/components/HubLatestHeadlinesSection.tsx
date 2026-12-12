@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import HubLatestEventPreview from "@/app/components/HubLatestEventPreview";
 import { HubBeatTheFoundersCard } from "@/app/components/HubBeatTheFoundersCard";
 import { HubLatestArticleCard } from "@/app/components/HubLatestArticleCard";
+import { HubHeadlineRow } from "@/app/components/HubHeadlineRow";
 import { loadBeatTheFoundersPublicBoard } from "@/lib/beatTheFoundersPublic";
 import { articleFeedThumbnailUrl } from "@/lib/articleFirstImage";
 import {
@@ -24,7 +25,9 @@ import { listPublishedArticles, type ArticleRow } from "@/lib/articles";
  * Event vs article order uses `hubLatestSchedule` (8am PT + 12h windows).
  * Articles older than two weeks stay in the feed but below results / upcoming.
  */
-const LATEST_SECTION_ARTICLES = 6;
+/** Big image cards in the feed. Older stories drop into Top Headlines. */
+const FEATURED_FEED_ARTICLES = 3;
+const LATEST_SECTION_ARTICLES = FEATURED_FEED_ARTICLES;
 const LATEST_COMPLETED_EVENTS = 3;
 const HEADLINES_ARTICLE_POOL = 10;
 /** Articles + static links (+ optional empty-state row); must not cut off trailing static CTAs */
@@ -39,36 +42,12 @@ const MARKETING_RAIL_MAX_FEED = 3;
 /** Total headline rows in marketing sidebar (articles first, then static links) */
 const MARKETING_RAIL_MAX_HEADLINES = HEADLINES_LIST_MAX_ITEMS;
 
-const HEADLINE_EXCERPT_MAX = 130;
-
 type HubHeadlineItem = {
   href: string;
   label: string;
-  /** ISO timestamp for `<time>`; only article rows */
-  publishedAt?: string | null;
-  excerpt?: string | null;
-  /** Article hero / first image; static rows omit */
-  imageUrl?: string | null;
+  /** Static site links, not news stories. */
+  plain?: boolean;
 };
-
-function clipHeadlineExcerpt(text: string | null | undefined): string | null {
-  if (text == null || !text.trim()) return null;
-  const one = text.replace(/\s+/g, " ").trim();
-  if (one.length <= HEADLINE_EXCERPT_MAX) return one;
-  return `${one.slice(0, HEADLINE_EXCERPT_MAX - 1).trimEnd()}…`;
-}
-
-function formatHeadlinePublishedDate(iso: string | null | undefined): string | null {
-  if (iso == null || !iso.trim()) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "America/New_York",
-  }).format(d);
-}
 
 function hubArticleCardEl(a: ArticleRow) {
   return (
@@ -102,29 +81,33 @@ function wrapHubFeedItemsForMobileOrder(nodes: ReactNode[]): ReactNode[] {
   });
 }
 
-function buildHeadlines(articles: ArticleRow[], variant: HubHeadlineVariant): HubHeadlineItem[] {
+function buildHeadlines(
+  articles: ArticleRow[],
+  variant: HubHeadlineVariant,
+  skipSlugs: Set<string>
+): HubHeadlineItem[] {
   const staticHeadlines: HubHeadlineItem[] =
     variant === "marketing"
       ? [
-          { href: "/news", label: "More on the News page" },
-          { href: "/event-results", label: "Browse event results & fantasy scoring" },
-          { href: "/wrestlers", label: "Wrestler profiles & stats" },
+          { href: "/news", label: "More on the News page", plain: true },
+          { href: "/event-results", label: "Browse event results & fantasy scoring", plain: true },
+          { href: "/wrestlers", label: "Wrestler profiles & stats", plain: true },
         ]
-      : [{ href: "/event-results", label: "Browse all completed events and fantasy scoring" }];
+      : [{ href: "/event-results", label: "Browse all completed events and fantasy scoring", plain: true }];
+
+  const older = articles.filter((a) => !skipSlugs.has(a.slug)).slice(0, HEADLINES_ARTICLE_POOL);
 
   return [
-    ...articles.slice(0, HEADLINES_ARTICLE_POOL).map((a) => ({
+    ...older.map((a) => ({
       href: `/news/${encodeURIComponent(a.slug)}`,
       label: a.title,
-      publishedAt: a.published_at,
-      excerpt: clipHeadlineExcerpt(a.excerpt),
-      imageUrl: articleFeedThumbnailUrl(a),
     })),
     ...(articles.length === 0
       ? [
           {
             href: "/news",
             label: variant === "marketing" ? "News & commentary" : "News — fantasy takes on the week in wrestling",
+            plain: true,
           },
         ]
       : []),
@@ -146,9 +129,12 @@ export default async function HubLatestHeadlinesSection({
   let hasLatestSection: boolean;
   let latestBlockExtras: ReactNode = null;
 
+  let featuredSlugs = new Set<string>();
+
   if (layout === "marketing-rail") {
     articles = await listPublishedArticles(Math.max(MARKETING_RAIL_MAX_FEED, HEADLINES_ARTICLE_POOL));
     const railArticles = articles.slice(0, MARKETING_RAIL_MAX_FEED);
+    featuredSlugs = new Set(railArticles.map((a) => a.slug));
     feedNodes = railArticles.map((a) => hubArticleCardEl(a));
     hasLatestSection = railArticles.length > 0;
   } else {
@@ -169,7 +155,8 @@ export default async function HubLatestHeadlinesSection({
     const completedEvent = completedRows[0];
     const nowMs = Date.now();
     const etToday = getCivilYmdInEt(nowMs);
-    const latestArticles = articles.slice(0, LATEST_SECTION_ARTICLES);
+    const latestArticles = articles.slice(0, FEATURED_FEED_ARTICLES);
+    const articleRefs = articles.map((a) => ({ slug: a.slug, title: a.title, excerpt: a.excerpt }));
     // Newest article within 2 weeks may lead; older articles still show but below events.
     const articlesMayLeadFeed =
       latestArticles[0] != null && isHubFeedFreshArticle(latestArticles[0].published_at, nowMs);
@@ -200,6 +187,7 @@ export default async function HubLatestHeadlinesSection({
           wrestlerRows={wrestlerRows}
           variant={live ? "live" : "upcoming"}
           whenLabel={live ? undefined : "Tonight"}
+          articles={articleRefs}
         />
       ) : null;
 
@@ -210,6 +198,7 @@ export default async function HubLatestHeadlinesSection({
         wrestlerRows={wrestlerRows}
         variant="upcoming"
         whenLabel={upcoming.whenLabel}
+        articles={articleRefs}
       />
     ));
 
@@ -219,6 +208,7 @@ export default async function HubLatestHeadlinesSection({
         event={event}
         wrestlerRows={wrestlerRows}
         variant="completed"
+        articles={articleRefs}
       />
     );
     const pinnedCompleted = completedPin && completedEvent ? completedEvent : null;
@@ -226,19 +216,34 @@ export default async function HubLatestHeadlinesSection({
 
     /** “The latest” ordering: 8am PT + 12h windows (see `lib/home/hubLatestSchedule.ts`). */
     const fullFeedNodes: ReactNode[] = [];
+    let placedToday = false;
+    let placedUpcoming = false;
     if (live && todayEventCard) {
       fullFeedNodes.push(todayEventCard);
+      placedToday = true;
     } else if (completedPin && pinnedCompleted) {
       fullFeedNodes.push(completedCardFor(pinnedCompleted));
     } else if (todayInShowcaseWindow && todayEventCard) {
       fullFeedNodes.push(todayEventCard);
+      placedToday = true;
     } else if (upcomingInWindow && upcomingCards.length > 0) {
       fullFeedNodes.push(...upcomingCards);
+      placedUpcoming = true;
     }
 
-    const todayNotInPrimary =
-      Boolean(todayEventCard) && !(live || todayInShowcaseWindow);
-    const upcomingNotInPrimary = upcomingCards.length > 0 && !upcomingInWindow;
+    // A second show on the same night (NXT TLC beside completed Wrestlepalooza) is the
+    // “today” card. If results took the top slot, that card was never inserted — still show it.
+    if (!placedToday && todayEventCard && todayInShowcaseWindow) {
+      fullFeedNodes.push(todayEventCard);
+      placedToday = true;
+    }
+    if (!placedUpcoming && upcomingInWindow && upcomingCards.length > 0) {
+      fullFeedNodes.push(...upcomingCards);
+      placedUpcoming = true;
+    }
+
+    const todayNotInPrimary = Boolean(todayEventCard) && !placedToday;
+    const upcomingNotInPrimary = upcomingCards.length > 0 && !placedUpcoming;
 
     if (articlesMayLeadFeed) {
       if (latestArticles[0]) fullFeedNodes.push(hubArticleCardEl(latestArticles[0]));
@@ -246,7 +251,7 @@ export default async function HubLatestHeadlinesSection({
       if (upcomingNotInPrimary) fullFeedNodes.push(...upcomingCards);
       if (latestArticles[1]) fullFeedNodes.push(hubArticleCardEl(latestArticles[1]));
       for (const card of completedCardsInFeed) fullFeedNodes.push(card);
-      for (const article of latestArticles.slice(2)) fullFeedNodes.push(hubArticleCardEl(article));
+      if (latestArticles[2]) fullFeedNodes.push(hubArticleCardEl(latestArticles[2]));
     } else {
       // Stale articles: keep them in the feed, but put results / upcoming above so they aren't top-two.
       if (todayNotInPrimary && todayEventCard) fullFeedNodes.push(todayEventCard);
@@ -263,6 +268,7 @@ export default async function HubLatestHeadlinesSection({
       );
       hasLatestSection = true;
     }
+    featuredSlugs = new Set(latestArticles.map((a) => a.slug));
     feedNodes = wrapHubFeedItemsForMobileOrder(fullFeedNodes);
 
     if (hasCompleted === false && hasUpcoming && !hasArticles && !todayPrimary && !live && !completedPin) {
@@ -274,7 +280,7 @@ export default async function HubLatestHeadlinesSection({
     }
   }
 
-  const headlineList = buildHeadlines(articles, headlineVariant);
+  const headlineList = buildHeadlines(articles, headlineVariant, featuredSlugs);
   const headlines =
     layout === "marketing-rail" ? headlineList.slice(0, MARKETING_RAIL_MAX_HEADLINES) : headlineList;
 
@@ -293,51 +299,18 @@ export default async function HubLatestHeadlinesSection({
 
   const headlinesBlock = (
     <>
-      <ul className="hub-headlines">
-        {headlines.map((h, i) => {
-          const dateLabel = formatHeadlinePublishedDate(h.publishedAt);
-          const showMeta = Boolean(dateLabel || h.excerpt);
-          const metaBlock =
-            showMeta ? (
-              <div className="hub-headlines-art-meta">
-                {dateLabel != null && h.publishedAt ? (
-                  <time className="hub-headlines-date" dateTime={h.publishedAt}>
-                    {dateLabel}
-                  </time>
-                ) : null}
-                {h.excerpt ? <p className="hub-headlines-dek">{h.excerpt}</p> : null}
-              </div>
-            ) : null;
-
-          const thumb = h.imageUrl?.trim();
-          if (thumb) {
-            return (
-              <li key={`${h.href}-${i}`} className="hub-headlines-li hub-headlines-li--thumb">
-                <Link href={h.href} className="hub-headlines-row-link">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={thumb}
-                    alt=""
-                    className="hub-headlines-thumb"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                  <div className="hub-headlines-row-main">
-                    <span className="hub-headlines-row-title">{h.label}</span>
-                    {metaBlock}
-                  </div>
-                </Link>
-              </li>
-            );
-          }
-
-          return (
-            <li key={`${h.href}-${i}`}>
-              <Link href={h.href}>{h.label}</Link>
-              {metaBlock}
-            </li>
-          );
-        })}
+      <ul className="hub-headline-list">
+        {headlines.map((h, i) => (
+          <li key={`${h.href}-${i}`}>
+            {h.plain ? (
+              <Link href={h.href} className="hub-headline-plain">
+                {h.label}
+              </Link>
+            ) : (
+              <HubHeadlineRow href={h.href} title={h.label} />
+            )}
+          </li>
+        ))}
       </ul>
       {headlineVariant === "hub" ? (
         <p className="hub-headlines-index">

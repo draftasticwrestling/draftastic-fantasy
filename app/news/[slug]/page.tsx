@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
 import {
@@ -7,6 +6,7 @@ import {
 } from "@/lib/articleWrestlerAutolink";
 import { articleSlugWithoutCounterSuffix, getPublishedArticleBySlug, type ArticleRow } from "@/lib/articles";
 import { createClient } from "@/lib/supabase/server";
+import { ArticleBackNav } from "@/app/components/articles/ArticleBackNav";
 import { ArticleMarkdown } from "@/app/components/articles/ArticleMarkdown";
 import { ArticleSeriesFooter } from "@/app/components/articles/ArticleSeriesFooter";
 import { ArticleViewAnalytics } from "@/app/components/articles/ArticleViewAnalytics";
@@ -76,9 +76,7 @@ export default async function NewsArticlePage({
   return (
     <main className="app-page news-article-page">
       <ArticleViewAnalytics slug={slug} />
-      <p style={{ marginBottom: 16 }}>
-        <Link href="/news" className="app-link">← News</Link>
-      </p>
+      <ArticleBackNav />
       <article>
         <header className="news-article-header">
           <h1 className="news-article-title">{article.title}</h1>

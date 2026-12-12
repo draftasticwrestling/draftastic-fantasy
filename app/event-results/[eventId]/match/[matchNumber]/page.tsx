@@ -5,6 +5,7 @@ import type { ComponentType } from "react";
 import MatchCardUntyped from "@/components/boxscore-port/MatchCard";
 import MatchPageHero from "@/components/boxscore-port/MatchPageHero";
 import MatchCardTabsSection from "@/components/boxscore-port/MatchCardTabsSection";
+import MatchPageMobileGate from "@/components/boxscore-port/MatchPageMobileGate";
 import { getSortedMatchesForEvent } from "@/components/boxscore-port/utils/eventMatchesOrder";
 import { shouldUseMatchDetailPage } from "@/components/boxscore-port/utils/matchDetailPageEligibility";
 import { buildMatchPageHeadline, shouldUseEnhancedMatchPage } from "@/components/boxscore-port/utils/matchPageLayout";
@@ -141,6 +142,7 @@ export default async function EventMatchDetailPage({ params }: { params: Promise
   const useEnhanced = shouldUseEnhancedMatchPage(typedMatch, wrestlerMap);
 
   return (
+    <MatchPageMobileGate eventHref={eventResultsHref(event)}>
     <main
       style={{
         fontFamily: "system-ui, sans-serif",
@@ -205,6 +207,7 @@ export default async function EventMatchDetailPage({ params }: { params: Promise
         />
       )}
     </main>
+    </MatchPageMobileGate>
   );
 }
 
