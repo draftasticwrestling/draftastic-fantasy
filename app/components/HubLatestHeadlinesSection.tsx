@@ -2,7 +2,9 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import HubLatestEventPreview from "@/app/components/HubLatestEventPreview";
+import { HubBeatTheFoundersCard } from "@/app/components/HubBeatTheFoundersCard";
 import { HubLatestArticleCard } from "@/app/components/HubLatestArticleCard";
+import { loadBeatTheFoundersPublicBoard } from "@/lib/beatTheFoundersPublic";
 import { articleFeedThumbnailUrl } from "@/lib/articleFirstImage";
 import {
   fetchHubRecentCompleted,
@@ -251,6 +253,15 @@ export default async function HubLatestHeadlinesSection({
       if (upcomingNotInPrimary) fullFeedNodes.push(...upcomingCards);
       for (const card of completedCardsInFeed) fullFeedNodes.push(card);
       for (const a of latestArticles) fullFeedNodes.push(hubArticleCardEl(a));
+    }
+    const foundersBoard = await loadBeatTheFoundersPublicBoard();
+    if (foundersBoard) {
+      fullFeedNodes.splice(
+        1,
+        0,
+        <HubBeatTheFoundersCard key="beat-the-founders" board={foundersBoard} />
+      );
+      hasLatestSection = true;
     }
     feedNodes = wrapHubFeedItemsForMobileOrder(fullFeedNodes);
 

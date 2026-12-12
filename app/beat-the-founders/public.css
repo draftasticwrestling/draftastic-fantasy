@@ -1,0 +1,389 @@
+.hub-founders-feed-card {
+  display: block;
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-card);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.hub-founders-feed-bar {
+  margin: 0;
+  background: linear-gradient(90deg, #7f1d1d, #b91c1c);
+  color: #fef2f2;
+  padding: 10px 16px;
+  font-weight: 700;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.hub-founders-feed-bar a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.hub-founders-feed-bar a:hover {
+  text-decoration: underline;
+}
+
+.hub-founders-feed-body {
+  padding: 16px 18px 18px;
+}
+
+.hub-founders-feed-title {
+  margin: 0 0 6px;
+  font-size: clamp(1.05rem, 2.5vw, 1.2rem);
+  line-height: 1.3;
+}
+
+.hub-founders-feed-title a {
+  color: var(--color-blue);
+  text-decoration: none;
+}
+
+.hub-founders-feed-title a:hover {
+  text-decoration: underline;
+}
+
+.hub-founders-feed-deck {
+  margin: 0 0 14px;
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.hub-founders-feed-standings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hub-founders-feed-standings li {
+  display: grid;
+  grid-template-columns: 1.4rem 28px minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.hub-founders-feed-rank,
+.hub-founders-feed-record,
+.hub-founders-feed-points {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.86rem;
+}
+
+.hub-founders-feed-rank {
+  color: var(--color-text-muted);
+}
+
+.hub-founders-feed-record {
+  font-weight: 750;
+  color: var(--color-text);
+}
+
+.hub-founders-feed-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 650;
+}
+
+.hub-founders-feed-points {
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.hub-founders-feed-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin: 16px 0 0;
+  font-weight: 650;
+}
+
+.hub-founders-feed-links a {
+  color: var(--color-blue);
+  text-decoration: none;
+}
+
+.hub-founders-feed-links a:hover {
+  text-decoration: underline;
+}
+
+.btf-public {
+  max-width: 920px;
+}
+
+.btf-public-back {
+  margin-bottom: 18px;
+}
+
+.btf-public-kicker {
+  margin: 0 0 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #b91c1c;
+}
+
+.btf-public-hero h1 {
+  margin: 0 0 8px;
+  font-size: clamp(1.6rem, 4vw, 2.1rem);
+}
+
+.btf-public-hero p {
+  margin: 0;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}
+
+.btf-public-jump,
+.btf-roster-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.btf-public-jump a,
+.btf-roster-jump a {
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-card);
+  color: var(--color-text);
+  text-decoration: none;
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+
+.btf-public-section {
+  margin-top: 28px;
+  scroll-margin-top: 16px;
+}
+
+.btf-public-section h2 {
+  margin: 0 0 12px;
+  font-size: 1.25rem;
+}
+
+.btf-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.btf-section-head p {
+  margin: 0 0 12px;
+  color: var(--color-text-muted);
+}
+
+.btf-standings,
+.btf-matchups,
+.btf-roster ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.btf-standings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.btf-standings li,
+.btf-roster header {
+  display: grid;
+  grid-template-columns: 1.6rem 40px minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg-card);
+}
+
+.btf-rank,
+.btf-record,
+.btf-points,
+.btf-matchup-score {
+  font-variant-numeric: tabular-nums;
+}
+
+.btf-standing-name {
+  min-width: 0;
+}
+
+.btf-standing-name a,
+.btf-roster h3 {
+  color: var(--color-text);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.btf-standing-name a:hover {
+  text-decoration: underline;
+}
+
+.btf-standing-name span,
+.btf-roster header p,
+.btf-catchphrase,
+.btf-empty {
+  color: var(--color-text-muted);
+}
+
+.btf-standing-name span,
+.btf-roster header p,
+.btf-catchphrase {
+  display: block;
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+}
+
+.btf-points {
+  font-weight: 750;
+}
+
+.btf-week-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.btf-matchups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.btf-matchups > li {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg-elevated, #f8fafc);
+}
+
+.btf-matchup-side {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--color-bg-card);
+  color: inherit;
+  text-decoration: none;
+}
+
+.btf-matchup-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.btf-matchup-score {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.btf-matchup-score em {
+  font-style: normal;
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #b91c1c;
+}
+
+.btf-rosters {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.btf-roster {
+  scroll-margin-top: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg-card);
+  overflow: hidden;
+}
+
+.btf-roster header {
+  border: none;
+  border-radius: 0;
+  border-bottom: 1px solid var(--color-border);
+  grid-template-columns: 44px minmax(0, 1fr);
+}
+
+.btf-roster h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.btf-roster ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px 12px;
+  padding: 12px;
+}
+
+.btf-roster li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.btf-roster li img,
+.btf-wrestler-ph {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex: none;
+  background: var(--color-bg-elevated, #e2e8f0);
+}
+
+.btf-roster li a {
+  min-width: 0;
+  color: var(--color-text);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.btf-roster li a:hover {
+  text-decoration: underline;
+}
+
+.btf-empty {
+  margin: 0;
+  padding: 12px;
+}
+
+@media (max-width: 640px) {
+  .btf-standings li {
+    grid-template-columns: 1.2rem 36px minmax(0, 1fr) auto auto;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+}

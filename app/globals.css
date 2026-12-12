@@ -6480,6 +6480,143 @@ a.matchup-mobile-slot-name--released,
 .hub-steps-slide-inner--mania .hub-steps-promo-link--muted {
   color: #f6e27a;
 }
+/* Beat the Founders invite — crimson plate and a red ribbon, separate from the green WrestleMania frame */
+.hub-steps-slide-inner--founders {
+  position: relative;
+  margin: 0 2px;
+  padding: 14px 16px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(254, 226, 226, 0.4);
+  background:
+    linear-gradient(180deg, rgba(153, 27, 27, 0.72) 0%, rgba(69, 10, 10, 0.35) 46%, rgba(0, 0, 0, 0.45) 100%),
+    radial-gradient(circle at 50% -10%, rgba(254, 202, 202, 0.45) 0%, transparent 52%),
+    #140608;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 247, 237, 0.28),
+    0 8px 22px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+.hub-steps-slide-inner--founders > * {
+  position: relative;
+  z-index: 1;
+}
+.hub-steps-slide-inner--founders .hub-steps-promo-kicker {
+  color: #fecaca;
+  letter-spacing: 0.18em;
+}
+.hub-steps-slide-inner--founders .hub-steps-promo-title {
+  color: #fff7ed;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  text-shadow: none;
+}
+.hub-steps-slide-inner--founders .hub-steps-promo-body {
+  color: #fee2e2;
+}
+.hub-steps-cta-strip--founders {
+  width: min(100%, 28rem);
+  padding: 6px 14px 7px;
+}
+.hub-steps-slide-inner--founders .hub-steps-cta-strip--founders::before {
+  left: 10%;
+  right: 10%;
+  height: 100%;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: linear-gradient(90deg, #7f1d1d, #dc2626 48%, #991b1b);
+  box-shadow: none;
+}
+.hub-steps-cta-strip--founders .hub-steps-cta-text {
+  color: #fff7ed;
+  font-style: normal;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  text-shadow: none;
+}
+.hub-steps-slide-inner--founders .hub-steps-promo-link {
+  color: #fff7ed;
+}
+.hub-steps-slide-inner--founders .hub-steps-promo-link:hover {
+  color: #fecaca;
+}
+.hub-steps-slide-inner--founders .hub-steps-promo-link--muted {
+  color: #fecaca;
+  font-weight: 600;
+}
+/* Live draft — indigo clock board, cyan rail, amber readout */
+.hub-steps-slide-inner--draft {
+  position: relative;
+  margin: 0 2px;
+  padding: 14px 16px 10px 18px;
+  border-radius: 2px 18px 2px 18px;
+  border: 1px solid rgba(103, 232, 249, 0.4);
+  background:
+    linear-gradient(118deg, rgba(34, 211, 238, 0.28) 0%, transparent 36%),
+    linear-gradient(180deg, #0f172a 0%, #0b1220 58%, #1a1408 100%),
+    #070b16;
+  box-shadow:
+    inset 4px 0 0 #22d3ee,
+    inset 0 0 0 1px rgba(251, 191, 36, 0.28),
+    0 8px 22px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+.hub-steps-slide-inner--draft::after {
+  content: "";
+  position: absolute;
+  right: -28px;
+  top: -36px;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.38) 0%, transparent 68%);
+  pointer-events: none;
+}
+.hub-steps-slide-inner--draft > * {
+  position: relative;
+  z-index: 1;
+}
+.hub-steps-slide-inner--draft .hub-steps-promo-kicker {
+  color: #67e8f9;
+  letter-spacing: 0.2em;
+}
+.hub-steps-slide-inner--draft .hub-steps-promo-title {
+  color: #f8fafc;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  text-shadow: 0 0 16px rgba(34, 211, 238, 0.5);
+}
+.hub-steps-slide-inner--draft .hub-steps-promo-body {
+  color: #e0f2fe;
+}
+.hub-steps-cta-strip--draft {
+  width: min(100%, 22rem);
+  padding: 5px 12px 6px;
+}
+.hub-steps-slide-inner--draft .hub-steps-cta-strip--draft::before {
+  left: 16%;
+  right: 16%;
+  height: 100%;
+  transform: translateY(-50%) skewX(-10deg);
+  border-radius: 2px;
+  background: linear-gradient(90deg, #d97706, #fbbf24 52%, #f59e0b);
+  box-shadow: 0 0 0 1px rgba(12, 18, 32, 0.55);
+}
+.hub-steps-cta-strip--draft .hub-steps-cta-text {
+  color: #0c1224;
+  font-style: normal;
+  letter-spacing: 0.08em;
+  text-shadow: none;
+}
+.hub-steps-slide-inner--draft .hub-steps-promo-link {
+  color: #e0f2fe;
+}
+.hub-steps-slide-inner--draft .hub-steps-promo-link:hover {
+  color: #fbbf24;
+}
+.hub-steps-slide-inner--draft .hub-steps-promo-link--muted {
+  color: #67e8f9;
+  font-weight: 600;
+}
 .hub-steps-promo-kicker {
   margin: 0;
   font-size: clamp(0.7rem, 1.4vw, 0.85rem);
@@ -8369,7 +8506,8 @@ button.hub-leaderboard-week-nav-btn:disabled {
     box-sizing: border-box;
   }
   .hub-latest-feed-item > .hub-article-feed-card,
-  .hub-latest-feed-item > .hub-event-preview-link {
+  .hub-latest-feed-item > .hub-event-preview-link,
+  .hub-latest-feed-item > .hub-founders-feed-card {
     width: 100%;
     box-sizing: border-box;
   }
@@ -8510,8 +8648,34 @@ button.hub-leaderboard-week-nav-btn:disabled {
   .hub-steps-promo-link {
     font-size: 0.72rem;
   }
-  .hub-steps-cta-strip--mania {
+  .hub-steps-slide-inner--founders {
+    margin: 0;
+    padding: 6px 22px 4px;
+    border-radius: 8px;
+    box-shadow: inset 0 1px 0 rgba(255, 247, 237, 0.22);
+  }
+  .hub-steps-slide-inner--draft {
+    margin: 0;
+    padding: 6px 22px 4px 24px;
+    border-radius: 2px 10px 2px 10px;
+    box-shadow:
+      inset 3px 0 0 #22d3ee,
+      inset 0 0 0 1px rgba(251, 191, 36, 0.22);
+  }
+  .hub-steps-cta-strip--mania,
+  .hub-steps-cta-strip--founders,
+  .hub-steps-cta-strip--draft {
     width: 100%;
+  }
+  .hub-steps-slide-inner--draft .hub-steps-cta-strip--draft::before {
+    height: 100%;
+    left: 6%;
+    right: 6%;
+  }
+  .hub-steps-slide-inner--founders .hub-steps-cta-strip--founders::before {
+    height: 100%;
+    left: 4%;
+    right: 4%;
   }
   .hub-steps-slide-inner--mania .hub-steps-cta-strip--mania::before {
     height: 78%;

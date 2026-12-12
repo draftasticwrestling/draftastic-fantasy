@@ -19,6 +19,7 @@ type PromoSlide = {
 
 const SLIDES: PromoSlide[] = [
   { id: "public", ariaLabel: "Public leagues" },
+  { id: "founders-invite", ariaLabel: "Beat the Founders invite for public league winners" },
   { id: "mania", ariaLabel: "Road to WrestleMania private leagues" },
   { id: "live-draft", ariaLabel: "Live drafts" },
 ];
@@ -42,6 +43,29 @@ function PublicLeagueSlide() {
       </div>
       <div className="hub-steps-cta-strip">
         <p className="hub-steps-cta-text">New public leagues start every Monday</p>
+      </div>
+    </div>
+  );
+}
+
+function FoundersInviteSlide() {
+  return (
+    <div className="hub-steps-slide-inner hub-steps-slide-inner--promo hub-steps-slide-inner--founders">
+      <p className="hub-steps-promo-kicker">Public league winners</p>
+      <p className="hub-steps-promo-title">Beat the Founders Invite</p>
+      <div className="hub-steps-cta-strip hub-steps-cta-strip--founders">
+        <p className="hub-steps-cta-text">Road to SummerSlam</p>
+      </div>
+      <p className="hub-steps-promo-body">
+        Win a public league and earn an invite to the Beat the Founders contest next season.
+      </p>
+      <div className="hub-steps-promo-links">
+        <Link href="/play" className="hub-steps-promo-link">
+          Play Now
+        </Link>
+        <Link href="/how-it-works?tab=beat-the-founders" className="hub-steps-promo-link hub-steps-promo-link--muted">
+          How it Works
+        </Link>
       </div>
     </div>
   );
@@ -72,13 +96,13 @@ function ManiaSlide() {
 
 function LiveDraftSlide() {
   return (
-    <div className="hub-steps-slide-inner hub-steps-slide-inner--promo hub-steps-slide-inner--mania">
+    <div className="hub-steps-slide-inner hub-steps-slide-inner--promo hub-steps-slide-inner--draft">
       <p className="hub-steps-promo-kicker">New this season</p>
       <p className="hub-steps-promo-title">Live Drafts</p>
       <p className="hub-steps-promo-body">
         Meet in the lobby, mark ready, and pick in turn when the GM starts the draft.
       </p>
-      <div className="hub-steps-cta-strip hub-steps-cta-strip--mania">
+      <div className="hub-steps-cta-strip hub-steps-cta-strip--draft">
         <p className="hub-steps-cta-text">Two minutes on the clock</p>
       </div>
       <div className="hub-steps-promo-links">
@@ -98,6 +122,8 @@ function LiveDraftSlide() {
 
 function slideContent(id: string) {
   switch (id) {
+    case "founders-invite":
+      return <FoundersInviteSlide />;
     case "mania":
       return <ManiaSlide />;
     case "live-draft":
