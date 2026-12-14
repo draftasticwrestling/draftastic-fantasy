@@ -143,7 +143,7 @@ export const WWE_2K_CARD_LOGO_SRC = `${EVENT_LOGOS_BASE}/2K26.png`;
 /** Map event type (from eventClassifier) to EventLogoKey for EVENT_LOGO_URLS. */
 export function eventTypeToLogoKey(eventType: string): EventLogoKey | null {
   const t = (eventType || "").toLowerCase().trim();
-  if (t === "raw") return "raw";
+  if (t === "raw" || t === "john-cena-classic") return "raw";
   if (t === "smackdown") return "smackdown";
   if (t === "nxt") return "nxt";
   if (t.startsWith("wrestlemania")) return "wrestlemania";

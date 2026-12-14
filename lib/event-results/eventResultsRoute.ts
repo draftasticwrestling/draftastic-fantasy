@@ -49,8 +49,9 @@ export function slugifyEventResultsName(name: string | null | undefined): string
 
 /**
  * SEO path segment. Weekly shows stay `raw|smackdown|nxt|main-event` plus the date.
- * Premium events use the show name plus the date, because two PLEs can share a night
- * (Wrestlepalooza and NXT TLC are both 2026-12-12). Falls back to the DB id when the date is missing.
+ * Premium events, and a named Raw special such as The John Cena Classic, use the show
+ * name plus the date. Two shows can share a night (Wrestlepalooza and NXT TLC, or two
+ * Raws). Falls back to the DB id when the date is missing.
  */
 export function buildEventResultsSlug(event: {
   name?: string | null;

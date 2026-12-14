@@ -37,6 +37,7 @@ const WEEKLY_TIMELINE_TYPES = new Set<string>([
   EVENT_TYPES.RAW,
   EVENT_TYPES.SMACKDOWN,
   EVENT_TYPES.MAIN_EVENT,
+  EVENT_TYPES.JOHN_CENA_CLASSIC,
 ]);
 
 /** Season-capping shows — bold in the UI. */

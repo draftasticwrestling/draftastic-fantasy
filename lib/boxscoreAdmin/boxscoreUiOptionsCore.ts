@@ -12,6 +12,7 @@ export type BoxscoreUiOptionCategory = "event_type" | "stipulation" | "special_w
 export const DEFAULT_EVENT_TYPE_LABELS = [
   "AAA",
   "RAW",
+  "The John Cena Classic",
   "SmackDown",
   "WWE NXT",
   "NXT Stand and Deliver",

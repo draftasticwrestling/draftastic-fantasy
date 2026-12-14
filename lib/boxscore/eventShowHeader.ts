@@ -156,7 +156,10 @@ export function formatBroadcastDateTime(isoTs: string | null | undefined): strin
   });
 }
 
-export function buildTitleShow(event: { name?: string | null }): string {
+export function buildTitleShow(event: { name?: string | null; id?: string | null }): string {
+  if (classifyEventType(event.name ?? "", event.id ?? "") === EVENT_TYPES.JOHN_CENA_CLASSIC) {
+    return "John Cena Classic";
+  }
   const showType = getEventShowType(event);
   const showLabel =
     showType === "raw"

@@ -5,7 +5,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { getEventShowType } from "@/lib/boxscore/eventShowHeader";
-import { classifyEventType, isNxtBrandEventType } from "@/lib/scoring/parsers/eventClassifier.js";
+import { classifyEventType, EVENT_TYPES, isNxtBrandEventType } from "@/lib/scoring/parsers/eventClassifier.js";
 
 export type HubPreviewEventRow = {
   id: string;
@@ -66,8 +66,10 @@ function compareUpcomingFeedPriority(a: HubPreviewEventRow, b: HubPreviewEventRo
 }
 
 function upcomingFeedRank(event: HubPreviewEventRow): number {
+  const typed = classifyEventType(event.name ?? "", event.id ?? "");
+  if (typed === EVENT_TYPES.JOHN_CENA_CLASSIC) return 2;
   const show = getEventShowType(event);
-  const nxt = isNxtBrandEventType(classifyEventType(event.name ?? "", event.id ?? ""));
+  const nxt = isNxtBrandEventType(typed);
   if (show === "ple" && !nxt) return 0;
   if (show === "ple") return 1;
   if (show === "raw" || show === "smackdown") return 2;
