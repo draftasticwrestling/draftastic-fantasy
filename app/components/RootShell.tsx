@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import EventListBar from "./EventListBar";
 import Nav from "./Nav";
+import NavigationProgress from "./NavigationProgress";
 import PageLayout from "./PageLayout";
 import LoginNudges from "./LoginNudges";
 import { getOrCreateVisitorKey } from "@/lib/client/visitorKey";
@@ -58,6 +59,7 @@ export default function RootShell({ children, recentEvents }: RootShellProps) {
 
   return (
     <>
+      <NavigationProgress />
       <EventListBar events={recentEvents} />
       <div className="nav-sticky-wrap">
         <Nav />

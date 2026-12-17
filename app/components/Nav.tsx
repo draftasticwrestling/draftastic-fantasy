@@ -16,6 +16,7 @@ import { leagueUsesSalaryCap, ROAD_TO_SUMMERSLAM_SEASON_SLUG } from "@/lib/leagu
 import { resolveManagerPresetDisplayUrl } from "@/lib/managerAvatarPresets";
 import { getXpLevelInfo } from "@/lib/xp/xpLevels";
 import { PLAY_PATH } from "@/lib/playFunnel";
+import { notifyNavigationStart } from "@/app/components/NavigationProgress";
 import { mergeAnonymousHowItWorksViewIfNeeded } from "@/lib/client/howItWorksEngagement";
 import { isPastEndOfDayPst } from "@/lib/pstCivilTime";
 
@@ -1018,8 +1019,9 @@ export default function Nav() {
                 value={currentLeagueSlug ?? ""}
                 onChange={(e) => {
                   const nextSlug = e.target.value;
-                  if (!nextSlug) return;
+                  if (!nextSlug || nextSlug === currentLeagueSlug) return;
                   rememberLastLeague(nextSlug);
+                  notifyNavigationStart(e.currentTarget);
                   router.push(`/leagues/${nextSlug}`);
                 }}
               >

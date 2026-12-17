@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { notifyNavigationStart } from "@/app/components/NavigationProgress";
 import { reportSiteIssue } from "@/app/components/siteIssueReport";
 
 type Props = { token?: string; initialCode?: string };
@@ -16,6 +17,7 @@ export function JoinLeagueForm({ token, initialCode = "" }: Props) {
 
   const redirectAfterJoin = (data: { redirect_to?: string; league_slug?: string }) => {
     setJoined(true);
+    notifyNavigationStart();
     router.push(
       typeof data.redirect_to === "string"
         ? data.redirect_to

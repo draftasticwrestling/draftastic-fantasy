@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { reportSiteIssue } from "@/app/components/siteIssueReport";
 import { LAST_LEAGUE_STORAGE_KEY, writeLastLeagueCookie } from "@/lib/lastLeagueCookie";
 import { useState } from "react";
+import { notifyNavigationStart } from "@/app/components/NavigationProgress";
 import { ClosedPrivateCreatePanel } from "@/app/leagues/ClosedPrivateCreatePanel";
 import {
   PUBLIC_JOIN_STEPS,
@@ -66,13 +67,14 @@ export function PlayFunnel({
         const message = data.error ?? "Could not join league.";
         setError(message);
         reportSiteIssue({ kind: "action_failed", section: "Join", path: "/play", message });
+        setLoading(false);
         return;
       }
+      notifyNavigationStart();
       redirectAfterJoin(data);
     } catch {
       setError("Request failed.");
       reportSiteIssue({ kind: "action_failed", section: "Join", path: "/play", message: "Request failed." });
-    } finally {
       setLoading(false);
     }
   };

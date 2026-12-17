@@ -10704,6 +10704,56 @@ button.hub-leaderboard-week-nav-btn:disabled {
   gap: 12px 16px;
 }
 
+/* Slow navigations: spinner on the clicked control, and the league loading message. */
+@keyframes nav-pending-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+a.is-nav-pending::after,
+button.is-nav-pending::after,
+a[data-nav-pending="true"]::after,
+button[data-nav-pending="true"]::after {
+  content: "";
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-left: 0.45em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -0.08em;
+  flex: 0 0 auto;
+  animation: nav-pending-spin 0.65s linear infinite;
+}
+
+.route-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 42vh;
+  color: var(--color-text);
+  text-align: center;
+}
+
+.route-loading p {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.route-loading-spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid rgba(26, 115, 232, 0.2);
+  border-top-color: var(--color-blue, #1a73e8);
+  border-radius: 50%;
+  animation: nav-pending-spin 0.7s linear infinite;
+}
+
 
 
 
