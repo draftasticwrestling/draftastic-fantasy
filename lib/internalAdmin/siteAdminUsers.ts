@@ -2,6 +2,10 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { User } from "@supabase/supabase-js";
+import {
+  isoInActivityWindow,
+  type UserActivityWindow,
+} from "@/lib/internalAdmin/userActivityWindow";
 
 /** Max pages of auth users to scan when searching (100 users per page). */
 const SEARCH_SCAN_MAX_PAGES = 20;
@@ -212,9 +216,95 @@ async function enrichWithDraftPrefCounts(admin: SupabaseClient, rows: SiteAdminU
   }));
 }
 
+const ACTIVITY_EVENT_PAGE = 1000;
+const ACTIVITY_EVENT_MAX_PAGES = 40;
+
+function noteActivity(map: Map<string, number>, userId: string | null | undefined, iso: string | null | undefined) {
+  if (!userId || !iso) return;
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return;
+  const prev = map.get(userId);
+  if (prev == null || t > prev) map.set(userId, t);
+}
+
+/** Users with a recorded visit, sign-in, or profile activity inside the window. */
+async function loadActiveUserIds(
+  admin: SupabaseClient,
+  window: UserActivityWindow
+): Promise<{ ids: Map<string, number>; truncated: boolean; error: string | null }> {
+  const ids = new Map<string, number>();
+  if (!window.startIso) return { ids, truncated: false, error: null };
+
+  for (let page = 0; page < 20; page++) {
+    const from = page * ACTIVITY_EVENT_PAGE;
+    let profileQuery = admin
+      .from("profiles")
+      .select("id, last_activity_at")
+      .not("last_activity_at", "is", null)
+      .gte("last_activity_at", window.startIso)
+      .range(from, from + ACTIVITY_EVENT_PAGE - 1);
+    if (window.endIso) profileQuery = profileQuery.lt("last_activity_at", window.endIso);
+    const profiles = await profileQuery;
+    if (profiles.error && /last_activity_at/i.test(profiles.error.message ?? "")) break;
+    if (profiles.error) return { ids, truncated: false, error: profiles.error.message };
+    const rows = profiles.data ?? [];
+    for (const row of rows) {
+      noteActivity(ids, (row as { id?: string }).id, (row as { last_activity_at?: string | null }).last_activity_at);
+    }
+    if (rows.length < ACTIVITY_EVENT_PAGE) break;
+  }
+
+  let truncated = false;
+  for (let page = 0; page < ACTIVITY_EVENT_MAX_PAGES; page++) {
+    const from = page * ACTIVITY_EVENT_PAGE;
+    let eventQuery = admin
+      .from("engagement_events")
+      .select("user_id, occurred_at")
+      .not("user_id", "is", null)
+      .gte("occurred_at", window.startIso)
+      .order("occurred_at", { ascending: false })
+      .range(from, from + ACTIVITY_EVENT_PAGE - 1);
+    if (window.endIso) eventQuery = eventQuery.lt("occurred_at", window.endIso);
+    const events = await eventQuery;
+    if (events.error) return { ids, truncated: false, error: events.error.message };
+    const rows = events.data ?? [];
+    for (const row of rows) {
+      noteActivity(
+        ids,
+        (row as { user_id?: string | null }).user_id,
+        (row as { occurred_at?: string | null }).occurred_at
+      );
+    }
+    if (rows.length < ACTIVITY_EVENT_PAGE) break;
+    if (page === ACTIVITY_EVENT_MAX_PAGES - 1) truncated = true;
+  }
+
+  return { ids, truncated, error: null };
+}
+
+async function usersByIds(admin: SupabaseClient, ids: string[]): Promise<{ users: User[]; error: string | null }> {
+  const users: User[] = [];
+  for (let i = 0; i < ids.length; i += 8) {
+    const chunk = ids.slice(i, i + 8);
+    const loaded = await Promise.all(
+      chunk.map(async (id) => {
+        const { data, error } = await admin.auth.admin.getUserById(id);
+        if (error) return { error: error.message, user: null as User | null };
+        return { error: null, user: data.user ?? null };
+      })
+    );
+    for (const item of loaded) {
+      if (item.error) return { users: [], error: item.error };
+      if (item.user) users.push(item.user);
+    }
+  }
+  const byId = new Map(users.map((user) => [user.id, user]));
+  return { users: ids.map((id) => byId.get(id)).filter((user): user is User => Boolean(user)), error: null };
+}
+
 export async function siteAdminListUsers(
   admin: SupabaseClient,
-  opts: { page: number; perPage: number; q: string }
+  opts: { page: number; perPage: number; q: string; activity: UserActivityWindow }
 ): Promise<{
   rows: SiteAdminUserRow[];
   total: number;
@@ -225,8 +315,22 @@ export async function siteAdminListUsers(
   const perPage = Math.min(100, Math.max(5, Math.floor(opts.perPage)));
   const q = opts.q.trim();
   const qLower = q.toLowerCase();
+  const activity = opts.activity;
+  const filteringActivity = Boolean(activity.startIso);
 
-  if (!q) {
+  let activeIds: Map<string, number> | null = null;
+  let activityTruncated = false;
+  if (filteringActivity) {
+    const active = await loadActiveUserIds(admin, activity);
+    if (active.error) return { rows: [], total: 0, error: active.error, searchHint: null };
+    activeIds = active.ids;
+    activityTruncated = active.truncated;
+  }
+  const activityHint = activityTruncated
+    ? "Activity search stopped after 40,000 recorded events. Narrow the period if an account is missing."
+    : null;
+
+  if (!q && !filteringActivity) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage });
     if (error) {
       return { rows: [], total: 0, error: error.message, searchHint: null };
@@ -242,6 +346,24 @@ export async function siteAdminListUsers(
     return { rows, total, error: null, searchHint: null };
   }
 
+  if (!q && activeIds) {
+    const ordered = [...activeIds.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    const total = ordered.length;
+    const totalPages = Math.max(1, Math.ceil(total / perPage));
+    const pageClamped = Math.min(page, totalPages);
+    const start = (pageClamped - 1) * perPage;
+    const pageIds = ordered.slice(start, start + perPage).map(([id]) => id);
+    const loaded = await usersByIds(admin, pageIds);
+    if (loaded.error) return { rows: [], total: 0, error: loaded.error, searchHint: activityHint };
+    const profMap = await enrichWithProfiles(admin, loaded.users);
+    const withLeagueCounts = await enrichWithLeagueCounts(
+      admin,
+      loaded.users.map((u) => toRow(u, profMap.get(u.id)))
+    );
+    const rows = await enrichWithDraftPrefCounts(admin, withLeagueCounts);
+    return { rows, total, error: null, searchHint: activityHint };
+  }
+
   const matches: SiteAdminUserRow[] = [];
   let searchMayOmitUsers = false;
 
@@ -255,9 +377,9 @@ export async function siteAdminListUsers(
     const profMap = await enrichWithProfiles(admin, users);
     for (const u of users) {
       const prof = profMap.get(u.id);
-      if (matchesQuery(u, prof, qLower)) {
-        matches.push(toRow(u, prof));
-      }
+      if (!matchesQuery(u, prof, qLower)) continue;
+      if (activeIds && !activeIds.has(u.id) && !isoInActivityWindow(prof?.last_activity_at, activity)) continue;
+      matches.push(toRow(u, prof));
     }
     if (users.length < 100) break;
     if (scanPage === SEARCH_SCAN_MAX_PAGES) {
@@ -265,17 +387,26 @@ export async function siteAdminListUsers(
     }
   }
 
-  matches.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  if (activeIds) {
+    matches.sort((a, b) => (activeIds.get(b.id) ?? 0) - (activeIds.get(a.id) ?? 0) || a.id.localeCompare(b.id));
+  } else {
+    matches.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  }
   const total = matches.length;
   const totalPages = Math.max(1, Math.ceil(total / perPage));
   const pageClamped = Math.min(page, totalPages);
   const start = (pageClamped - 1) * perPage;
   const withLeagueCounts = await enrichWithLeagueCounts(admin, matches.slice(start, start + perPage));
   const rows = await enrichWithDraftPrefCounts(admin, withLeagueCounts);
-  const searchHint = searchMayOmitUsers
-    ? `Search scanned up to ${SEARCH_SCAN_MAX_PAGES * 100} accounts. Refine the query if you do not see the user.`
-    : null;
-  return { rows, total, error: null, searchHint };
+  const searchHint = [
+    searchMayOmitUsers
+      ? `Search scanned up to ${SEARCH_SCAN_MAX_PAGES * 100} accounts. Refine the query if you do not see the user.`
+      : null,
+    activityHint,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return { rows, total, error: null, searchHint: searchHint || null };
 }
 
 export async function siteAdminGetUserDetail(

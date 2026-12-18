@@ -1,7 +1,6 @@
 import { unstable_cache } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isBeatTheFoundersManager } from "@/lib/beatTheFoundersLeague";
-import { factionDisplayName } from "@/lib/factionName";
 import {
   computeMatchupWltByUserId,
   getCurrentWeekStart,
@@ -182,7 +181,7 @@ function buildWeekMatchups(
       const identity = nameByUserId.get(userId);
       return {
         userId,
-        name: identity?.name ?? "Faction",
+        name: identity?.name ?? "Manager",
         avatarUrl: identity?.avatarUrl ?? null,
         points: week.pointsByUserId[userId] ?? 0,
       };
@@ -256,12 +255,12 @@ async function loadBeatTheFoundersPublicBoardInner(): Promise<FoundersPublicBoar
 
   const nameByUserId = new Map(
     members.map((member) => {
-      const name = factionDisplayName(member, "Faction");
+      const ownerName = cleanText(member.display_name) ?? "Manager";
       return [
         member.user_id,
         {
-          name,
-          managerName: cleanText(member.display_name) ?? name,
+          name: ownerName,
+          managerName: ownerName,
           avatarUrl: resolvedManagerAvatarUrl(member),
           isFounder: isBeatTheFoundersManager(member.user_id),
           catchphrase: cleanText(member.manager_catchphrase),
@@ -299,7 +298,7 @@ async function loadBeatTheFoundersPublicBoardInner(): Promise<FoundersPublicBoar
     const record = wltByUserId[userId] ?? { w: 0, l: 0, t: 0 };
     return {
       userId,
-      name: identity?.name ?? "Faction",
+      name: identity?.name ?? "Manager",
       managerName: identity?.managerName ?? "Manager",
       avatarUrl: identity?.avatarUrl ?? null,
       isFounder: identity?.isFounder ?? false,
@@ -376,7 +375,7 @@ async function loadBeatTheFoundersPublicBoardInner(): Promise<FoundersPublicBoar
     );
     return {
       userId,
-      name: identity?.name ?? "Faction",
+      name: identity?.name ?? "Manager",
       managerName: identity?.managerName ?? "Manager",
       avatarUrl: identity?.avatarUrl ?? null,
       isFounder: identity?.isFounder ?? false,
@@ -396,6 +395,6 @@ async function loadBeatTheFoundersPublicBoardInner(): Promise<FoundersPublicBoar
 
 export const loadBeatTheFoundersPublicBoard = unstable_cache(
   loadBeatTheFoundersPublicBoardUncached,
-  ["beat-the-founders-public-board-v1"],
+  ["beat-the-founders-public-board-v2"],
   { revalidate: 120 }
 );

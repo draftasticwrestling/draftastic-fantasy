@@ -1,6 +1,12 @@
 import Link from "next/link";
+import UsersListFilters from "@/app/internal-admin/users/UsersListFilters";
 import { siteAdminListUsers } from "@/lib/internalAdmin/siteAdminUsers";
 import { getServiceRoleClient } from "@/lib/internalAdmin/serviceClient";
+import {
+  parseUserActivityFilter,
+  userActivityFilterLabel,
+  userActivityWindow,
+} from "@/lib/internalAdmin/userActivityWindow";
 import styles from "../internal-admin.module.css";
 
 export const metadata = {
@@ -15,10 +21,12 @@ function parsePositiveInt(value: string | undefined, fallback: number): number {
 export default async function InternalAdminUsersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; page?: string; ok?: string; err?: string }>;
+  searchParams: Promise<{ q?: string; page?: string; ok?: string; err?: string; active?: string }>;
 }) {
-  const { q = "", page: pageParam, ok, err } = await searchParams;
+  const { q = "", page: pageParam, ok, err, active: activeParam } = await searchParams;
   const page = parsePositiveInt(pageParam, 1);
+  const active = parseUserActivityFilter(activeParam);
+  const activity = userActivityWindow(active);
   const admin = getServiceRoleClient();
 
   if (!admin) {
@@ -34,13 +42,18 @@ export default async function InternalAdminUsersPage({
   }
 
   const perPage = 50;
-  const { rows, total, error, searchHint } = await siteAdminListUsers(admin, { page, perPage, q });
+  const { rows, total, error, searchHint } = await siteAdminListUsers(admin, { page, perPage, q, activity });
 
   const totalPages = Math.max(1, Math.ceil(total / perPage));
   const safePage = Math.min(page, totalPages);
+  const filteringActivity = active !== "all";
+  const periodPhrase = userActivityFilterLabel(active).toLowerCase().startsWith("last ")
+    ? `the ${userActivityFilterLabel(active).toLowerCase()}`
+    : userActivityFilterLabel(active).toLowerCase();
   const qs = (p: number) => {
     const sp = new URLSearchParams();
     if (q.trim()) sp.set("q", q.trim());
+    if (filteringActivity) sp.set("active", active);
     if (p > 1) sp.set("page", String(p));
     const s = sp.toString();
     return s ? `?${s}` : "";
@@ -54,27 +67,7 @@ export default async function InternalAdminUsersPage({
         metadata.
       </p>
 
-      <form method="get" action="/internal-admin/users" style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 24 }}>
-        <label style={{ flex: "1 1 220px", minWidth: 180 }}>
-          <input
-            type="search"
-            name="q"
-            defaultValue={q}
-            placeholder="Email, name, or user id…"
-            className="admin-article-input"
-            style={{ width: "100%" }}
-            aria-label="Search users"
-          />
-        </label>
-        <button type="submit" className="admin-article-submit">
-          Search
-        </button>
-        {q.trim() ? (
-          <Link href="/internal-admin/users" className="app-link" style={{ alignSelf: "center", fontSize: 14 }}>
-            Clear
-          </Link>
-        ) : null}
-      </form>
+      <UsersListFilters q={q} active={active} />
 
       {ok ? (
         <p style={{ color: "#166534", background: "#ecfdf3", border: "1px solid #bbf7d0", borderRadius: 8, padding: "10px 12px" }}>{ok}</p>
@@ -104,16 +97,26 @@ export default async function InternalAdminUsersPage({
 
       {!error && rows.length === 0 ? (
         <p style={{ color: "var(--color-text-muted)" }}>
-          {q.trim() ? "No accounts match that search." : "No accounts returned."}
+          {q.trim() && filteringActivity
+            ? `No accounts match that search and were active in ${periodPhrase}.`
+            : filteringActivity
+              ? `No accounts were active in ${periodPhrase}.`
+              : q.trim()
+                ? "No accounts match that search."
+                : "No accounts returned."}
         </p>
       ) : null}
 
       {!error && rows.length > 0 ? (
         <>
           <p style={{ color: "var(--color-text-muted)", fontSize: 14, marginBottom: 12 }}>
-            {q.trim()
-              ? `${total} match${total === 1 ? "" : "es"}`
-              : `${total} account${total === 1 ? "" : "s"} total`}
+            {q.trim() && filteringActivity
+              ? `${total} match${total === 1 ? "" : "es"} active in ${periodPhrase}`
+              : filteringActivity
+                ? `${total} account${total === 1 ? "" : "s"} active in ${periodPhrase}`
+                : q.trim()
+                  ? `${total} match${total === 1 ? "" : "es"}`
+                  : `${total} account${total === 1 ? "" : "s"} total`}
             {totalPages > 1 ? ` · page ${safePage} of ${totalPages}` : ""}
           </p>
           <div style={{ overflowX: "auto" }}>

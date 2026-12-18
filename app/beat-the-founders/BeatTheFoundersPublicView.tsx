@@ -69,10 +69,7 @@ export function BeatTheFoundersPublicView({
               />
               <div className="btf-standing-name">
                 <a href={`#roster-${row.userId}`}>{row.name}</a>
-                <span>
-                  {row.managerName}
-                  {row.isFounder ? " · Founder" : ""}
-                </span>
+                {row.isFounder ? <span>Founder</span> : null}
               </div>
               <span className="btf-record">{formatFoundersRecord(row)}</span>
               <span className="btf-points">{formatFoundersPoints(row.points)}</span>
@@ -133,7 +130,7 @@ export function BeatTheFoundersPublicView({
 
       <section id="rosters" className="btf-public-section">
         <h2>Rosters</h2>
-        <nav className="btf-roster-jump" aria-label="Factions">
+        <nav className="btf-roster-jump" aria-label="Owners">
           {board.rosters.map((roster) => (
             <a key={roster.userId} href={`#roster-${roster.userId}`}>
               {roster.name}
@@ -153,11 +150,13 @@ export function BeatTheFoundersPublicView({
                 />
                 <div>
                   <h3>{roster.name}</h3>
-                  <p>
-                    {roster.managerName}
-                    {roster.isFounder ? " · Founder" : ""}
-                    {roster.wrestlers.length > 0 ? ` · ${roster.wrestlers.length} wrestlers` : ""}
-                  </p>
+                  {roster.isFounder || roster.wrestlers.length > 0 ? (
+                    <p>
+                      {roster.isFounder ? "Founder" : ""}
+                      {roster.isFounder && roster.wrestlers.length > 0 ? " · " : ""}
+                      {roster.wrestlers.length > 0 ? `${roster.wrestlers.length} wrestlers` : ""}
+                    </p>
+                  ) : null}
                   {roster.catchphrase ? <p className="btf-catchphrase">{roster.catchphrase}</p> : null}
                 </div>
               </header>
