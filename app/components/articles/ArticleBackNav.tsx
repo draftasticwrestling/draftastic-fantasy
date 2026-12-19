@@ -1,47 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
-import { getPreviousPath } from "../navigationOrigin";
+import { HistoryBackLink } from "../HistoryBackButton";
 
-function subscribe() {
-  return () => {};
-}
-
-function backTarget(previous: string | null): { href: string; label: string; useHistory: boolean } {
-  if (previous == null) return { href: "/", label: "← Home", useHistory: false };
-  if (previous === "/") return { href: "/", label: "← Home", useHistory: true };
-  if (previous === "/news") return { href: "/news", label: "← News", useHistory: true };
-  return { href: "/", label: "← Back", useHistory: true };
-}
-
-/** Return link matches the page that opened the article. Home is the default. */
+/** Return link follows the pages that opened the article. News stays available as a shortcut. */
 export function ArticleBackNav() {
-  const previous = useSyncExternalStore(subscribe, getPreviousPath, () => null);
-  const primary = backTarget(previous);
-
   return (
     <p className="news-article-nav">
-      <Link
-        href={primary.href}
-        className="app-link"
-        onClick={(event) => {
-          if (!primary.useHistory) return;
-          event.preventDefault();
-          window.history.back();
-        }}
-      >
-        {primary.label}
+      <HistoryBackLink fallbackHref="/news">← Back</HistoryBackLink>
+      <Link href="/news" className="app-link news-article-nav-secondary">
+        News
       </Link>
-      {previous === "/news" ? (
-        <Link href="/" className="app-link news-article-nav-secondary">
-          Home
-        </Link>
-      ) : (
-        <Link href="/news" className="app-link news-article-nav-secondary">
-          News
-        </Link>
-      )}
     </p>
   );
 }

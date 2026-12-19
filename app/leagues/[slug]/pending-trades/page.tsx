@@ -11,6 +11,7 @@ import {
 import { factionDisplayName } from "@/lib/factionName";
 import { GmToolsNav } from "../league-settings/GmToolsNav";
 import { GmAwaitingTradeApprovals } from "../GmAwaitingTradeApprovals";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 export const dynamic = "force-dynamic";
 
@@ -68,9 +69,7 @@ export default async function PendingTransactionsPage({
   return (
     <main className="app-page" style={{ maxWidth: 720, margin: "0 auto", paddingTop: 10 }}>
       <p style={{ marginBottom: 14 }}>
-        <Link href={`/leagues/${slug}`} className="app-link" style={{ fontWeight: 600 }}>
-          ← League
-        </Link>
+        <HistoryBackLink fallbackHref={`/leagues/${slug}`} className="app-link">← Back</HistoryBackLink>
       </p>
       <h1 style={{ fontSize: "1.5rem", marginBottom: 8, color: "var(--color-text)" }}>
         Pending Transactions

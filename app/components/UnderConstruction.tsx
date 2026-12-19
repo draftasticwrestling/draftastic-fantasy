@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 type Props = {
   title?: string;
@@ -21,13 +21,9 @@ export default function UnderConstruction({ title = "Under Construction", league
         This page is not ready yet. Check back later.
       </p>
       {leagueSlug ? (
-        <Link href={`/leagues/${leagueSlug}`} className="app-link" style={{ fontWeight: 600 }}>
-          ← Back to league
-        </Link>
+        <HistoryBackLink fallbackHref={`/leagues/${leagueSlug}`} className="app-link">← Back</HistoryBackLink>
       ) : (
-        <Link href="/" className="app-link" style={{ fontWeight: 600 }}>
-          ← Home
-        </Link>
+        <HistoryBackLink fallbackHref={"/"} className="app-link">← Back</HistoryBackLink>
       )}
     </main>
   );

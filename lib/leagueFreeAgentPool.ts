@@ -9,13 +9,6 @@ import { isHiddenCanonicalListSlug } from "@/lib/scoring/personaResolution.js";
 import { isMainBrandWrestlerRosterForLeague } from "@/lib/wrestlerRosterFromBrand";
 import type { SalaryCapLeaguePoolInput } from "@/lib/salaryCapWrestlerPool";
 
-function read2kRating(row: Record<string, unknown>, key: string): number | null {
-  const v = row[key];
-  if (v == null || v === "") return null;
-  const n = Number(v);
-  return Number.isNaN(n) ? null : n;
-}
-
 /** Free agents for exclusive draft leagues: eligible pool wrestlers not rostered in this league. */
 export async function buildLeagueFreeAgentPool(
   supabase: SupabaseClient,
@@ -26,7 +19,7 @@ export async function buildLeagueFreeAgentPool(
   const [wrestlersResult, championshipContext] = await Promise.all([
     supabase
       .from("wrestlers")
-      .select('id, name, brand, image_url, gender, "Status", "2K26 rating", "2K25 rating"')
+      .select('id, name, brand, image_url, gender, "Status"')
       .order("name", { ascending: true }),
     loadWrestlerCurrentChampionshipContext(supabase),
   ]);
@@ -46,8 +39,6 @@ export async function buildLeagueFreeAgentPool(
         image_url?: string | null;
         gender?: string | null;
         Status?: string | null;
-        "2K26 rating"?: unknown;
-        "2K25 rating"?: unknown;
       };
       const raw = row as Record<string, unknown>;
       const name = row.name ?? row.id;
@@ -64,8 +55,6 @@ export async function buildLeagueFreeAgentPool(
         imageUrl: row.image_url ?? null,
         gender: row.gender ?? null,
         status: (raw.Status ?? raw.status) != null ? String(raw.Status ?? raw.status) : null,
-        rating2k26: read2kRating(raw, "2K26 rating"),
-        rating2k25: read2kRating(raw, "2K25 rating"),
         currentChampionship: champ.displayLine,
         championBeltImageUrl: champ.beltImageUrl,
       };

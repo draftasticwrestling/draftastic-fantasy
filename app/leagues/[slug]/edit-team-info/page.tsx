@@ -6,6 +6,7 @@ import { getServerAuth } from "@/lib/supabase/serverAuth";
 import { EditTeamNameForm } from "../team/EditTeamNameForm";
 import { EditManagerCatchphraseForm } from "../team/EditManagerCatchphraseForm";
 import { LeagueManagerAvatarField } from "../team/LeagueManagerAvatarField";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 export const dynamic = "force-dynamic";
 
@@ -46,9 +47,7 @@ export default async function EditTeamInfoPage({
   return (
     <main className="app-page" style={{ paddingTop: 10 }}>
       <p style={{ marginBottom: 14 }}>
-        <Link href={`/leagues/${slug}`} className="app-link">
-          ← League
-        </Link>
+        <HistoryBackLink fallbackHref={`/leagues/${slug}`} className="app-link">← Back</HistoryBackLink>
       </p>
       <h1 style={{ fontSize: "1.5rem", marginBottom: 8, color: "var(--color-text)" }}>
         Edit Faction Info

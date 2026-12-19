@@ -12,8 +12,6 @@ type WrestlerRow = {
   image_url?: string | null;
   dob?: string | null;
   Status?: string | null;
-  "2K26 rating"?: number | null;
-  "2K25 rating"?: number | null;
 };
 
 function createPublicSupabaseClient(): SupabaseClient | null {
@@ -29,14 +27,14 @@ const readWrestlersCached = unstable_cache(
     if (!supabase) return { data: [], error: "Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_ANON_KEY." };
     const res = await supabase
       .from("wrestlers")
-      .select('id, name, gender, brand, image_url, dob, "Status", "2K26 rating", "2K25 rating"')
+      .select('id, name, gender, brand, image_url, dob, "Status"')
       .order("name", { ascending: true });
     return {
       data: (res.data ?? []) as WrestlerRow[],
       error: res.error?.message ?? null,
     };
   },
-  ["league-wrestlers-shared-v1"],
+  ["league-wrestlers-shared-v2"],
   { revalidate: 300 }
 );
 

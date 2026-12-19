@@ -83,6 +83,7 @@ export default async function HubHomePage({
               <nav className="hub-quick-nav">
                 <Link href="/event-results">Events</Link>
                 <Link href="/wrestlers">Wrestlers</Link>
+                <Link href="/statistics">Statistics</Link>
                 <Link href="/leaderboards">Leaderboards</Link>
                 <FantasyHomeLink>Fantasy pro wrestling</FantasyHomeLink>
                 <Link href="/how-it-works">Fantasy rules</Link>

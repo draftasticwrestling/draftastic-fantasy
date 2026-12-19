@@ -18,6 +18,7 @@ import { SalaryCapFreeAgentPicker } from "../team/SalaryCapFreeAgentPicker";
 import { SalaryCapWeeklyFaBudget } from "../team/SalaryCapWeeklyFaBudget";
 import { TradeProposalRespond } from "../team/TradeProposalRespond";
 import { CancelTradeButton } from "../team/CancelTradeButton";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 export const dynamic = "force-dynamic";
 
@@ -119,9 +120,7 @@ export default async function FactionActionsPage({ params, searchParams }: Props
   return (
     <main className="app-page" style={{ paddingTop: 10, maxWidth: 760 }}>
       <p style={{ marginBottom: 14 }}>
-        <Link href={`/leagues/${slug}/faction`} className="app-link">
-          ← Faction
-        </Link>
+        <HistoryBackLink fallbackHref={`/leagues/${slug}/faction`} className="app-link">← Back</HistoryBackLink>
       </p>
       <h1 style={{ fontSize: "1.35rem", marginBottom: 12, color: "var(--color-text)" }}>
         {isSalaryCapLeague ? "Add / Drop" : "Add / Drop / Trade"}

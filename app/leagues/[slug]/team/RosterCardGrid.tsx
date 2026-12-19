@@ -4,13 +4,11 @@ import Image from "next/image";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { WWE_2K_CARD_LOGO_SRC } from "@/lib/howItWorksImages";
 import { getWrestlerFullImageUrl } from "@/lib/wrestlerImages";
 import { WrestlerCardLegend } from "@/app/wrestlers/WrestlerTableLegend";
 import { SalaryCapDropChoice, type SalaryCapMoveRoom } from "@/app/wrestlers/SalaryCapDropChoice";
 
 const SORT_OPTIONS = [
-  { value: "2k", label: "2K Rating" },
   { value: "rs", label: "R/S Points" },
   { value: "ple", label: "PLE Points" },
   { value: "belt", label: "Belt Points" },
@@ -29,8 +27,6 @@ export type RosterCardWrestler = {
   beltPoints: number;
   totalPoints: number;
   mw: number;
-  rating_2k26?: number | null;
-  rating_2k25?: number | null;
   championBeltImageUrl?: string | null;
   image_url?: string | null;
   full_body_image_url?: string | null;
@@ -146,7 +142,6 @@ function WrestlerCard({
         return `${mm}/${dd}`;
       })()
     : null;
-  const rating = w.rating_2k26 ?? w.rating_2k25 ?? null;
   const ppm = w.mw > 0 ? w.totalPoints / w.mw : 0;
   const profileHref = `/wrestlers/${encodeURIComponent(w.id)}?league=${encodeURIComponent(leagueSlug)}&from=team`;
   const fullBodyCandidates = uniqueImageUrls([
@@ -179,145 +174,84 @@ function WrestlerCard({
         transition: "transform 0.15s ease, box-shadow 0.15s ease",
       }}
     >
-      {/* Top bar: WWE 2K logo + rating + chrome accent */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          padding: "8px 10px",
-          background: "#0d0d0d",
-          borderBottom: "2px solid #c00",
-        }}
-      >
+      {canDrop || canTrade ? (
         <div
           style={{
             display: "flex",
             alignItems: "center",
-            gap: 6,
-            marginRight: "auto",
-            minWidth: 0,
+            justifyContent: "flex-end",
+            gap: 4,
+            padding: "8px 10px",
+            background: "#0d0d0d",
+            borderBottom: "2px solid #c00",
           }}
         >
-          {/* 2K26 asset is very wide (~567×134); cap box so the bar keeps logo + rating + chrome */}
-          <div
-            style={{
-              position: "relative",
-              width: 76,
-              height: 22,
-              flexShrink: 0,
-            }}
-          >
-            <Image
-              src={WWE_2K_CARD_LOGO_SRC}
-              alt="WWE 2K"
-              fill
-              sizes="76px"
-              loading="lazy"
-              style={{
-                objectFit: "contain",
-                objectPosition: "left center",
+          {canTrade && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onTradeClick?.();
               }}
-            />
-          </div>
-          <span
-            style={{
-              fontSize: 18,
-              fontWeight: 700,
-              color: "#c00",
-              flexShrink: 0,
-              lineHeight: 1,
-            }}
-          >
-            {rating != null ? rating : "—"}
-          </span>
+              style={{
+                padding: "2px 6px",
+                fontSize: 10,
+                fontWeight: 700,
+                borderRadius: 999,
+                border: "1px solid #0f4b8f",
+                background: "linear-gradient(135deg, #173963 0%, #0f2844 100%)",
+                color: "#fff",
+                cursor: "pointer",
+                whiteSpace: "nowrap",
+              }}
+            >
+              Trade
+            </button>
+          )}
+          {canDrop && !dropTradeLocked && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onDropClick?.();
+              }}
+              style={{
+                padding: "2px 6px",
+                fontSize: 10,
+                fontWeight: 700,
+                borderRadius: 999,
+                border: "1px solid #7f1b12",
+                background: "linear-gradient(135deg, #5b1410 0%, #3a0907 100%)",
+                color: "#fff",
+                cursor: "pointer",
+                whiteSpace: "nowrap",
+              }}
+            >
+              Drop
+            </button>
+          )}
+          {canDrop && dropTradeLocked && (
+            <span
+              title="In a pending trade or reserved as your drop for an accepted trade. Cancel or complete the trade first."
+              style={{
+                padding: "2px 6px",
+                fontSize: 9,
+                fontWeight: 700,
+                borderRadius: 999,
+                border: "1px solid #92400e",
+                background: "linear-gradient(135deg, #78350f 0%, #451a03 100%)",
+                color: "#fde68a",
+                whiteSpace: "nowrap",
+                cursor: "help",
+              }}
+            >
+              Trade hold
+            </span>
+          )}
         </div>
-        {canDrop || canTrade ? (
-          <div
-            style={{
-              display: "flex",
-              gap: 4,
-              marginLeft: "auto",
-            }}
-          >
-            {canTrade && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  onTradeClick?.();
-                }}
-                style={{
-                  padding: "2px 6px",
-                  fontSize: 10,
-                  fontWeight: 700,
-                  borderRadius: 999,
-                  border: "1px solid #0f4b8f",
-                  background: "linear-gradient(135deg, #173963 0%, #0f2844 100%)",
-                  color: "#fff",
-                  cursor: "pointer",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                Trade
-              </button>
-            )}
-            {canDrop && !dropTradeLocked && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  onDropClick?.();
-                }}
-                style={{
-                  padding: "2px 6px",
-                  fontSize: 10,
-                  fontWeight: 700,
-                  borderRadius: 999,
-                  border: "1px solid #7f1b12",
-                  background: "linear-gradient(135deg, #5b1410 0%, #3a0907 100%)",
-                  color: "#fff",
-                  cursor: "pointer",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                Drop
-              </button>
-            )}
-            {canDrop && dropTradeLocked && (
-              <span
-                title="In a pending trade or reserved as your drop for an accepted trade. Cancel or complete the trade first."
-                style={{
-                  padding: "2px 6px",
-                  fontSize: 9,
-                  fontWeight: 700,
-                  borderRadius: 999,
-                  border: "1px solid #92400e",
-                  background: "linear-gradient(135deg, #78350f 0%, #451a03 100%)",
-                  color: "#fde68a",
-                  whiteSpace: "nowrap",
-                  cursor: "help",
-                }}
-              >
-                Trade hold
-              </span>
-            )}
-          </div>
-        ) : (
-          <div
-            style={{
-              width: 28,
-              height: 20,
-              background: "linear-gradient(135deg, #c0c0c0 0%, #808080 50%, #e8e8e8 100%)",
-              borderRadius: 4,
-              boxShadow: "inset 0 1px 0 rgba(255,255,255,0.4), inset 0 -1px 0 rgba(0,0,0,0.3)",
-            }}
-            aria-hidden
-          />
-        )}
-      </div>
+      ) : null}
 
       {/* Image area with metallic frame */}
       <div
@@ -506,8 +440,6 @@ function WrestlerCard({
 
 function getSortValue(w: RosterCardWrestler, key: SortKey): number {
   switch (key) {
-    case "2k":
-      return w.rating_2k26 ?? w.rating_2k25 ?? 0;
     case "rs":
       return w.rsPoints;
     case "ple":

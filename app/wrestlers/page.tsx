@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { WrestlerMatchStatsDisclaimer } from "@/app/components/WrestlerMatchStatsDisclaimer";
 import WrestlerList from "./WrestlerList";
 import { CurrentChampionsToggle } from "./CurrentChampionsToggle";
@@ -36,13 +37,6 @@ import { isChampionshipRetiredAsOf, filterOutRetiredChampionshipTitles } from "@
 
 /** Allow cached response for 60s to improve repeat visit speed. */
 export const revalidate = 60;
-
-function read2kRating(row: Record<string, unknown>, key: string): number | null {
-  const v = row[key];
-  if (v == null || v === "") return null;
-  const n = Number(v);
-  return Number.isNaN(n) ? null : n;
-}
 
 export const metadata = {
   title: "Wrestlers — Draftastic Fantasy",
@@ -135,8 +129,6 @@ export default async function WrestlersPage() {
       image_url: (w as { image_url?: string }).image_url ?? null,
       dob: (w as { dob?: string }).dob ?? null,
       nationality: (w as { nationality?: string | null }).nationality ?? null,
-      rating_2k26: read2kRating(w as Record<string, unknown>, "2K26 rating"),
-      rating_2k25: read2kRating(w as Record<string, unknown>, "2K25 rating"),
       rsPoints: points.rsPoints,
       plePoints: points.plePoints,
       beltPoints,
@@ -369,6 +361,13 @@ export default async function WrestlersPage() {
           <h2 id="wrestlers-roster-heading" className="wrestlers-boxscore-section-title">
             WRESTLERS
           </h2>
+          <p style={{ margin: "0 0 12px", fontSize: 14, color: "var(--color-text-muted)" }}>
+            For sortable fantasy points, match records, and roster rates, open{" "}
+            <Link href="/statistics" style={{ color: "var(--color-blue)", textDecoration: "none", fontWeight: 600 }}>
+              Statistics
+            </Link>
+            .
+          </p>
           <WrestlerMatchStatsDisclaimer />
           <WrestlerList wrestlers={rows} variant="boxscore" defaultSortColumn="name" defaultSortDir="asc" />
         </section>

@@ -10,6 +10,7 @@ import {
   statCorrectionEventResultsPath,
 } from "@/lib/eventScoreCorrections";
 import { ArticleMarkdown } from "@/app/components/articles/ArticleMarkdown";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 export const metadata = {
   title: "Stat Corrections — Draftastic Fantasy",
@@ -30,9 +31,7 @@ export default async function StatCorrectionsPage({ params }: { params: Promise<
   return (
     <main className="app-page" style={{ maxWidth: 720, paddingTop: 10 }}>
       <p style={{ marginBottom: 14 }}>
-        <Link href={`/leagues/${encodeURIComponent(slug)}`} className="app-link">
-          ← League
-        </Link>
+        <HistoryBackLink fallbackHref={`/leagues/${encodeURIComponent(slug)}`} className="app-link">← Back</HistoryBackLink>
       </p>
       <h1 style={{ fontSize: "1.5rem", marginBottom: 8 }}>Stat corrections</h1>
       <p style={{ color: "var(--color-text-muted)", marginBottom: 28, lineHeight: 1.55 }}>

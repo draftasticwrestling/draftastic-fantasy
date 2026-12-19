@@ -30,6 +30,9 @@ export default function MarketingNav() {
           <Link href="/wrestlers" className="nav-top-link">
             Wrestlers
           </Link>
+          <Link href="/statistics" className="nav-top-link">
+            Statistics
+          </Link>
           <Link href="/about-us" className="nav-top-link">
             About Us
           </Link>
@@ -81,6 +84,9 @@ export default function MarketingNav() {
               </Link>
               <Link href="/wrestlers" className="nav-mobile-panel-link" onClick={closeMobileMenu}>
                 Wrestlers
+              </Link>
+              <Link href="/statistics" className="nav-mobile-panel-link" onClick={closeMobileMenu}>
+                Statistics
               </Link>
               <Link href="/about-us" className="nav-mobile-panel-link" onClick={closeMobileMenu}>
                 About Us

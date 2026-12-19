@@ -164,8 +164,6 @@ export type WrestlerMini = {
   dob?: string | null;
   nationality?: string | null;
   Status?: string | null;
-  "2K26 rating"?: number | null;
-  "2K25 rating"?: number | null;
 };
 
 export type ChampionshipHistoryDataset = {
@@ -198,7 +196,7 @@ export const getChampionshipHistoryDataset = cache(async (): Promise<Championshi
     await Promise.all([
       supabase
         .from("wrestlers")
-        .select('id, name, gender, brand, image_url, dob, nationality, "Status", "2K26 rating", "2K25 rating"')
+        .select('id, name, gender, brand, image_url, dob, nationality, "Status"')
         .order("name", { ascending: true }),
       supabase
         .from("events")
@@ -247,8 +245,6 @@ export const getChampionshipHistoryDataset = cache(async (): Promise<Championshi
       dob: (row.dob as string | null | undefined) ?? null,
       nationality: (row.nationality as string | null | undefined) ?? null,
       Status: row.Status != null ? String(row.Status) : undefined,
-      "2K26 rating": row["2K26 rating"] != null ? Number(row["2K26 rating"]) : undefined,
-      "2K25 rating": row["2K25 rating"] != null ? Number(row["2K25 rating"]) : undefined,
     };
     wrestlerBySlug.set(w.id, item);
     if (w.name) wrestlerByNameKey.set(normalizeWrestlerName(w.name), item);

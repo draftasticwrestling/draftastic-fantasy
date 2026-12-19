@@ -48,7 +48,6 @@ type WrestlerSource = {
   brand: string | null;
   imageUrl: string | null;
   status: string | null;
-  rating: number;
 };
 
 type PointBuckets = Record<MockPointsPeriod, number>;
@@ -57,16 +56,10 @@ function emptyBuckets(): PointBuckets {
   return { allTime: 0, ninetyDay: 0, lastSeason: 0, y2026: 0, y2025: 0 };
 }
 
-function readRating(row: Record<string, unknown>): number {
-  const raw = row["2K26 rating"] ?? row["2K25 rating"];
-  const rating = Number(raw ?? 0);
-  return Number.isFinite(rating) ? rating : 0;
-}
-
 async function loadWrestlerRows(supabase: SupabaseClient): Promise<WrestlerSource[]> {
   const full = await supabase
     .from("wrestlers")
-    .select('id, name, gender, brand, image_url, "Status", "Classification", "2K26 rating", "2K25 rating"')
+    .select('id, name, gender, brand, image_url, "Status", "Classification"')
     .order("name", { ascending: true });
 
   const data = !full.error ? full.data : null;
@@ -108,7 +101,6 @@ async function loadWrestlerRows(supabase: SupabaseClient): Promise<WrestlerSourc
         brand,
         imageUrl: record.image_url != null && record.image_url !== "" ? String(record.image_url) : null,
         status: normalized.status ?? null,
-        rating: readRating(record),
       },
     ];
   });
@@ -207,11 +199,10 @@ async function loadMockDraftPool(): Promise<MockDraftWrestler[]> {
         injured: isInjured(w.status),
         points: pointsByPeriod.allTime,
         pointsByPeriod,
-        rating: w.rating,
         rank: 0,
       };
     })
-    .sort((a, b) => b.points - a.points || b.rating - a.rating || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+    .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 
   ranked.forEach((w, i) => {
     w.rank = i + 1;
@@ -219,6 +210,6 @@ async function loadMockDraftPool(): Promise<MockDraftWrestler[]> {
   return ranked;
 }
 
-export const getMockDraftPool = unstable_cache(loadMockDraftPool, ["mock-draft-pool-v2"], {
+export const getMockDraftPool = unstable_cache(loadMockDraftPool, ["mock-draft-pool-v3"], {
   revalidate: MOCK_POOL_REVALIDATE_SECONDS,
 });

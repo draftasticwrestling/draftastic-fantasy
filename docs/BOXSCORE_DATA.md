@@ -77,7 +77,7 @@ The live site (prowrestlingboxscore.com) is a Vite + React app that loads events
   - **Injured:** Set **`Status`** = **`Injured`** or **`INJ`** (as on Boxscore’s red INJ label). Comparison is case-insensitive. If `Status` is null or any other value, the wrestler will appear.
   - **Alumni via brand:** If you use `brand` to indicate alumni, set it to a value that normalizes to **Alumni** (e.g. "Alumni", "Legend", "Legends", "Hall of Fame"). If `brand` is Raw/SmackDown/NXT/Unassigned or null, the wrestler won’t be excluded by brand.
   - To fix: In Supabase (or your Boxscore sync), set the correct `classification` and `status` for each wrestler so the app can filter them without a blocklist.
-- **2K ratings:** When available, the Boxscore app stores WWE 2K game ratings on wrestler profiles. The fantasy app reads columns **"2K26 rating"** and **"2K25 rating"** (numeric, nullable; names include a space) from this table and displays them (2K26 if present, else 2K25) on wrestler profiles, draft testing, and wrestler lists. Ensure the Boxscore app writes these columns when 2K rating data is added to profiles on prowrestlingboxscore.com.
+- **2K ratings:** Boxscore may still store WWE 2K game ratings on wrestler profiles. Draftastic Fantasy does not read, rank by, or display those ratings.
 
 ### Monthly championship data (end-of-month belt points)
 

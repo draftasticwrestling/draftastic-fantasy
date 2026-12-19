@@ -76,13 +76,7 @@ import {
   loadWrestlerStatsCacheMaps,
 } from "@/lib/wrestlerStatsCache";
 import { getActiveLeagueRosteredShare } from "@/lib/activeLeagueRosteredShare";
-
-function read2kRating(row: Record<string, unknown>, key: string): number | null {
-  const v = row[key];
-  if (v == null || v === "") return null;
-  const n = Number(v);
-  return Number.isNaN(n) ? null : n;
-}
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 /** Row shape for League Leaders wrestler select (explicit for TS when using defensive try/catch). */
 type LeagueLeadersWrestlerRow = {
@@ -93,8 +87,6 @@ type LeagueLeadersWrestlerRow = {
   image_url: string | null;
   dob: string | null;
   Status?: string | null;
-  "2K26 rating"?: number | null;
-  "2K25 rating"?: number | null;
 };
 
 type ChampionshipReign = {
@@ -154,7 +146,7 @@ export default async function LeagueLeadersPage({
     return (
       <main className="app-page" style={{ maxWidth: 900, margin: "0 auto" }}>
         <p style={{ marginBottom: 24 }}>
-          <Link href={`/leagues/${slug}`} className="app-link">← League</Link>
+          <HistoryBackLink fallbackHref={`/leagues/${slug}`} className="app-link">← Back</HistoryBackLink>
         </p>
         <h1 style={{ fontSize: "1.25rem", marginBottom: 12 }}>League Leaders temporarily unavailable</h1>
         <p style={{ color: "var(--color-text-muted)", marginBottom: 14 }}>
@@ -203,7 +195,7 @@ export default async function LeagueLeadersPage({
           return await supabase
             .from("wrestlers")
             .select(
-              'id, name, gender, brand, image_url, dob, "Status", "2K26 rating", "2K25 rating", salary_cap_cost'
+              'id, name, gender, brand, image_url, dob, "Status", salary_cap_cost'
             )
             .order("name", { ascending: true });
         } catch {
@@ -522,8 +514,6 @@ export default async function LeagueLeadersPage({
       brand: w.brand ?? null,
       image_url: (w as { image_url?: string }).image_url ?? null,
       dob: (w as { dob?: string }).dob ?? null,
-      rating_2k26: read2kRating(w as Record<string, unknown>, "2K26 rating"),
-      rating_2k25: read2kRating(w as Record<string, unknown>, "2K25 rating"),
       rsPoints: points.rsPoints,
       plePoints: points.plePoints,
       beltPoints,

@@ -68,6 +68,7 @@ import { leagueOnboardingPath, leagueUsesMemberOnboarding, resolveMemberOnboardi
 import { getDraftPreferences } from "@/lib/leagueDraft";
 import { hasAdequateAutopickDraftPreferences } from "@/lib/draftBigBoards";
 import { R2wgDraftPrefsCallout } from "./R2wgDraftPrefsCallout";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 function formatLeagueType(type: string | null | undefined): string {
   if (!type) return "Standard";
@@ -117,7 +118,7 @@ export default async function LeagueDetailPage({ params, searchParams }: Props) 
     return (
       <main className="app-page">
         <p style={{ marginBottom: 24 }}>
-          <Link href="/leagues" className="app-link">← My leagues</Link>
+          <HistoryBackLink fallbackHref={"/leagues"} className="app-link">← Back</HistoryBackLink>
         </p>
         <ReportSiteIssue kind="something_went_wrong" path="/leagues" message="Could not read the league page." />
         <h1 style={{ fontSize: "1.25rem", marginBottom: 16, color: "var(--color-text)" }}>Something went wrong</h1>
@@ -135,7 +136,7 @@ export default async function LeagueDetailPage({ params, searchParams }: Props) 
   const fallback = (
     <main className="app-page">
       <p style={{ marginBottom: 24 }}>
-        <Link href={`/leagues/${slug}`} className="app-link">← League</Link>
+        <HistoryBackLink fallbackHref={`/leagues/${slug}`} className="app-link">← Back</HistoryBackLink>
       </p>
       <ReportSiteIssue
         kind="something_went_wrong"
@@ -513,7 +514,7 @@ export default async function LeagueDetailPage({ params, searchParams }: Props) 
           totalMembers={membersByPoints.length}
         />
       ) : null}
-      <Link href="/leagues" className="lm-dashboard-back lm-league-home-back">← My leagues</Link>
+      <HistoryBackLink fallbackHref={"/leagues"} className="lm-dashboard-back lm-league-home-back">← Back</HistoryBackLink>
 
       {showR2wgDraftPrefsCallout ? <R2wgDraftPrefsCallout leagueSlug={slug} /> : null}
 

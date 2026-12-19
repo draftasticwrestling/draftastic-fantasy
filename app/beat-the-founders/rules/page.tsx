@@ -11,11 +11,6 @@ const CONTACT_EMAIL = "draftasticwrestling@gmail.com";
 export default function BeatTheFoundersRulesPage() {
   return (
     <main style={{ fontFamily: "system-ui, sans-serif", padding: 24, maxWidth: 760, margin: "0 auto", lineHeight: 1.6 }}>
-      <p style={{ marginBottom: 24 }}>
-        <Link href="/" style={{ color: "#1a73e8", textDecoration: "none" }}>
-          ← Home
-        </Link>
-      </p>
       <h1 style={{ marginBottom: 4 }}>Beat the Founders</h1>
       <p style={{ fontSize: "1.15rem", marginTop: 0, marginBottom: 12 }}>Official Contest Rules</p>
       <p style={{ color: "#666", marginTop: 0 }}>Last updated: {LAST_UPDATED}</p>

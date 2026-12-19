@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { AuthForm } from "../AuthForm";
 import { AuthModeSwitch } from "../AuthModeSwitch";
 import { PLAY_PATH } from "@/lib/playFunnel";
@@ -26,11 +25,6 @@ export default async function SignUpPage({
         lineHeight: 1.5,
       }}
     >
-      <p style={{ marginBottom: 24 }}>
-        <Link href="/" style={{ color: "#1a73e8", textDecoration: "none" }}>
-          ← Home
-        </Link>
-      </p>
       <h1 style={{ marginBottom: 8, fontSize: "1.5rem" }}>Sign up</h1>
       <p style={{ color: "#555", marginBottom: 24 }}>
         Create an account to join or create a league. Use email and password (or Google), choose a display name, and

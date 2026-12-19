@@ -17,6 +17,7 @@ import { salaryCapHeadToHeadBreaksTiesWithSeasonPoints } from "@/lib/beatTheFoun
 import { leagueUsesHeadToHeadRecords } from "@/lib/leagueStructure";
 import { LeagueMobileStandingsTable } from "../LeagueMobileStandingsTable";
 import { LeagueStandingsTable } from "../LeagueStandingsTable";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 export const revalidate = 120;
 
@@ -119,9 +120,7 @@ export default async function StandingsPage({
     <main className="app-page">
       <div className="league-standings-mobile-only" style={{ paddingTop: 10 }}>
         <p style={{ marginBottom: 14 }}>
-          <Link href={`/leagues/${slug}`} className="app-link">
-            ← League
-          </Link>
+          <HistoryBackLink fallbackHref={`/leagues/${slug}`} className="app-link">← Back</HistoryBackLink>
         </p>
         <h1 style={{ fontSize: "1.35rem", marginBottom: 8, color: "var(--color-text)" }}>Standings</h1>
         <p style={{ margin: "0 0 12px", fontSize: 13, lineHeight: 1.4, color: "var(--color-text-muted)" }}>
@@ -142,9 +141,7 @@ export default async function StandingsPage({
 
       <div className="league-standings-desktop-only">
         <p style={{ marginBottom: 24 }}>
-          <Link href={`/leagues/${slug}`} className="app-link">
-            ← {league.name}
-          </Link>
+          <HistoryBackLink fallbackHref={`/leagues/${slug}`} className="app-link">← Back</HistoryBackLink>
         </p>
         <h1
           style={{

@@ -113,11 +113,6 @@ export default async function EventResultsPage({ searchParams }: { searchParams:
   return (
     <main className={styles.pageRoot}>
       <div className={styles.inner}>
-        <div className={styles.backRow}>
-          <Link href="/" className={styles.backLink}>
-            ← Home
-          </Link>
-        </div>
         <BoxscoreAdminQuickLinks />
 
         <header className={styles.hero}>
@@ -165,7 +160,7 @@ export default async function EventResultsPage({ searchParams }: { searchParams:
         {tab === "completed" && completedInitial.length === 0 && (
           <p className={styles.emptyText}>
             No completed events in the list yet. When shows are marked completed on{" "}
-            <a href="https://prowrestlingboxscore.com" target="_blank" rel="noopener noreferrer" style={{ color: "#c6a04f" }}>
+            <a href="https://prowrestlingboxscore.com" target="_blank" rel="noopener noreferrer" className="app-link">
               prowrestlingboxscore.com
             </a>
             , they appear here with fantasy scoring.
@@ -188,7 +183,7 @@ export default async function EventResultsPage({ searchParams }: { searchParams:
 
         {tab === "upcoming" && upcomingRows.length > 0 && filter && list.length > 0 && (
           <p className={styles.filterHint}>
-            Showing <strong style={{ color: "#ccc" }}>{filterLabel(filter)}</strong> only · {list.length} event
+            Showing <strong>{filterLabel(filter)}</strong> only · {list.length} event
             {list.length === 1 ? "" : "s"}
           </p>
         )}

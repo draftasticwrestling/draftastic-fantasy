@@ -56,7 +56,7 @@ export async function getWrestlerBySlug(slug: string) {
   if (!id) return null;
   const { data, error } = await supabase
     .from("wrestlers")
-    .select('id, name, gender, brand, image_url, dob, "Status", "2K26 rating", "2K25 rating"')
+    .select('id, name, gender, brand, image_url, dob, "Status"')
     .eq("id", id)
     .single();
   if (error || !data) return null;

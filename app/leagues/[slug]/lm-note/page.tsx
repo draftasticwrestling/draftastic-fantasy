@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLeagueBySlug } from "@/lib/leagues";
 import { EditManagerNoteForm } from "../EditManagerNoteForm";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 export const metadata = {
   title: "Edit GM Note — Draftastic Fantasy",
@@ -23,9 +24,7 @@ export default async function EditManagerNotePage({
   return (
     <main className="app-page" style={{ maxWidth: 640, margin: "0 auto" }}>
       <p style={{ marginBottom: 24 }}>
-        <Link href={`/leagues/${slug}`} className="app-link" style={{ fontWeight: 600 }}>
-          ← {league.name}
-        </Link>
+        <HistoryBackLink fallbackHref={`/leagues/${slug}`} className="app-link">← Back</HistoryBackLink>
       </p>
       <h1 style={{ fontSize: "1.35rem", marginBottom: 8 }}>Edit GM Note</h1>
       <p style={{ color: "var(--color-text-muted)", marginBottom: 0 }}>

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PlayFunnel } from "@/app/play/PlayFunnel";
 import {
@@ -71,9 +70,6 @@ export default async function PlayPage({ searchParams }: Props) {
 
   return (
     <main className="play-funnel-page">
-      <p className="play-funnel-back">
-        <Link href="/">← Home</Link>
-      </p>
       <PlayFunnel
         step={step}
         token={token}

@@ -5,6 +5,7 @@ import { getServerAuth } from "@/lib/supabase/serverAuth";
 import { getLeagueBySlug } from "@/lib/leagues";
 import { addToWatchlist, getWatchlistWrestlerIds } from "@/lib/watchlist";
 import { removeFromWatchlistAction } from "@/app/wrestlers/watch/actions";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 export const dynamic = "force-dynamic";
 
@@ -57,9 +58,7 @@ export default async function LeagueWatchlistPage({
   return (
     <main className="app-page">
       <p style={{ marginBottom: 24 }}>
-        <Link href={`/leagues/${slug}`} className="app-link">
-          ← {league.name}
-        </Link>
+        <HistoryBackLink fallbackHref={`/leagues/${slug}`} className="app-link">← Back</HistoryBackLink>
       </p>
       <h1 style={{ fontSize: "1.5rem", marginBottom: 8, color: "var(--color-text)" }}>
         Watchlist

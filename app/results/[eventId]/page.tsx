@@ -94,6 +94,7 @@ function escapeRegex(s: string): string {
 }
 
 import type { ScoredEvent } from "@/lib/scoring/types";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 export default async function EventResultsPage({
   params,
@@ -150,7 +151,7 @@ export default async function EventResultsPage({
       }}
     >
       <p style={{ marginBottom: 24 }}>
-        <Link href="/score">← Scored Events</Link>
+        <HistoryBackLink fallbackHref={"/score"}>← Back</HistoryBackLink>
         {" · "}
         <Link href="/">Home</Link>
       </p>

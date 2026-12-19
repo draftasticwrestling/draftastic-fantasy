@@ -17,6 +17,7 @@ import { resolveManagerPresetDisplayUrl } from "@/lib/managerAvatarPresets";
 import { getXpLevelInfo } from "@/lib/xp/xpLevels";
 import { PLAY_PATH } from "@/lib/playFunnel";
 import { notifyNavigationStart } from "@/app/components/NavigationProgress";
+import { HistoryBackButton } from "@/app/components/HistoryBackButton";
 import { mergeAnonymousHowItWorksViewIfNeeded } from "@/lib/client/howItWorksEngagement";
 import { isPastEndOfDayPst } from "@/lib/pstCivilTime";
 
@@ -147,9 +148,11 @@ export default function Nav() {
   const leagueSwitcherRef = useRef<HTMLDivElement>(null);
   const leagueSwitcherButtonRef = useRef<HTMLButtonElement>(null);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
+  const mobileTabBarRef = useRef<HTMLDivElement>(null);
   const secondaryWrapRef = useRef<HTMLElement>(null);
   const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [tabBarReady, setTabBarReady] = useState(false);
   const [leaguePanelRect, setLeaguePanelRect] = useState<{ top: number; left: number; width: number } | null>(null);
   const [scheduledPle, setScheduledPle] = useState<{ href: string; label: string } | null>(null);
 
@@ -180,6 +183,10 @@ export default function Nav() {
       closeTimeoutRef.current = null;
     }
   };
+
+  useEffect(() => {
+    setTabBarReady(true);
+  }, []);
 
   useEffect(() => {
     const supabase = createClient();
@@ -312,7 +319,8 @@ export default function Nav() {
       const mobilePanel = document.getElementById("nav-mobile-panel");
       const inMobilePanel = mobilePanel?.contains(target);
       const inHeader = mobileMenuRef.current?.contains(target);
-      if (!inHeader && !inMobilePanel) setMobileMenuOpen(false);
+      const inTabBar = mobileTabBarRef.current?.contains(target);
+      if (!inHeader && !inMobilePanel && !inTabBar) setMobileMenuOpen(false);
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
@@ -489,6 +497,7 @@ export default function Nav() {
     <>
       <header className="nav-header" ref={mobileMenuRef}>
         <div className="nav-header-bar">
+          <HistoryBackButton />
           <Link href="/" className="nav-header-brand-wrap">
             <img src={siteLogoHref()} alt="" className="nav-header-logo" />
             <span className="nav-header-brand nav-header-brand-full">Draftastic Pro Wrestling</span>
@@ -499,6 +508,7 @@ export default function Nav() {
             <Link href="/news" className={headerNavLinkClass(pathname, "/news")}>News</Link>
             <Link href="/event-results" className={headerNavLinkClass(pathname, "/event-results")}>Results</Link>
             <Link href="/wrestlers" className={headerNavLinkClass(pathname, "/wrestlers")}>Wrestlers</Link>
+            <Link href="/statistics" className={headerNavLinkClass(pathname, "/statistics")}>Statistics</Link>
             <Link
               href="/leaderboards"
               className={headerNavLinkClass(pathname, "/leaderboards")}
@@ -547,19 +557,6 @@ export default function Nav() {
             )}
           </div>
 
-          <button
-            type="button"
-            className="nav-mobile-menu-btn"
-            onClick={() => setMobileMenuOpen((o) => !o)}
-            aria-expanded={mobileMenuOpen}
-            aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
-          >
-            <svg className="nav-mobile-menu-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-              <line x1="3" y1="6" x2="21" y2="6" />
-              <line x1="3" y1="12" x2="21" y2="12" />
-              <line x1="3" y1="18" x2="21" y2="18" />
-            </svg>
-          </button>
         </div>
 
         <div className="nav-header-sub nav-header-actions-desk">
@@ -659,6 +656,9 @@ export default function Nav() {
             </Link>
             <Link href="/wrestlers" className={mobileNavLinkClass(pathname, "/wrestlers")} onClick={closeMobileMenu}>
               Wrestlers
+            </Link>
+            <Link href="/statistics" className={mobileNavLinkClass(pathname, "/statistics")} onClick={closeMobileMenu}>
+              Statistics
             </Link>
             <Link
               href="/leaderboards"
@@ -1076,6 +1076,130 @@ export default function Nav() {
           </div>
         </div>
       )}
+
+      {tabBarReady &&
+        createPortal(
+          <div className="nav-mobile-tabbar-wrap" ref={mobileTabBarRef}>
+            <nav className="nav-mobile-tabbar" aria-label="Primary">
+              <Link
+                href="/"
+                className={`nav-mobile-tabbar-item${pathname === "/" ? " is-active" : ""}`}
+                aria-current={pathname === "/" ? "page" : undefined}
+                onClick={closeMobileMenu}
+              >
+                <TabIcon name="home" />
+                <span>Home</span>
+              </Link>
+              <Link
+                href="/event-results"
+                className={`nav-mobile-tabbar-item${pathIsActive(pathname, "/event-results") ? " is-active" : ""}`}
+                aria-current={pathIsActive(pathname, "/event-results") ? "page" : undefined}
+                onClick={closeMobileMenu}
+              >
+                <TabIcon name="results" />
+                <span>Results</span>
+              </Link>
+              <Link
+                href={fantasyHref}
+                className={`nav-mobile-tabbar-item${playTabIsActive(pathname) ? " is-active" : ""}`}
+                aria-current={playTabIsActive(pathname) ? "page" : undefined}
+                onClick={closeMobileMenu}
+              >
+                <TabIcon name="play" />
+                <span>Play</span>
+              </Link>
+              <Link
+                href="/statistics"
+                className={`nav-mobile-tabbar-item${pathIsActive(pathname, "/statistics") ? " is-active" : ""}`}
+                aria-current={pathIsActive(pathname, "/statistics") ? "page" : undefined}
+                onClick={closeMobileMenu}
+              >
+                <TabIcon name="stats" />
+                <span>Stats</span>
+              </Link>
+              <button
+                type="button"
+                className={`nav-mobile-tabbar-item${mobileMenuOpen ? " is-active" : ""}`}
+                onClick={() => setMobileMenuOpen((o) => !o)}
+                aria-expanded={mobileMenuOpen}
+                aria-controls="nav-mobile-panel"
+                aria-label={mobileMenuOpen ? "Close more menu" : "More"}
+              >
+                <TabIcon name="more" />
+                <span>More</span>
+              </button>
+            </nav>
+          </div>,
+          document.body
+        )}
     </>
+  );
+}
+
+function playTabIsActive(pathname: string): boolean {
+  return (
+    pathname === PLAY_PATH ||
+    pathname.startsWith(`${PLAY_PATH}/`) ||
+    pathname === "/fantasy" ||
+    pathname.startsWith("/fantasy/") ||
+    pathname === "/my-leagues" ||
+    pathname.startsWith("/my-leagues/") ||
+    pathname.startsWith("/leagues") ||
+    pathname.startsWith("/league")
+  );
+}
+
+function TabIcon({ name }: { name: "home" | "results" | "play" | "stats" | "more" }) {
+  const common = {
+    className: "nav-mobile-tabbar-icon",
+    width: 22,
+    height: 22,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.9,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+  };
+  if (name === "home") {
+    return (
+      <svg {...common}>
+        <path d="M4 10.5 12 4l8 6.5" />
+        <path d="M6.5 9.8V20h11V9.8" />
+      </svg>
+    );
+  }
+  if (name === "results") {
+    return (
+      <svg {...common}>
+        <rect x="4" y="5" width="16" height="15" rx="2" />
+        <path d="M8 3.5v3M16 3.5v3M4 10h16" />
+        <path d="M8 14h3M13 14h3M8 17h3" />
+      </svg>
+    );
+  }
+  if (name === "play") {
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="12" r="8.25" />
+        <path d="M10.2 8.8v6.4L16 12z" fill="currentColor" stroke="none" />
+      </svg>
+    );
+  }
+  if (name === "stats") {
+    return (
+      <svg {...common}>
+        <path d="M5 19V10" />
+        <path d="M10 19V5" />
+        <path d="M15 19v-7" />
+        <path d="M20 19V8" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...common}>
+      <path d="M5 7h14M5 12h14M5 17h14" />
+    </svg>
   );
 }

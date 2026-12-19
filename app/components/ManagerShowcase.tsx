@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 import XpStatusStrip from "@/app/components/XpStatusStrip";
 import type { ChampionDisplayRow } from "@/lib/leagueSeasonPlacements";
 import { ORIGINAL_LEGACY_LEAGUE_SEASON_SLUG } from "@/lib/leagueStructure";
@@ -95,9 +96,7 @@ export default function ManagerShowcase({
   return (
     <main className="my-leagues-page">
       <p className="my-leagues-back">
-        <Link href={backHref} className="app-link">
-          {backLabel}
-        </Link>
+        <HistoryBackLink fallbackHref={backHref}>{backLabel}</HistoryBackLink>
       </p>
 
       <section className="my-leagues-hero" aria-label={displayName}>

@@ -137,9 +137,6 @@ export const EVENT_LOGO_URLS: Partial<Record<EventLogoKey, string>> = {
   "nxt-vengeance-day": `${EVENT_LOGOS_BASE}/nxt-vengeance-day.png`,
 };
 
-/** WWE 2K mark on roster trading cards (not an EventLogoKey). */
-export const WWE_2K_CARD_LOGO_SRC = `${EVENT_LOGOS_BASE}/2K26.png`;
-
 /** Map event type (from eventClassifier) to EventLogoKey for EVENT_LOGO_URLS. */
 export function eventTypeToLogoKey(eventType: string): EventLogoKey | null {
   const t = (eventType || "").toLowerCase().trim();

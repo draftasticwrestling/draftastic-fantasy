@@ -4,6 +4,7 @@ import SeasonTimelineRail from "@/app/components/SeasonTimelineRail";
 import { LeagueSeasonBeltBanner } from "@/app/components/LeagueSeasonBeltBanner";
 import { getLeagueBySlug } from "@/lib/leagues";
 import { getLeagueSeasonBelt, leagueIsSalaryCapFormat, ROAD_TO_SUMMERSLAM_SEASON_SLUG } from "@/lib/leagueStructure";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 export const dynamic = "force-dynamic";
 
@@ -24,9 +25,7 @@ export default async function LeaguePathwayPage({
   return (
     <main className="app-page" style={{ paddingTop: 10 }}>
       <p style={{ marginBottom: 12 }}>
-        <Link href={`/leagues/${slug}`} className="app-link" style={{ fontWeight: 600 }}>
-          ← League
-        </Link>
+        <HistoryBackLink fallbackHref={`/leagues/${slug}`} className="app-link">← Back</HistoryBackLink>
       </p>
 
       {seasonBelt ? (

@@ -307,7 +307,6 @@ export function MockDraftRoom({ pool, draft, onChange, onClose }: Props) {
       .sort(
         (a, b) =>
           b.points - a.points ||
-          b.wrestler.rating - a.wrestler.rating ||
           a.wrestler.name.localeCompare(b.wrestler.name)
       )
       .map((row, index) => ({ ...row, rank: index + 1 }));

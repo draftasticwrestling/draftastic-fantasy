@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ReportSiteIssue } from "@/app/components/siteIssueReport";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 export default function DraftError({
   error,
@@ -14,9 +15,7 @@ export default function DraftError({
     <main style={{ fontFamily: "system-ui, sans-serif", padding: 24, maxWidth: 720, margin: "0 auto" }}>
       <ReportSiteIssue kind="something_went_wrong" message={error.message} digest={error.digest} />
       <p style={{ marginBottom: 24 }}>
-        <Link href="/leagues" style={{ color: "#1a73e8", textDecoration: "none" }}>
-          ← My leagues
-        </Link>
+        <HistoryBackLink fallbackHref={"/leagues"}>← Back</HistoryBackLink>
       </p>
       <h1 style={{ fontSize: "1.25rem", marginBottom: 16 }}>Something went wrong</h1>
       <p style={{ color: "#666", marginBottom: 16 }}>

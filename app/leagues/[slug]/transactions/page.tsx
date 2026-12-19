@@ -18,6 +18,7 @@ import {
   getTradeProposalStatusDisplay,
 } from "@/lib/tradeDisplay";
 import { SimpleStatusSpan, TradeProposalStatusSpan } from "@/app/components/ProposalStatusSpan";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 export const revalidate = 600;
 
@@ -181,9 +182,7 @@ export default async function TransactionsPage({
   return (
     <main className="app-page" style={{ paddingTop: 10 }}>
       <p style={{ marginBottom: 14 }}>
-        <Link href={`/leagues/${slug}`} className="app-link">
-          ← League
-        </Link>
+        <HistoryBackLink fallbackHref={`/leagues/${slug}`} className="app-link">← Back</HistoryBackLink>
       </p>
       <h1 style={{ fontSize: "1.5rem", marginBottom: 8, color: "var(--color-text)" }}>
         Transactions

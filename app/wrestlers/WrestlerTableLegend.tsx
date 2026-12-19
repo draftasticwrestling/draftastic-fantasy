@@ -7,7 +7,6 @@ const TABLE_LEGEND_ITEMS: { abbr: string; full: string }[] = [
   { abbr: "Faction", full: "Faction name (manager’s roster) or Free Agent (FA)" },
   { abbr: "Gender", full: "Male / Female" },
   { abbr: "Age", full: "Age in years" },
-  { abbr: "2K", full: "WWE 2K game rating (from Pro Wrestling Boxscore)" },
   { abbr: "R/S", full: "Points from Raw & SmackDown" },
   { abbr: "PLE", full: "Points from Premium Live Events" },
   { abbr: "Belt", full: "Title/championship points" },
@@ -18,7 +17,7 @@ const TABLE_LEGEND_ITEMS: { abbr: string; full: string }[] = [
   { abbr: "W%", full: "Win percentage" },
   { abbr: "Loss", full: "Match losses" },
   { abbr: "L%", full: "Loss percentage" },
-  { abbr: "NC", full: "No contest" },
+  { abbr: "NC", full: "No contest / draw" },
   { abbr: "DQW", full: "Wins via disqualification" },
   { abbr: "DQL", full: "Losses via disqualification" },
   { abbr: "DQ%", full: "Share of matches that ended in DQ" },
@@ -72,27 +71,37 @@ type WrestlerTableLegendProps = {
   rtsNxtPointsFootnote?: boolean;
   /** League Leaders column for share of teams that roster the wrestler. */
   showRosteredPercent?: boolean;
+  /** Public stats tables omit league faction ownership. */
+  hideFactionColumn?: boolean;
+  /** Public mobile stats use D for draws / no contest. */
+  publicMobileMatchLabels?: boolean;
 };
 
 /** Glossary at the bottom of the full wrestler data table (League Leaders, Free Agents, Wrestlers list). */
 export function WrestlerTableLegend({
   rtsNxtPointsFootnote = false,
   showRosteredPercent = false,
+  hideFactionColumn = false,
+  publicMobileMatchLabels = false,
 }: WrestlerTableLegendProps) {
+  const legendItems = [
+    ...TABLE_LEGEND_ITEMS.filter((item) => !(hideFactionColumn && item.abbr === "Faction")).map((item) =>
+      publicMobileMatchLabels && item.abbr === "NC" ? { abbr: "D", full: "Draws / no contest" } : item
+    ),
+    ...(showRosteredPercent
+      ? [
+          {
+            abbr: "% Ros.",
+            full: "% Rostered — share of teams in active public and private leagues that currently have this wrestler",
+          },
+        ]
+      : []),
+  ];
   return (
     <section style={glossarySectionStyle} aria-label="Glossary">
       <h3 style={glossaryTitleStyle}>Glossary</h3>
       <ul style={glossaryGridStyle}>
-        {(showRosteredPercent
-          ? [
-              ...TABLE_LEGEND_ITEMS,
-              {
-                abbr: "% Ros.",
-                full: "% Rostered — share of teams in active public and private leagues that currently have this wrestler",
-              },
-            ]
-          : TABLE_LEGEND_ITEMS
-        ).map(({ abbr, full }) => (
+        {legendItems.map(({ abbr, full }) => (
           <li key={abbr} style={glossaryItemStyle}>
             <strong style={{ color: "var(--color-text, #1a1a1a)", fontWeight: 600, whiteSpace: "nowrap" }}>{abbr}:</strong>
             <span>{full}</span>

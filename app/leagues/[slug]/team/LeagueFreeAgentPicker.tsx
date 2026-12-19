@@ -156,7 +156,6 @@ export function LeagueFreeAgentPicker({
                 </thead>
                 <tbody>
                   {sortedAvailable.map((w) => {
-                    const rating = w.rating2k26 ?? w.rating2k25 ?? null;
                     const highlighted = highlightId === w.id;
                     return (
                       <tr
@@ -177,7 +176,7 @@ export function LeagueFreeAgentPicker({
                           currentChampionship={w.currentChampionship}
                           championBeltImageUrl={w.championBeltImageUrl}
                         />
-                        <SalaryCapPoolStatsCells stats={w.stats2026} rating2k={rating} />
+                        <SalaryCapPoolStatsCells stats={w.stats2026} />
                         <td>
                           <button
                             type="button"

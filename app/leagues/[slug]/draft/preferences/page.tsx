@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 import { getServerAuth } from "@/lib/supabase/serverAuth";
 import { getLeagueBySlug } from "@/lib/leagues";
 import {
@@ -123,16 +123,6 @@ export default async function DraftPreferencesPage({ params, searchParams }: Pro
         const d = r.dob ?? r.DOB;
         return d != null && String(d).trim() !== "" ? String(d) : null;
       };
-      const row2k26 = (r: Record<string, unknown>) => {
-        const n = r["2K26 rating"] ?? r["2k26 rating"] ?? r["2k26_rating"];
-        const parsed = Number(n);
-        return Number.isFinite(parsed) ? parsed : null;
-      };
-      const row2k25 = (r: Record<string, unknown>) => {
-        const n = r["2K25 rating"] ?? r["2k25 rating"] ?? r["2k25_rating"];
-        const parsed = Number(n);
-        return Number.isFinite(parsed) ? parsed : null;
-      };
       let draftable = rows
         .filter((w) => isDraftableWrestlerForDraftTesting(w))
         .map((w) => {
@@ -143,7 +133,6 @@ export default async function DraftPreferencesPage({ params, searchParams }: Pro
             gender: rowGender(raw),
             brand: rowBrand(raw),
             dob: null as string | null,
-            rating2k: null as number | null,
           };
         });
       if (draftable.length === 0 && eligibleRawRows.length > 0) {
@@ -154,7 +143,6 @@ export default async function DraftPreferencesPage({ params, searchParams }: Pro
             gender: rowGender(r),
             brand: rowBrand(r),
             dob: null as string | null,
-            rating2k: null as number | null,
           }))
           .filter((w) => w.id);
       }
@@ -166,7 +154,6 @@ export default async function DraftPreferencesPage({ params, searchParams }: Pro
         const brandById = new Map<string, string | null>();
         const classificationById = new Map<string, string | null>();
         const dobById = new Map<string, string | null>();
-        const ratingById = new Map<string, number | null>();
         const put = <T,>(m: Map<string, T>, id: string, value: T) => {
           m.set(id, value);
           m.set(String(id).toLowerCase(), value);
@@ -193,16 +180,6 @@ export default async function DraftPreferencesPage({ params, searchParams }: Pro
           for (const row of (dobRows ?? []) as { id: string; dob: string | null }[]) {
             put(dobById, row.id, rowDob(row as unknown as Record<string, unknown>));
           }
-          const { data: r26Rows } = await supabase.from("wrestlers").select('id, "2K26 rating"').in("id", slice);
-          for (const row of (r26Rows ?? []) as { id: string; "2K26 rating": number | null }[]) {
-            put(ratingById, row.id, row2k26(row as unknown as Record<string, unknown>));
-          }
-          const { data: r25Rows } = await supabase.from("wrestlers").select('id, "2K25 rating"').in("id", slice);
-          for (const row of (r25Rows ?? []) as { id: string; "2K25 rating": number | null }[]) {
-            const k = row.id;
-            const existing = ratingById.get(k) ?? ratingById.get(k.toLowerCase());
-            if (existing == null) put(ratingById, k, row2k25(row as unknown as Record<string, unknown>));
-          }
         }
         draftable = draftable.map((w) => ({
           ...w,
@@ -210,7 +187,6 @@ export default async function DraftPreferencesPage({ params, searchParams }: Pro
           classification:
             classificationById.get(w.id) ?? classificationById.get(w.id.toLowerCase()) ?? null,
           dob: dobById.get(w.id) ?? dobById.get(w.id.toLowerCase()) ?? w.dob ?? null,
-          rating2k: ratingById.get(w.id) ?? ratingById.get(w.id.toLowerCase()) ?? w.rating2k ?? null,
         }));
       }
       const hasExcludedTokens = (value: string | null | undefined) => {
@@ -296,12 +272,12 @@ export default async function DraftPreferencesPage({ params, searchParams }: Pro
   return (
     <main className="app-page" style={{ maxWidth: 640, margin: "0 auto", padding: "2rem 1rem", fontSize: 16, lineHeight: 1.5 }}>
       <p style={{ marginBottom: 24 }}>
-        <Link
-          href={fromOnboarding ? `/leagues/${slug}/onboarding?step=confirm` : `/leagues/${slug}/draft`}
+        <HistoryBackLink
+          fallbackHref={fromOnboarding ? `/leagues/${slug}/onboarding?step=confirm` : `/leagues/${slug}/draft`}
           className="app-link"
         >
-          {fromOnboarding ? "← Back to league setup" : "← Back to draft"}
-        </Link>
+          ← Back
+        </HistoryBackLink>
       </p>
       {fromOnboarding ? (
         <div className="league-onboarding-callout" style={{ marginBottom: 24 }}>

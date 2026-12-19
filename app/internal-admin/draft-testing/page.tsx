@@ -29,8 +29,6 @@ export type WrestlerDraftRow = {
   brand: string | null;
   dob: string | null;
   image_url: string | null;
-  rating_2k26: number | null;
-  rating_2k25: number | null;
   /** Status from API (e.g. Injured, INJ). Shown as injury badge on Draft Testing table. */
   status: string | null;
   /** Current championship(s) held, e.g. "WWE Championship". Shown under name. */
@@ -51,7 +49,7 @@ export default async function DraftTestingPage() {
   ] = await Promise.all([
     supabase
       .from("wrestlers")
-      .select('id, name, gender, brand, dob, image_url, "Status", "Classification", "2K26 rating", "2K25 rating"')
+      .select('id, name, gender, brand, dob, image_url, "Status", "Classification"')
       .order("name", { ascending: true }),
     supabase
       .from("events")
@@ -78,75 +76,37 @@ export default async function DraftTestingPage() {
       .order("won_date", { ascending: true }),
   ]);
 
-  // If status column is missing or rating columns are missing, retry without status filter or with fewer columns.
-  // Use Record<string, unknown>[] so fallback queries (e.g. only 2K26 or only 2K25) are assignable.
+  // If status column is missing, retry without status filter or with fewer columns.
   type WrestlerRow = Record<string, unknown>;
   let wrestlersRows: WrestlerRow[] | null = (wrestlersResult.data ?? null) as WrestlerRow[] | null;
-  let has2k26 = !wrestlersResult.error && wrestlersRows != null && wrestlersRows.length > 0;
-  let has2k25 = has2k26;
 
   if (wrestlersResult.error && wrestlersRows == null) {
     const withoutStatus = await supabase
       .from("wrestlers")
-      .select('id, name, gender, brand, dob, image_url, "Status", "Classification", "2K26 rating", "2K25 rating"')
+      .select('id, name, gender, brand, dob, image_url, "Status", "Classification"')
       .order("name", { ascending: true });
     if (!withoutStatus.error && withoutStatus.data != null) {
       wrestlersRows = withoutStatus.data as WrestlerRow[];
-      has2k26 = true;
-      has2k25 = true;
-    }
-  }
-  if (wrestlersRows == null || wrestlersRows.length === 0) {
-    const with26 = await supabase
-      .from("wrestlers")
-      .select('id, name, gender, brand, dob, image_url, "Status", "Classification", "2K26 rating"')
-      .order("name", { ascending: true });
-    if (!with26.error && with26.data != null) {
-      wrestlersRows = with26.data as WrestlerRow[];
-      has2k26 = true;
-      has2k25 = false;
-    } else {
-      const with25 = await supabase
-        .from("wrestlers")
-        .select('id, name, gender, brand, dob, image_url, "Status", "Classification", "2K25 rating"')
-        .order("name", { ascending: true });
-      if (!with25.error && with25.data != null) {
-        wrestlersRows = with25.data as WrestlerRow[];
-        has2k26 = false;
-        has2k25 = true;
-      } else {
-        const noRating = await supabase
-          .from("wrestlers")
-          .select('id, name, gender, brand, dob, image_url, "Status", "Classification"')
-          .order("name", { ascending: true });
-        if (!noRating.error && noRating.data != null) {
-          wrestlersRows = noRating.data as WrestlerRow[];
-        }
-      }
     }
   }
   // If classification column is missing, try without it so the table still gets data
   if (wrestlersRows == null || wrestlersRows.length === 0) {
     const noClassification = await supabase
       .from("wrestlers")
-      .select('id, name, gender, brand, dob, image_url, "Status", "2K26 rating", "2K25 rating"')
+      .select('id, name, gender, brand, dob, image_url, "Status"')
       .order("name", { ascending: true });
     if (!noClassification.error && noClassification.data != null && noClassification.data.length > 0) {
       wrestlersRows = noClassification.data as WrestlerRow[];
-      has2k26 = true;
-      has2k25 = true;
     }
   }
   // Last resort: minimal columns; include Status so injury badge can show
   if (wrestlersRows == null || wrestlersRows.length === 0) {
     const minimal = await supabase
       .from("wrestlers")
-      .select('id, name, gender, brand, dob, image_url, "Status", "2K26 rating", "2K25 rating"')
+      .select('id, name, gender, brand, dob, image_url, "Status"')
       .order("name", { ascending: true });
     if (!minimal.error && minimal.data != null && minimal.data.length > 0) {
       wrestlersRows = minimal.data as WrestlerRow[];
-      has2k26 = true;
-      has2k25 = true;
     }
   }
   // Status is read from the canonical quoted "Status" column.
@@ -177,22 +137,6 @@ export default async function DraftTestingPage() {
     draftableRows = [...normalizedRows];
   }
 
-  /** Read numeric rating from row; tries primary key then alternates (Boxscore may use different column names). */
-  function readRating(
-    row: Record<string, unknown>,
-    primary: string,
-    alternates: string[] = []
-  ): number | null {
-    const keys = [primary, ...alternates];
-    for (const key of keys) {
-      const v = row[key];
-      if (v == null || v === "") continue;
-      const n = Number(v);
-      if (!Number.isNaN(n)) return n;
-    }
-    return null;
-  }
-
   /** Read status from row (API may return Status or status). */
   function readStatus(row: Record<string, unknown>): string | null {
     const v = row.status ?? row.Status ?? (row as Record<string, unknown>).STATUS;
@@ -214,12 +158,6 @@ export default async function DraftTestingPage() {
       brand: row.brand != null ? String(row.brand) : null,
       dob: row.dob != null ? String(row.dob) : null,
       image_url: row.image_url != null && row.image_url !== "" ? String(row.image_url) : null,
-      rating_2k26: has2k26
-        ? readRating(row, "2K26 rating", ["rating_2k26", "twok26_rating", "2k26_rating"])
-        : null,
-      rating_2k25: has2k25
-        ? readRating(row, "2K25 rating", ["rating_2k25", "twok25_rating", "2k25_rating"])
-        : null,
       status: statusVal,
       currentChampionship: titles.length > 0 ? titles.join(", ") : null,
       // Send both casings so client always receives status (serialization may vary)

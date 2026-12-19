@@ -20,7 +20,11 @@ export function pointsFilterCalendarYears(nowMs = Date.now()): number[] {
   return years;
 }
 
-export function pointsPeriodMenuOptions(kind: "mobile" | "desktop", nowMs = Date.now()): PointsPeriodOption[] {
+export function pointsPeriodMenuOptions(
+  kind: "mobile" | "desktop",
+  nowMs = Date.now(),
+  opts?: { includeSinceLeagueStart?: boolean }
+): PointsPeriodOption[] {
   const years = pointsFilterCalendarYears(nowMs).map((year) => ({
     value: String(year),
     label: String(year),
@@ -29,9 +33,10 @@ export function pointsPeriodMenuOptions(kind: "mobile" | "desktop", nowMs = Date
     { value: "last90", label: "Last 90" },
     { value: "last365", label: "Last 365" },
   ];
+  const includeSinceLeagueStart = opts?.includeSinceLeagueStart ?? kind === "desktop";
   if (kind === "desktop") {
     return [
-      { value: "sinceStart", label: "Since League Start" },
+      ...(includeSinceLeagueStart ? [{ value: "sinceStart", label: "Since League Start" }] : []),
       ...rolling,
       ...years,
       { value: "allTime", label: "All-time" },

@@ -12,6 +12,7 @@ import { PLAY_PATH } from "@/lib/playFunnel";
 import { getAdsenseSlotFantasy } from "@/lib/adsenseConfig";
 import { siteLogoHref } from "@/lib/siteLogo";
 import { absoluteUrl } from "@/lib/sitePublicOrigin";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 const IMG = "https://qvbqxietcmweltxoonvh.supabase.co/storage/v1/object/public/draftastic-screenshots";
 
@@ -90,9 +91,7 @@ export default async function FantasyHomePage() {
                 Already have an account? <Link href="/auth/sign-in" style={{ color: "inherit", textDecoration: "underline", fontWeight: 600 }}>Sign in</Link>
               </p>
               <p className="home-hero-signin" style={{ marginTop: 12 }}>
-                <Link href={hubHomeHref} style={{ color: "rgba(255,255,255,0.85)", textDecoration: "underline", fontWeight: 500 }}>
-                  ← Site home (results &amp; news)
-                </Link>
+                <HistoryBackLink fallbackHref={hubHomeHref}>← Back</HistoryBackLink>
               </p>
             </div>
           </div>

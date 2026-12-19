@@ -19,7 +19,7 @@ export async function GET(
   // Column is "Status" (capital S) in DB, not "status"
   const { data: direct, error: directError } = await supabase
     .from("wrestlers")
-    .select('id, name, gender, brand, image_url, dob, "Status", "2K26 rating", "2K25 rating"')
+    .select('id, name, gender, brand, image_url, dob, "Status"')
     .eq("id", raw)
     .maybeSingle();
 

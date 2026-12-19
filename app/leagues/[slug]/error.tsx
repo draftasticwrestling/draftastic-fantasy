@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ReportSiteIssue } from "@/app/components/siteIssueReport";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 export default function LeagueError({
   error,
@@ -20,9 +21,7 @@ export default function LeagueError({
     <main style={{ fontFamily: "system-ui, sans-serif", padding: 24, maxWidth: 640, margin: "0 auto" }}>
       <ReportSiteIssue kind="something_went_wrong" message={error.message} digest={error.digest} />
       <p style={{ marginBottom: 24 }}>
-        <Link href={backHref} style={{ color: "#1a73e8", textDecoration: "none" }}>
-          ← League
-        </Link>
+        <HistoryBackLink fallbackHref={backHref}>← Back</HistoryBackLink>
       </p>
       <h1 style={{ fontSize: "1.25rem", marginBottom: 16 }}>Something went wrong</h1>
       <p style={{ color: "#666", marginBottom: 16 }}>

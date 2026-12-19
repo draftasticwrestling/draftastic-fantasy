@@ -41,9 +41,6 @@ export type WrestlerRow = {
   dob?: string | null;
   /** Country name from Boxscore (matches `countries` list for flag). */
   nationality?: string | null;
-  /** 2K26 rating if available, else 2K25 (from Pro Wrestling Boxscore). */
-  rating_2k26?: number | null;
-  rating_2k25?: number | null;
   rsPoints?: number;
   plePoints?: number;
   beltPoints?: number;
@@ -207,29 +204,15 @@ function normalizeGender(g: string | null): string {
 
 function BoxscoreCardIdentity({
   gender,
-  rating,
   nationality,
 }: {
   gender: string | null;
-  rating: number | null | undefined;
   nationality: string | null | undefined;
 }) {
   const flag = getNationalityFlagDisplay(nationality);
   return (
-    <div className="wrestlers-boxscore-card-identity" aria-label="Gender, 2K rating, nationality">
+    <div className="wrestlers-boxscore-card-identity" aria-label="Gender, nationality">
       <span className="wrestlers-boxscore-card-identity-segment">{normalizeGender(gender)}</span>
-      <span className="wrestlers-boxscore-card-identity-sep" aria-hidden>
-        ·
-      </span>
-      <span className="wrestlers-boxscore-card-identity-segment">
-        {rating != null ? (
-          <>
-            2K <span className="wrestlers-boxscore-2k">{rating}</span>
-          </>
-        ) : (
-          "—"
-        )}
-      </span>
       {flag && (
         <>
           <span className="wrestlers-boxscore-card-identity-sep" aria-hidden>
@@ -416,7 +399,6 @@ export type SortColumn =
   | "name"
   | "gender"
   | "age"
-  | "rating2k"
   | "salaryCapCost"
   | "rsPoints"
   | "plePoints"
@@ -467,12 +449,6 @@ function compare(a: WrestlerRow, b: WrestlerRow, col: SortColumn, dir: SortDir, 
       const ageA = calculateAge(a.dob) ?? -1;
       const ageB = calculateAge(b.dob) ?? -1;
       out = ageA - ageB;
-      break;
-    }
-    case "rating2k": {
-      const ra = a.rating_2k26 ?? a.rating_2k25 ?? -1;
-      const rb = b.rating_2k26 ?? b.rating_2k25 ?? -1;
-      out = ra - rb;
       break;
     }
     case "salaryCapCost": {
@@ -554,7 +530,6 @@ const HEADER_CONFIG: { key: SortColumn | null; label: string; minW: number; alig
   { key: null, label: "Faction", minW: 96, align: "center", section: "STATUS" },
   { key: "gender", label: "Gender", minW: 68, align: "center", section: "INFO" },
   { key: "age", label: "Age", minW: 52, align: "center", section: "INFO" },
-  { key: "rating2k", label: "2K", minW: 48, align: "center", section: "INFO" },
   { key: "salaryCapCost", label: "Value", minW: 56, align: "center", section: "INFO" },
   { key: "rosteredPct", label: "% Ros.", minW: 72, align: "center", section: "INFO" },
   { key: "rsPoints", label: "R/S", minW: 72, align: "center", section: "POINTS" },
@@ -601,8 +576,10 @@ const SALARY_CAP_STICKY_COLUMNS: StickyColDef[] = [
   { id: "value", label: "Value", minW: 56, sortKey: "salaryCapCost", align: "center" },
 ];
 
-function getStickyColumns(showSalaryCapCost: boolean): StickyColDef[] {
-  return showSalaryCapCost ? SALARY_CAP_STICKY_COLUMNS : DEFAULT_STICKY_COLUMNS;
+function getStickyColumns(showSalaryCapCost: boolean, hideFactionColumn = false): StickyColDef[] {
+  if (showSalaryCapCost) return SALARY_CAP_STICKY_COLUMNS;
+  if (hideFactionColumn) return DEFAULT_STICKY_COLUMNS.filter((col) => col.id !== "faction");
+  return DEFAULT_STICKY_COLUMNS;
 }
 
 function stickyGridTemplate(cols: StickyColDef[]): string {
@@ -688,7 +665,6 @@ const BOXSORT_OPTIONS: { value: SortColumn; label: string }[] = [
   { value: "roster", label: "Roster / brand" },
   { value: "rank", label: "Rank (fantasy points)" },
   { value: "totalPoints", label: "Total points" },
-  { value: "rating2k", label: "2K rating" },
 ];
 
 /** When provided, Status column shows owner name + propose-trade for rostered wrestlers. */
@@ -704,8 +680,13 @@ type WrestlerListProps = {
   defaultPointsPeriod?: PointsPeriod;
   /** League slug for "propose trade" links (e.g. League Leaders in a league context). */
   leagueSlug?: string | null;
-  /** When set with leagueSlug, profile links include from= so back nav returns here (e.g. "league-leaders", "free-agents"). */
-  wrestlerProfileFrom?: "league-leaders" | "free-agents" | "team" | null;
+  /** When set, profile links include from= so back nav returns here. */
+  wrestlerProfileFrom?:
+    | "league-leaders"
+    | "free-agents"
+    | "team"
+    | "statistics"
+    | null;
   /** Wrestler id -> owner info. When set, Status shows owner name + propose trade for rostered; else FA + add/flag. */
   rosterByWrestler?: Record<string, RosterOwnerInfo> | null;
   /** When true, hide the Include (roster/brand) filter row. Used e.g. on My Faction roster where the list is already just that roster. */
@@ -731,14 +712,30 @@ type WrestlerListProps = {
   rosteredTeamTotal?: number | null;
   /** My roster + cap context for salary cap Add/Drop column (logged-in member only). */
   salaryCapRosterActions?: SalaryCapRosterActionsConfig | null;
+  /** Public stats tables: hide league faction ownership and add/watch actions. */
+  hideFactionColumn?: boolean;
+  /** Public stats tables: omit the league-only "Since League Start" period. */
+  hideSinceLeagueStartPeriod?: boolean;
+  /** Public mobile: comprehensive scrollable stats table, with matches and W-L-D on cards. */
+  showMobileMatchRecord?: boolean;
 };
 
-function wrestlerProfileHref(wrestlerId: string, leagueSlug?: string | null, from?: "league-leaders" | "free-agents" | "team" | null): string {
+function wrestlerProfileHref(
+  wrestlerId: string,
+  leagueSlug?: string | null,
+  from?:
+    | "league-leaders"
+    | "free-agents"
+    | "team"
+    | "statistics"
+    | null
+): string {
   const base = `/wrestlers/${encodeURIComponent(wrestlerId)}`;
-  if (!leagueSlug) return base;
-  const params = new URLSearchParams({ league: leagueSlug });
+  const params = new URLSearchParams();
+  if (leagueSlug) params.set("league", leagueSlug);
   if (from) params.set("from", from);
-  return `${base}?${params.toString()}`;
+  const q = params.toString();
+  return q ? `${base}?${q}` : base;
 }
 
 function SalaryCapValueFilter({
@@ -906,6 +903,7 @@ function SortableColumnHeader({
   onSort,
   align,
   highlightTOT,
+  compact = false,
 }: {
   label: string;
   column: SortColumn;
@@ -914,6 +912,7 @@ function SortableColumnHeader({
   onSort: (c: SortColumn) => void;
   align: "left" | "center";
   highlightTOT?: boolean;
+  compact?: boolean;
 }) {
   const isActive = sortColumn === column;
   return (
@@ -930,8 +929,8 @@ function SortableColumnHeader({
       aria-pressed={isActive}
       style={{
         width: "100%",
-        padding: "2px 4px",
-        margin: -2,
+        padding: compact ? "1px 0" : "2px 4px",
+        margin: compact ? 0 : -2,
         border: "none",
         background: "none",
         color: highlightTOT ? "#fff" : isActive ? "var(--color-blue)" : "inherit",
@@ -940,7 +939,7 @@ function SortableColumnHeader({
         display: "flex",
         alignItems: "center",
         justifyContent: align === "center" ? "center" : "flex-start",
-        gap: 4,
+        gap: compact ? 1 : 4,
         whiteSpace: "nowrap",
       }}
     >
@@ -975,10 +974,16 @@ export default function WrestlerList({
   showRosteredPercent = false,
   rosteredTeamTotal = null,
   salaryCapRosterActions = null,
+  hideFactionColumn = false,
+  hideSinceLeagueStartPeriod = false,
+  showMobileMatchRecord = false,
 }: WrestlerListProps) {
   const includeNxtByDefault = includeNxtInDefaultRosterFilter || showSalaryCapCost;
   const isBoxscore = variant === "boxscore";
-  const stickyColumns = useMemo(() => getStickyColumns(showSalaryCapCost), [showSalaryCapCost]);
+  const stickyColumns = useMemo(
+    () => getStickyColumns(showSalaryCapCost, hideFactionColumn),
+    [showSalaryCapCost, hideFactionColumn]
+  );
   const stickyGridCols = useMemo(() => stickyGridTemplate(stickyColumns), [stickyColumns]);
   const stickyTotalWidth = useMemo(
     () => stickyColumns.reduce((sum, c) => sum + c.minW, 0),
@@ -1024,7 +1029,7 @@ export default function WrestlerList({
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [isMobileFiltersUi, setIsMobileFiltersUi] = useState(false);
   const [mobileViewport, setMobileViewport] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
-  const [displayMode, setDisplayMode] = useState<"table" | "cards">("cards");
+  const [displayMode, setDisplayMode] = useState<"table" | "cards">(showMobileMatchRecord ? "table" : "cards");
 
   useEffect(() => {
     const apply = () => setIsMobileFiltersUi(window.innerWidth <= 900);
@@ -1437,7 +1442,9 @@ export default function WrestlerList({
             <label>Period</label>
             <PointsPeriodMenu
               value={pointsPeriod}
-              options={pointsPeriodMenuOptions("desktop")}
+              options={pointsPeriodMenuOptions("desktop", Date.now(), {
+                includeSinceLeagueStart: !hideSinceLeagueStartPeriod,
+              })}
               onChange={setPointsPeriod}
             />
           </div>
@@ -1584,6 +1591,7 @@ export default function WrestlerList({
           const style = BRAND_STYLES[roster] ?? BRAND_STYLES.Other;
           const age = calculateAge(w.dob);
           const pts = getPointsForPeriod(w, pointsPeriod);
+          const ms = getMatchStatsForPeriod(w, pointsPeriod);
           const canAddFromCard = Boolean(leagueSlug) && !rosterByWrestler?.[w.id];
           return (
             <article
@@ -1644,7 +1652,12 @@ export default function WrestlerList({
               </div>
               <div className="wrestler-card-stats">
                 <div className="wrestler-card-stats-row">
-                  <CardStat label="2K" tone="rating" value={w.rating_2k26 ?? w.rating_2k25 ?? "—"} />
+                  <CardStat label="Matches" value={ms.mw} title="Matches wrestled" />
+                  <CardStat
+                    label="Record"
+                    value={`${ms.win}-${ms.loss}-${ms.nc}`}
+                    title="Wins-Losses-Draws"
+                  />
                   {showRosteredPercent ? (
                     <CardStat
                       label="% Ros."
@@ -1706,7 +1719,166 @@ export default function WrestlerList({
         })}
       </div>
 
-      {mobileViewToggleEnabled && displayMode === "table" && (
+      {mobileViewToggleEnabled && displayMode === "table" && showMobileMatchRecord && (
+        <div className="public-stats-mobile-table-wrap">
+          <p className="public-stats-mobile-scroll-hint">
+            Swipe sideways for the full stat line. Tap a heading to sort. Names stay pinned.
+          </p>
+          <div className="public-stats-mobile-split">
+            <div className="public-stats-mobile-frozen">
+              <div className="public-stats-mobile-frozen-head">
+                <div className="public-stats-mobile-rank">
+                  <SortableColumnHeader label="RK" column="rank" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="center" compact />
+                </div>
+                <div className="public-stats-mobile-name-head">
+                  <SortableColumnHeader label="Name" column="name" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="left" compact />
+                </div>
+              </div>
+              {flatList.map((w, rowIndex) => {
+                const roster = wrestlerRosterFromBrand(w.brand);
+                const brandStyle = BRAND_STYLES[roster] ?? BRAND_STYLES.Other;
+                const isChamp = Boolean(w.currentChampionship?.trim());
+                return (
+                  <div
+                    key={w.id}
+                    className={`public-stats-mobile-frozen-row${rowIndex % 2 === 1 ? " is-alt" : ""}${sortColumn === "rank" || sortColumn === "name" ? " is-sorted" : ""}`}
+                  >
+                    <div className="public-stats-mobile-rank">{rankByWrestlerId.get(w.id) ?? "—"}</div>
+                    <Link
+                      href={wrestlerProfileHref(w.id, leagueSlug, wrestlerProfileFrom ?? undefined)}
+                      className="public-stats-mobile-name"
+                      style={{ borderLeftColor: brandStyle.showBg }}
+                    >
+                      <span className="public-stats-mobile-name-text">
+                        {w.name || w.id}
+                        {isChamp ? (
+                          <span className="public-stats-mobile-champ" aria-label="Current champion">
+                            {" "}
+                            (c)
+                          </span>
+                        ) : null}
+                        {isInjured(w.status) ? (
+                          <span className="public-stats-mobile-inj" aria-label="Injured">
+                            {" "}
+                            INJ
+                          </span>
+                        ) : null}
+                      </span>
+                    </Link>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="public-stats-mobile-scroll">
+              <div
+                className="public-stats-mobile-scroll-head"
+                style={{ gridTemplateColumns: showRosteredPercent ? undefined : "42px 32px 26px 26px 24px 38px 38px 36px 36px 40px 40px 40px 24px 30px 32px 32px 40px" }}
+              >
+                <div className="is-section-start">
+                  <SortableColumnHeader label="TOT" column="totalPoints" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="center" compact />
+                </div>
+                <div>
+                  <SortableColumnHeader label="MW" column="mw" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="center" compact />
+                </div>
+                <div>
+                  <SortableColumnHeader label="W" column="win" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="center" compact />
+                </div>
+                <div>
+                  <SortableColumnHeader label="L" column="loss" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="center" compact />
+                </div>
+                <div className="is-section-end">
+                  <SortableColumnHeader label="D" column="nc" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="center" compact />
+                </div>
+                <div className="is-section-start">
+                  <SortableColumnHeader label="R/S" column="rsPoints" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="center" compact />
+                </div>
+                <div>
+                  <SortableColumnHeader label="PLE" column="plePoints" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="center" compact />
+                </div>
+                <div>
+                  <SortableColumnHeader label="Belt" column="beltPoints" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="center" compact />
+                </div>
+                <div>
+                  <SortableColumnHeader label="PPM" column="ppm" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="center" compact />
+                </div>
+                <div>
+                  <SortableColumnHeader label="W%" column="winPct" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="center" compact />
+                </div>
+                <div className="is-section-end">
+                  <SortableColumnHeader label="L%" column="lossPct" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="center" compact />
+                </div>
+                {showRosteredPercent ? (
+                  <div>
+                    <SortableColumnHeader label="% Ros." column="rosteredPct" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="center" compact />
+                  </div>
+                ) : null}
+                <div>
+                  <SortableColumnHeader label="Brand" column="roster" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="center" compact />
+                </div>
+                <div>
+                  <SortableColumnHeader label="G" column="gender" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="center" compact />
+                </div>
+                <div>
+                  <SortableColumnHeader label="Age" column="age" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="center" compact />
+                </div>
+                <div>
+                  <SortableColumnHeader label="DQW" column="dqw" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="center" compact />
+                </div>
+                <div>
+                  <SortableColumnHeader label="DQL" column="dql" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="center" compact />
+                </div>
+                <div className="is-section-end">
+                  <SortableColumnHeader label="DQ%" column="dqPct" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="center" compact />
+                </div>
+              </div>
+              {flatList.map((w, rowIndex) => {
+                const pts = getPointsForPeriod(w, pointsPeriod);
+                const ms = getMatchStatsForPeriod(w, pointsPeriod);
+                const roster = wrestlerRosterFromBrand(w.brand);
+                const rosterShort = mobileListRosterAbbrev(roster);
+                const age = calculateAge(w.dob);
+                const ppm = ms.mw > 0 ? ((pts.rsPoints + pts.plePoints) / ms.mw).toFixed(1) : "—";
+                const winPct = ms.mw > 0 ? ((ms.win / ms.mw) * 100).toFixed(1) : "—";
+                const lossPct = ms.mw > 0 ? ((ms.loss / ms.mw) * 100).toFixed(1) : "—";
+                const dqPct = ms.mw > 0 ? (((ms.dqw + ms.dql) / ms.mw) * 100).toFixed(1) : "—";
+                const sorted = (column: SortColumn) => (sortColumn === column ? " is-sorted" : "");
+                return (
+                  <div
+                    key={w.id}
+                    className={`public-stats-mobile-scroll-row${rowIndex % 2 === 1 ? " is-alt" : ""}`}
+                    style={{ gridTemplateColumns: showRosteredPercent ? undefined : "42px 32px 26px 26px 24px 38px 38px 36px 36px 40px 40px 40px 24px 30px 32px 32px 40px" }}
+                  >
+                    <div className={`is-total is-section-start${sorted("totalPoints")}`}>{formatFantasyPoints(pts.totalPoints)}</div>
+                    <div className={sorted("mw")}>{ms.mw}</div>
+                    <div className={sorted("win")}>{ms.win}</div>
+                    <div className={sorted("loss")}>{ms.loss}</div>
+                    <div className={`is-section-end${sorted("nc")}`}>{ms.nc}</div>
+                    <div className={`is-section-start${sorted("rsPoints")}`}>{formatFantasyPoints(pts.rsPoints)}</div>
+                    <div className={sorted("plePoints")}>{formatFantasyPoints(pts.plePoints)}</div>
+                    <div className={sorted("beltPoints")}>{formatFantasyPoints(pts.beltPoints)}</div>
+                    <div className={sorted("ppm")}>{ppm}</div>
+                    <div className={sorted("winPct")}>{winPct}</div>
+                    <div className={`is-section-end${sorted("lossPct")}`}>{lossPct}</div>
+                    {showRosteredPercent ? (
+                      <div className={sorted("rosteredPct")} title={rosteredPercentTitle(w.rosteredTeamCount, rosteredTeamTotal)}>
+                        {formatRosteredPercent(w.rosteredPercent)}
+                      </div>
+                    ) : null}
+                    <div className={sorted("roster")}>{rosterShort}</div>
+                    <div className={sorted("gender")}>{normalizeGender(w.gender)}</div>
+                    <div className={sorted("age")}>{age != null ? age : "—"}</div>
+                    <div className={sorted("dqw")}>{ms.dqw}</div>
+                    <div className={sorted("dql")}>{ms.dql}</div>
+                    <div className={`is-section-end${sorted("dqPct")}`}>{dqPct}</div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {mobileViewToggleEnabled && displayMode === "table" && !showMobileMatchRecord && (
         <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
           <table
             style={{
@@ -1750,14 +1922,11 @@ export default function WrestlerList({
                     <SortableColumnHeader label="% Ros." column="rosteredPct" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="left" />
                   </th>
                 ) : null}
-                <th style={{ padding: "6px 6px", borderBottom: "1px solid var(--color-border-light)" }}>
-                  <SortableColumnHeader label="2K" column="rating2k" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="left" />
-                </th>
                 {showSalaryCapCost ? (
                   <th style={{ padding: "6px 6px", borderBottom: "1px solid var(--color-border-light)" }}>
                     <SortableColumnHeader label="Value" column="salaryCapCost" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="left" />
                   </th>
-                ) : (
+                ) : hideFactionColumn ? null : (
                   <th style={{ padding: "6px 6px", borderBottom: "1px solid var(--color-border-light)" }}>
                     Status
                   </th>
@@ -1814,7 +1983,6 @@ export default function WrestlerList({
                 const rosterShort = mobileListRosterAbbrev(roster);
                 const isChamp = Boolean(w.currentChampionship?.trim());
                 const age = calculateAge(w.dob);
-                const rating = w.rating_2k26 ?? w.rating_2k25 ?? null;
                 const statusText = rosterByWrestler?.[w.id]?.ownerName ?? "FA";
                 const ppm = ms.mw > 0 ? ((pts.rsPoints + pts.plePoints) / ms.mw).toFixed(1) : "—";
                 const winPct = ms.mw > 0 ? ((ms.win / ms.mw) * 100).toFixed(1) : "—";
@@ -1866,12 +2034,11 @@ export default function WrestlerList({
                         {formatRosteredPercent(w.rosteredPercent)}
                       </td>
                     ) : null}
-                    <td style={{ padding: "7px 6px", whiteSpace: "nowrap" }}>{rating != null ? rating : "—"}</td>
                     {showSalaryCapCost ? (
                       <td style={{ padding: "7px 6px", whiteSpace: "nowrap", fontWeight: 800, color: "#166534" }}>
                         {w.salary_cap_cost != null ? `$${w.salary_cap_cost}` : "—"}
                       </td>
-                    ) : (
+                    ) : hideFactionColumn ? null : (
                       <td style={{ padding: "7px 6px", whiteSpace: "nowrap" }}>
                         {leagueSlug && !rosterByWrestler?.[w.id] ? (
                           <Link
@@ -2396,7 +2563,6 @@ export default function WrestlerList({
                     <div key={w.id} style={{ gridRow: rowIndex + 3, display: "grid", gridTemplateColumns: scrollCols, height: "100%", alignItems: "stretch" }}>
                       <div style={cellStyle}>{normalizeGender(w.gender)}</div>
                       <div style={cellStyle}>{age != null ? age : "—"}</div>
-                      <div style={{ ...cellStyle, fontVariantNumeric: "tabular-nums", fontWeight: 700, color: "#c00" }}>{w.rating_2k26 != null ? w.rating_2k26 : w.rating_2k25 != null ? w.rating_2k25 : "—"}</div>
                       {showRosteredPercent ? (
                         <div
                           style={{ ...cellStyle, fontVariantNumeric: "tabular-nums", fontWeight: 700 }}
@@ -2455,7 +2621,6 @@ export default function WrestlerList({
           {flatList.map((w) => {
             const roster = wrestlerRosterFromBrand(w.brand);
             const style = BRAND_STYLES[roster] ?? BRAND_STYLES.Other;
-            const rating = w.rating_2k26 ?? w.rating_2k25;
             return (
               <Link
                 key={w.id}
@@ -2490,7 +2655,7 @@ export default function WrestlerList({
                     </span>
                   )}
                 </div>
-                <BoxscoreCardIdentity gender={w.gender} rating={rating} nationality={w.nationality} />
+                <BoxscoreCardIdentity gender={w.gender} nationality={w.nationality} />
                 <div className="wrestlers-boxscore-card-name">{w.name || w.id}</div>
                 {w.currentChampionship && (
                   <div className="wrestlers-boxscore-champ-line">{w.currentChampionship}</div>
@@ -2518,6 +2683,8 @@ export default function WrestlerList({
         <WrestlerTableLegend
           rtsNxtPointsFootnote={rtsNxtPointsFootnote}
           showRosteredPercent={showRosteredPercent}
+          hideFactionColumn={hideFactionColumn}
+          publicMobileMatchLabels={showMobileMatchRecord && isMobileFiltersUi}
         />
       )}
 

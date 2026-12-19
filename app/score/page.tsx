@@ -25,10 +25,6 @@ export default async function ScoredEventsPage() {
         margin: "0 auto",
       }}
     >
-      <p style={{ marginBottom: 24 }}>
-        <Link href="/" style={{ color: "#1a73e8", textDecoration: "none" }}>← Home</Link>
-      </p>
-
       <h1 style={{ fontSize: "1.75rem", marginBottom: 8 }}>Scored Events</h1>
       <p style={{ color: "#555", marginBottom: 24, fontSize: 15 }}>
         Lists events from{" "}

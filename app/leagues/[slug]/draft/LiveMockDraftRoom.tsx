@@ -27,8 +27,6 @@ type Wrestler = {
   brand: string | null;
   status?: string | null;
   image_url?: string | null;
-  rating_2k26?: number | null;
-  rating_2k25?: number | null;
 };
 
 type PickRow = {
@@ -303,14 +301,12 @@ export function LiveMockDraftRoom({
         return true;
       })
       .map((wrestler) => {
-        const rating = Number(wrestler.rating_2k26 ?? wrestler.rating_2k25 ?? 0) || 0;
         const points = pointsOf(pointsMap, wrestler.id);
-        return { wrestler, points, rating };
+        return { wrestler, points };
       })
       .sort(
         (a, b) =>
           b.points - a.points ||
-          b.rating - a.rating ||
           (a.wrestler.name ?? a.wrestler.id).localeCompare(b.wrestler.name ?? b.wrestler.id)
       )
       .map((row, index) => ({ ...row, rank: index + 1 }));

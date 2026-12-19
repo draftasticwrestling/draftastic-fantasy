@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { MarketingLandingCopy } from "@/app/components/MarketingLandingCopy";
 import "@/app/coming-soon/layout.css";
 import "./about-us.css";
@@ -14,9 +13,6 @@ export const metadata = {
 export default function AboutUsPage() {
   return (
     <div className="about-us-marketing">
-      <p className="about-us-back">
-        <Link href="/">← Home</Link>
-      </p>
       <section className="about-us-mission" aria-label="Mission statement">
         <h2 className="about-us-mission-heading">MISSION STATEMENT</h2>
         <p>

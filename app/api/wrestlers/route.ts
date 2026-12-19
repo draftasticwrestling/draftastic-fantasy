@@ -3,15 +3,15 @@ import { NextResponse } from "next/server";
 
 /**
  * GET /api/wrestlers
- * Returns wrestlers from Supabase for the draft pool (id, name, gender, brand, 2K ratings).
- * Wrestler data is shared with Pro Wrestling Boxscore; 2K ratings come from Boxscore profiles.
+ * Returns wrestlers from Supabase for the draft pool (id, name, gender, brand).
+ * Wrestler data is shared with Pro Wrestling Boxscore.
  */
 export async function GET() {
   // Schema-safe query: some environments expose only "Status" (capital S), not status.
   // Keep this endpoint simple (all wrestlers sorted) and let callers apply their own filters.
   const result = await supabase
     .from("wrestlers")
-    .select('id, name, gender, brand, "2K26 rating", "2K25 rating"')
+    .select("id, name, gender, brand")
     .order("name", { ascending: true });
   if (result.error) {
     return NextResponse.json({ error: result.error.message }, { status: 500 });

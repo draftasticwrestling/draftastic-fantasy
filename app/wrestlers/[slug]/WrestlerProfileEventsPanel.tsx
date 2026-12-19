@@ -6,10 +6,6 @@ import type { ComponentType } from "react";
 import Link from "next/link";
 import { useState } from "react";
 
-const GOLD = "#d0ac56";
-const PANEL_BG = "#121418";
-const PANEL_BORDER = "#2a2d35";
-const MUTED = "#9aa0a6";
 
 export type PointsEventRow = {
   eventId: string;
@@ -165,21 +161,14 @@ export default function WrestlerProfileEventsPanel({
       </div>
 
       {mode === "last5" ? (
-        <div
-          style={{
-            padding: "18px 20px",
-            background: PANEL_BG,
-            borderRadius: 8,
-            border: `1px solid ${PANEL_BORDER}`,
-          }}
-        >
-          <p style={{ margin: "0 0 12px 0", fontSize: 12, color: MUTED, lineHeight: 1.45 }}>
+        <div className="match-cards-light wrestler-profile-last-five">
+          <p className="wrestler-profile-last-five__note">
             Last five are the most recent matches on the full event timeline (completed and live), using the same
             ordering and W/L/D rules as Pro Wrestling Boxscore — not limited to the fantasy points period above.
           </p>
           {lastFive.outcomes.length > 0 && (
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
-              <span style={{ fontSize: 13, color: MUTED, marginRight: 4 }}>Recent form</span>
+              <span className="wrestler-profile-last-five__form-label">Recent form</span>
               <div style={{ display: "flex", gap: 4 }} aria-label="Last five match outcomes, newest first">
                 {lastFive.outcomes.map((outcome, i) => (
                   <div
@@ -206,7 +195,7 @@ export default function WrestlerProfileEventsPanel({
           )}
 
           {lastFive.items.length === 0 ? (
-            <p style={{ margin: 0, color: MUTED, fontStyle: "italic" }}>No match history yet.</p>
+            <p style={{ margin: 0, color: "var(--color-text-muted)", fontStyle: "italic" }}>No match history yet.</p>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
               {lastFive.items.map((item, idx) => {
@@ -214,14 +203,11 @@ export default function WrestlerProfileEventsPanel({
                 const eventRow = eventRowForLastFiveItem(item, matchTimelineEvents);
                 return (
                   <div key={cardKey}>
-                    <div style={{ marginBottom: 10, fontSize: 14 }}>
-                      <Link
-                        href={item.eventHref}
-                        style={{ color: GOLD, textDecoration: "none", fontWeight: 600 }}
-                      >
+                    <div className="wrestler-profile-last-five__event">
+                      <Link href={item.eventHref}>
                         {item.eventName || "Event"}
                       </Link>
-                      <span style={{ color: "#b0b8c4" }}>
+                      <span className="wrestler-profile-last-five__event-meta">
                         {" "}
                         — {formatProfileDate(item.eventDate)}
                         {item.location ? ` — ${item.location}` : ""}

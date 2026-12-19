@@ -9,12 +9,12 @@ const pillBase = {
   borderRadius: 999,
   fontSize: 12,
   fontWeight: 600,
-  border: '2px solid #C6A04F',
+  border: '2px solid var(--match-card-accent, #C6A04F)',
   cursor: 'pointer',
   background: 'transparent',
-  color: '#C6A04F',
+  color: 'var(--match-card-accent, #C6A04F)',
 };
-const pillActive = { ...pillBase, background: '#C6A04F', color: '#232323' };
+const pillActive = { ...pillBase, background: 'var(--match-card-accent, #C6A04F)', color: 'var(--match-card-accent-contrast, #232323)' };
 
 /**
  * Summary / Statistics block shared by MatchCard and MatchPageHero layouts.
@@ -88,7 +88,7 @@ export default function MatchCardTabsSection({
       style={
         standalone
           ? { width: '100%' }
-          : { marginTop: 12, paddingTop: 12, borderTop: '1px solid #444', width: '100%' }
+          : { marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--match-card-border, #444)', width: '100%' }
       }
     >
       <button
@@ -124,18 +124,18 @@ export default function MatchCardTabsSection({
           )}
         </div>
         {cardView != null && (
-          <div style={{ background: '#1a1a1a', borderRadius: 8, padding: 12, minHeight: 48, width: '100%' }}>
+          <div style={{ background: 'var(--match-card-bg-deep, #1a1a1a)', borderRadius: 8, padding: 12, minHeight: 48, width: '100%' }}>
           {cardView === 'summary' && (
             <div>
-              <div style={{ color: '#C6A04F', fontWeight: 600, fontSize: 12, marginBottom: 4 }}>
+              <div style={{ color: 'var(--match-card-accent, #C6A04F)', fontWeight: 600, fontSize: 12, marginBottom: 4 }}>
                 {match?.matchType === 'Promo' ? 'Segment recap' : 'Summary'}
               </div>
               {royalRumbleHighlights && (
-                <div style={{ marginBottom: 12, padding: '10px 12px', background: '#1a1a1a', borderRadius: 8, border: '1px solid #C6A04F' }}>
-                  <div style={{ fontSize: 13, color: '#ccc', marginBottom: 4 }}>
-                    <span style={{ color: '#C6A04F', fontWeight: 600 }}>Winner:</span>{' '}
+                <div style={{ marginBottom: 12, padding: '10px 12px', background: 'var(--match-card-bg-deep, #1a1a1a)', borderRadius: 8, border: '1px solid var(--match-card-accent, #C6A04F)' }}>
+                  <div style={{ fontSize: 13, color: 'var(--match-card-muted-soft, #ccc)', marginBottom: 4 }}>
+                    <span style={{ color: 'var(--match-card-accent, #C6A04F)', fontWeight: 600 }}>Winner:</span>{' '}
                     {royalRumbleHighlights.winner ? (
-                      <Link to={toProfile(royalRumbleHighlights.winner)} onClick={(e) => e.stopPropagation()} style={{ color: '#ccc', textDecoration: 'none' }}>
+                      <Link to={toProfile(royalRumbleHighlights.winner)} onClick={(e) => e.stopPropagation()} style={{ color: 'var(--match-card-muted-soft, #ccc)', textDecoration: 'none' }}>
                         {wrestlerMap[royalRumbleHighlights.winner]?.name || royalRumbleHighlights.winner}
                       </Link>
                     ) : (
@@ -143,12 +143,12 @@ export default function MatchCardTabsSection({
                     )}
                   </div>
                   {royalRumbleHighlights.mostEliminations && (
-                    <div style={{ fontSize: 13, color: '#ccc', marginBottom: 4 }}>
-                      <span style={{ color: '#C6A04F', fontWeight: 600 }}>Most Eliminations:</span>{' '}
+                    <div style={{ fontSize: 13, color: 'var(--match-card-muted-soft, #ccc)', marginBottom: 4 }}>
+                      <span style={{ color: 'var(--match-card-accent, #C6A04F)', fontWeight: 600 }}>Most Eliminations:</span>{' '}
                       {royalRumbleHighlights.mostEliminations.map((w, i) => (
                         <span key={w.slug}>
                           {i > 0 && ' & '}
-                          <Link to={toProfile(w.slug)} onClick={(e) => e.stopPropagation()} style={{ color: '#ccc', textDecoration: 'none' }}>
+                          <Link to={toProfile(w.slug)} onClick={(e) => e.stopPropagation()} style={{ color: 'var(--match-card-muted-soft, #ccc)', textDecoration: 'none' }}>
                             {wrestlerMap[w.slug]?.name || w.slug}
                           </Link>
                         </span>
@@ -157,9 +157,9 @@ export default function MatchCardTabsSection({
                     </div>
                   )}
                   {royalRumbleHighlights.ironman && (
-                    <div style={{ fontSize: 13, color: '#ccc' }}>
-                      <span style={{ color: '#C6A04F', fontWeight: 600 }}>Ironman/Ironwoman:</span>{' '}
-                      <Link to={toProfile(royalRumbleHighlights.ironman.slug)} onClick={(e) => e.stopPropagation()} style={{ color: '#ccc', textDecoration: 'none' }}>
+                    <div style={{ fontSize: 13, color: 'var(--match-card-muted-soft, #ccc)' }}>
+                      <span style={{ color: 'var(--match-card-accent, #C6A04F)', fontWeight: 600 }}>Ironman/Ironwoman:</span>{' '}
+                      <Link to={toProfile(royalRumbleHighlights.ironman.slug)} onClick={(e) => e.stopPropagation()} style={{ color: 'var(--match-card-muted-soft, #ccc)', textDecoration: 'none' }}>
                         {wrestlerMap[royalRumbleHighlights.ironman.slug]?.name || royalRumbleHighlights.ironman.slug}
                       </Link>
                       {royalRumbleHighlights.ironman.time && ` (${royalRumbleHighlights.ironman.time})`}
@@ -167,7 +167,7 @@ export default function MatchCardTabsSection({
                   )}
                 </div>
               )}
-              <div style={{ color: '#ccc', fontSize: 13, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
+              <div style={{ color: 'var(--match-card-muted-soft, #ccc)', fontSize: 13, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
                 {summaryContent || (match?.matchType === 'Promo' ? 'No recap added.' : 'No summary added for this match.')}
               </div>
             </div>
@@ -175,15 +175,15 @@ export default function MatchCardTabsSection({
           {cardView === 'statistics' && (
             <div>
               {!events ? (
-                <div style={{ color: '#888', fontSize: 13 }}>Event data is needed to show wrestler statistics.</div>
+                <div style={{ color: 'var(--match-card-muted-2, #888)', fontSize: 13 }}>Event data is needed to show wrestler statistics.</div>
               ) : !shouldShowLastFiveStats(match) ? (
-                <div style={{ color: '#888', fontSize: 13 }}>
+                <div style={{ color: 'var(--match-card-muted-2, #888)', fontSize: 13 }}>
                   Last-5 record is not shown for matches with many participants (e.g. Royal Rumble, Battle Royals, Survivor Series, War Games, Elimination Chamber).
                 </div>
               ) : statisticsExtraHint ? (
-                <div style={{ color: '#aaa', fontSize: 13, lineHeight: 1.5 }}>{statisticsExtraHint}</div>
+                <div style={{ color: 'var(--match-card-muted-3, #aaa)', fontSize: 13, lineHeight: 1.5 }}>{statisticsExtraHint}</div>
               ) : (
-                <div style={{ color: '#888', fontSize: 13, lineHeight: 1.5 }}>
+                <div style={{ color: 'var(--match-card-muted-2, #888)', fontSize: 13, lineHeight: 1.5 }}>
                   Win / draw / loss boxes for the last five matches are shown next to each competitor on this card.
                 </div>
               )}

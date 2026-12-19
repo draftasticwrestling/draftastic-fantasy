@@ -9,7 +9,7 @@ import NavigationProgress from "./NavigationProgress";
 import PageLayout from "./PageLayout";
 import LoginNudges from "./LoginNudges";
 import { getOrCreateVisitorKey } from "@/lib/client/visitorKey";
-import { notePath } from "./navigationOrigin";
+import { startNavigationHistoryTracking, syncNavigationHistory } from "./navigationOrigin";
 import type { RecentEvent } from "@/lib/eventsRecent";
 
 type RootShellProps = {
@@ -19,8 +19,16 @@ type RootShellProps = {
 
 export default function RootShell({ children, recentEvents }: RootShellProps) {
   const pathname = usePathname() ?? "";
-  notePath(pathname);
+  syncNavigationHistory();
   const isInternalAdminShell = pathname.startsWith("/internal-admin");
+
+  useEffect(() => {
+    startNavigationHistoryTracking();
+  }, []);
+
+  useEffect(() => {
+    syncNavigationHistory();
+  }, [pathname]);
 
   useEffect(() => {
     if (typeof window === "undefined" || isInternalAdminShell) return;

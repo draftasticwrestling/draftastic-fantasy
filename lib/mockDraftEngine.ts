@@ -40,8 +40,6 @@ export type MockDraftWrestler = {
   /** All-time fantasy points. Computer picks rank on this, matching live auto-pick. */
   points: number;
   pointsByPeriod: Record<MockPointsPeriod, number>;
-  /** 2K rating used only to break point ties, same as the live board. */
-  rating: number;
   /** 1 = highest all-time points in this pool. */
   rank: number;
 };
@@ -113,7 +111,6 @@ export function cpuStyleForTeam(teamIndex: number): CpuStyle {
 function byPoints(a: MockDraftWrestler, b: MockDraftWrestler): number {
   return (
     b.points - a.points ||
-    b.rating - a.rating ||
     a.name.localeCompare(b.name) ||
     a.id.localeCompare(b.id)
   );

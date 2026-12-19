@@ -4,6 +4,7 @@ import type { SiteActivityPulse } from "@/lib/siteActivityPulse";
 import type { UserCareerStats } from "@/lib/userCareerStats";
 import { SiteActivityPulseBlock } from "@/app/components/SiteActivityPulseBlock";
 import { PLAY_PATH } from "@/lib/playFunnel";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 type LeagueSummary = {
   id: string;
@@ -52,9 +53,7 @@ export function FantasyOnboardingDashboard({
   return (
     <main className="app-page fantasy-onboarding-page">
       <p className="fantasy-onboarding-back">
-        <Link href={hubHomeHref} className="app-link">
-          ← Site home
-        </Link>
+        <HistoryBackLink fallbackHref={hubHomeHref} className="app-link">← Back</HistoryBackLink>
       </p>
 
       {onboarding.showEmptyCareerHero ? (

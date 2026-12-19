@@ -198,7 +198,7 @@ export function SalaryCapTableActionsProvider({ leagueSlug, config, children }: 
               position: "fixed",
               left: 0,
               right: 0,
-              bottom: 0,
+              bottom: "var(--mobile-tabbar-offset, 0px)",
               zIndex: 200,
               padding: "14px 16px max(14px, env(safe-area-inset-bottom))",
               background: "var(--color-bg-surface)",

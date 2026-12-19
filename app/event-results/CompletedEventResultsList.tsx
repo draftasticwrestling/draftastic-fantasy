@@ -66,7 +66,7 @@ export function CompletedEventResultsList({ initialEvents, initialHasMore, showF
     <>
       {showFilter && list.length > 0 && (
         <p className={styles.filterHint}>
-          Showing <strong style={{ color: "#ccc" }}>{filterLabel(showFilter)}</strong> only · {list.length} event
+          Showing <strong>{filterLabel(showFilter)}</strong> only · {list.length} event
           {list.length === 1 ? "" : "s"}
         </p>
       )}

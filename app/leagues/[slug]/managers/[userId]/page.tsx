@@ -52,7 +52,7 @@ export default async function LeagueManagerPage({
   return (
     <ManagerShowcase
       backHref={`/leagues/${slug}`}
-      backLabel={`← ${league.name}`}
+      backLabel="← Back"
       kicker="Manager"
       displayName={displayName}
       avatarUrl={resolvedManagerAvatarUrl(target)}

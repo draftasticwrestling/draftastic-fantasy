@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import { HowItWorksEngagementTrack } from "@/app/components/HowItWorksEngagementTrack";
 import { HowItWorksBeatTheFounders } from "./HowItWorksBeatTheFounders";
@@ -35,9 +34,6 @@ export default async function HowItWorksPage({
   return (
     <main className={styles.page}>
       <HowItWorksEngagementTrack />
-      <p style={{ marginBottom: 24 }}>
-        <Link href="/">← Home</Link>
-      </p>
 
       <h1 style={{ marginBottom: 8 }}>How it Works</h1>
       <p style={{ color: "#555", marginBottom: 20 }}>

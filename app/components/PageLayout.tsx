@@ -11,5 +11,8 @@ export default function PageLayout({ children }: { children: React.ReactNode }) 
     return <>{children}</>;
   }
 
-  return <div className={styles.wrapper}>{children}</div>;
+  const wrapperClass =
+    pathname === "/statistics" ? `${styles.wrapper} ${styles.wrapperStatistics}` : styles.wrapper;
+
+  return <div className={wrapperClass}>{children}</div>;
 }

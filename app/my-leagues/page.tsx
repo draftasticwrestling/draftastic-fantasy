@@ -29,7 +29,7 @@ export default async function MyLeaguesPage() {
   return (
     <ManagerShowcase
       backHref="/"
-      backLabel="← Home"
+      backLabel="← Back"
       kicker="My Leagues"
       displayName={home.displayName}
       avatarUrl={avatarSrc}

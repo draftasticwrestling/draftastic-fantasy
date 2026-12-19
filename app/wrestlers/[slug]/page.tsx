@@ -82,7 +82,6 @@ import {
 import { WrestlerPointsPeriodSelector, type PointsPeriod } from "./WrestlerPointsPeriodSelector";
 import WrestlerProfileEventsPanel from "./WrestlerProfileEventsPanel";
 import { WrestlerMatchStatsDisclaimer } from "@/app/components/WrestlerMatchStatsDisclaimer";
-import { WrestlerProfileBackLink } from "./WrestlerProfileBackLink";
 import { WrestlerProfileImage } from "./WrestlerProfileImage";
 import { getWrestlerFullImageUrl } from "@/lib/wrestlerImages";
 import { getCivilYmdInPst } from "@/lib/pstCivilTime";
@@ -95,7 +94,6 @@ import {
   wrestlerSeasonStartYearContaining,
 } from "@/lib/wrestlerSeasonMonthGrid";
 import { WrestlerSeasonMonthGrid } from "./WrestlerSeasonMonthGrid";
-import { Suspense } from "react";
 
 /** True if URL looks like a full-body image (e.g. .../cody-rhodes-full.png). */
 function isFullBodyImageUrl(url: string | null): boolean {
@@ -226,12 +224,10 @@ export default async function WrestlerProfilePage({
     accomplishments?: string | null;
     status?: string | null;
     Status?: string | null;
-    "2K26 rating"?: unknown;
-    "2K25 rating"?: unknown;
   } | null = null;
   const { data: direct, error: directError } = await db
     .from("wrestlers")
-    .select('id, name, gender, brand, image_url, dob, accomplishments, "Status", "2K26 rating", "2K25 rating"')
+    .select('id, name, gender, brand, image_url, dob, accomplishments, "Status"')
     .eq("id", slug)
     .maybeSingle();
   if (direct && !directError) wrestler = direct;
@@ -244,7 +240,7 @@ export default async function WrestlerProfilePage({
     if (match) {
       const { data: full } = await db
         .from("wrestlers")
-        .select('id, name, gender, brand, image_url, dob, accomplishments, "Status", "2K26 rating", "2K25 rating"')
+        .select('id, name, gender, brand, image_url, dob, accomplishments, "Status"')
         .eq("id", match.id)
         .single();
       if (full) wrestler = full;
@@ -494,7 +490,7 @@ export default async function WrestlerProfilePage({
         )
       : null;
 
-  const { data: wrestlersList } = await db.from("wrestlers").select("id, name, image_url");
+  const { data: wrestlersList } = await db.from("wrestlers").select("id, name, gender, image_url");
   const slugToCanonical = new Map<string, string>();
   for (const w of wrestlersList ?? []) {
     const id = (w.id ?? "").toString().trim();
@@ -731,13 +727,7 @@ export default async function WrestlerProfilePage({
     (String(rawStatus).trim().toLowerCase() === "injured" || String(rawStatus).trim().toLowerCase() === "inj");
 
   return (
-    <main style={{ fontFamily: "system-ui, sans-serif", padding: 24, maxWidth: 900, margin: "0 auto", fontSize: 16, lineHeight: 1.5 }}>
-      <p style={{ marginBottom: 20 }}>
-        <Suspense fallback={<Link href="/wrestlers" style={{ color: "#1a73e8", textDecoration: "none" }}>← Wrestlers</Link>}>
-          <WrestlerProfileBackLink />
-        </Suspense>
-      </p>
-
+    <div className="wrestler-profile">
       <div style={{ marginBottom: 16, display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "8px 16px" }}>
         <h1 style={{ margin: 0, fontSize: "1.75rem", fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
           {displayName}
@@ -748,21 +738,6 @@ export default async function WrestlerProfilePage({
         <p style={{ margin: 0, color: "#555", width: "100%" }}>
           {wrestler.brand ?? "—"} · {wrestler.gender ? (String(wrestler.gender).toLowerCase() === "male" || wrestler.gender === "M" ? "Male" : "Female") : "—"}
           {age != null ? ` · ${age} years old` : ""}
-          {(() => {
-            const r26 = (wrestler as Record<string, unknown>)["2K26 rating"];
-            const r25 = (wrestler as Record<string, unknown>)["2K25 rating"];
-            const n26 = r26 != null && r26 !== "" ? Number(r26) : null;
-            const n25 = r25 != null && r25 !== "" ? Number(r25) : null;
-            const val = n26 ?? n25;
-            if (val == null || Number.isNaN(val)) return null;
-            return (
-              <>
-                {" "}
-                · 2K Rating: <span style={{ color: "#c00", fontWeight: 700 }}>{val}</span>
-                {n26 != null ? " (2K26)" : " (2K25)"}
-              </>
-            );
-          })()}
         </p>
       </div>
 
@@ -1118,6 +1093,6 @@ export default async function WrestlerProfilePage({
           personaName,
         }))}
       />
-    </main>
+    </div>
   );
 }

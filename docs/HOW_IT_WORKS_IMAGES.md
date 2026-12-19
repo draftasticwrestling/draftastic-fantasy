@@ -15,7 +15,7 @@ So the pattern is: **Boxscore (or a sync job) writes image URLs into Supabase �
 ## Belts and event logos — current state
 
 - **Belt images** (Title Points, overlays, championship cards): Static PNGs live in **`public/images/belts/`** and are mapped in `lib/howItWorksImages.ts` (`BELT_IMAGE_URLS`). That avoids Supabase Storage egress for those files.
-- **Event logos** (How It Works, roster cards, etc.): Static files in **`public/images/event-logos/`**, mapped in `lib/howItWorksImages.ts` (`EVENT_LOGO_URLS`, plus `WWE_2K_CARD_LOGO_SRC` for the 2K mark on trading cards).
+- **Event logos** (How It Works, roster cards, etc.): Static files in **`public/images/event-logos/`**, mapped in `lib/howItWorksImages.ts` (`EVENT_LOGO_URLS`).
 - The `championship_history` table has `title` / `title_name` for reign data but no `image_url` for belts; belt art is maintained as static assets, not scraped from the Boxscore [champions page](https://www.prowrestlingboxscore.com/champions). The `events` table is only queried for `id`, `name`, `date`, `matches`; we don’t use `events.logo_url` today—event marks come from the static `EVENT_LOGO_URLS` map unless you add DB-backed logos later.
 
 ---

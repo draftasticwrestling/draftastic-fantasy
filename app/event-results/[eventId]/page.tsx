@@ -121,7 +121,7 @@ export default async function EventResultsPage({
   const [{ data: wrestlerRows }, { data: eventsForStats }] = await Promise.all([
     supabase
       .from("wrestlers")
-      .select("id, name, image_url, full_body_image_url, nationality, dob"),
+      .select("id, name, gender, image_url, full_body_image_url, nationality, dob"),
     supabase
       .from("events")
       .select("id, name, date, status, matches")
@@ -266,10 +266,10 @@ export default async function EventResultsPage({
       ) : null}
 
             {scored.matches.length === 0 ? (
-        <p style={{ color: "#ccc" }}>No matches in this event.</p>
+        <p style={{ color: "var(--color-text-muted)" }}>No matches in this event.</p>
       ) : (
         <>
-          <h2 style={{ marginTop: 24, marginBottom: 16, color: "#fff", fontSize: "1.15rem" }}>Match card</h2>
+          <h2 style={{ marginTop: 24, marginBottom: 16, color: "var(--color-text)", fontSize: "1.15rem" }}>Match card</h2>
           <EventBoxscoreMatchList
             event={event}
             wrestlerMap={wrestlerMap}

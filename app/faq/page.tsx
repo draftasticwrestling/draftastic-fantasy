@@ -297,9 +297,6 @@ export default function FaqPage() {
   return (
     <main className="app-page" style={{ maxWidth: 920, fontSize: 16, lineHeight: 1.55 }}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
-      <p style={{ marginBottom: 24 }}>
-        <Link href="/">← Home</Link>
-      </p>
       <h1 style={{ marginBottom: 8 }}>Frequently Asked Questions</h1>
       <p style={{ color: "var(--color-text-muted)", marginBottom: 20 }}>
         Quick answers for gameplay, results, account access, GM controls, and support.

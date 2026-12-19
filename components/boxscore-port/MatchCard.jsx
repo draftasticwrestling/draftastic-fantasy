@@ -70,7 +70,7 @@ function renderWrestlerMeta(wrestler) {
   const country = getCountryForNationality(wrestler.nationality);
   const age = calculateAgeFromDob(wrestler.dob);
   return (
-    <div style={{ fontSize: 11, color: '#bbb', marginTop: 2, textAlign: 'center' }}>
+    <div style={{ fontSize: 11, color: 'var(--match-card-muted, #bbb)', marginTop: 2, textAlign: 'center' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, flexWrap: 'wrap' }}>
         {(country || wrestler.nationality) && (
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
@@ -183,8 +183,8 @@ const getCurrentChampionForTitle = (titleName) => {
   return titleToChampion[titleName] || null;
 };
 
-const pillBase = { padding: '6px 14px', borderRadius: 999, fontSize: 12, fontWeight: 600, border: '2px solid #C6A04F', cursor: 'pointer', background: 'transparent', color: '#C6A04F' };
-const pillActive = { ...pillBase, background: '#C6A04F', color: '#232323' };
+const pillBase = { padding: '6px 14px', borderRadius: 999, fontSize: 12, fontWeight: 600, border: '2px solid var(--match-card-accent, #C6A04F)', cursor: 'pointer', background: 'transparent', color: 'var(--match-card-accent, #C6A04F)' };
+const pillActive = { ...pillBase, background: 'var(--match-card-accent, #C6A04F)', color: 'var(--match-card-accent-contrast, #232323)' };
 const pillDisabled = { ...pillBase, opacity: 0.5, cursor: 'not-allowed' };
 
 const OUTCOME_COLORS = { W: '#2e7d32', D: '#f9a825', L: '#c62828' };
@@ -202,7 +202,7 @@ function LastFiveBoxes({ outcomes, size = 24 }) {
             width: size,
             height: size,
             fontSize: Math.round(size * 0.45),
-            background: OUTCOME_COLORS[outcome] || '#555',
+            background: OUTCOME_COLORS[outcome] || 'var(--match-card-avatar-border, #555)',
           }}
         >
           {outcome}
@@ -249,6 +249,45 @@ function LastFiveForSide({ slugs, statsParticipantData, wrestlerTo, sideIdx, siz
   );
 }
 
+function beltGenderFromSlugs(slugs, wrestlerMap) {
+  if (!Array.isArray(slugs) || !wrestlerMap) return null;
+  for (const slug of slugs) {
+    const gender = wrestlerMap[slug]?.gender;
+    if (gender) return gender;
+  }
+  return null;
+}
+
+function TagTeamBeltRow({ title, gender, size = 24 }) {
+  return (
+    <div style={{ display: 'flex', gap: '4px', justifyContent: 'center', alignItems: 'center' }}>
+      <BeltIcon size={size} title={title} gender={gender} />
+      <BeltIcon size={size} title={title} gender={gender} />
+    </div>
+  );
+}
+
+function TagFantasyPtsRow({ slugs, fantasyPointsBySlug }) {
+  if (!fantasyPointsBySlug || !Array.isArray(slugs) || slugs.length === 0) return null;
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        justifyContent: 'center',
+        alignItems: 'flex-start',
+        gap: 10,
+        marginTop: 6,
+        width: '100%',
+      }}
+    >
+      {slugs.map((slug) => (
+        <FantasyPtsLine key={`fp-${slug}`} slug={slug} fantasyPointsBySlug={fantasyPointsBySlug} compact marginTop={0} />
+      ))}
+    </div>
+  );
+}
+
 /** Draftastic: fantasy total (+N in green) and scoring breakdown (white italic) under wrestler / belt. */
 function FantasyPtsLine({ slug, fantasyPointsBySlug, marginTop = 4, compact = false, totalsOnly = false }) {
   if (!fantasyPointsBySlug || slug == null || String(slug).trim() === '') return null;
@@ -291,7 +330,7 @@ function FantasyPtsLine({ slug, fantasyPointsBySlug, marginTop = 4, compact = fa
               key={i}
               style={{
                 fontSize: compact ? 8 : 9,
-                color: '#fff',
+                color: 'var(--match-card-text, #fff)',
                 fontStyle: 'italic',
                 fontWeight: 400,
                 lineHeight: 1.3,
@@ -330,8 +369,10 @@ function TagTeamPartnerNamesAndFantasyGrid({
   nameFontWeight = 600,
   fantasyPointsBySlug,
   avatarSize = null,
-  avatarBorder = '1px solid #666',
+  avatarBorder = '1px solid var(--match-card-avatar-border, #666)',
   belowAvatar = null,
+  afterNames = null,
+  showFantasyPoints = true,
   style,
 }) {
   if (!slugs || slugs.length < 2) return null;
@@ -363,12 +404,12 @@ function TagTeamPartnerNamesAndFantasyGrid({
                     width: av,
                     height: av,
                     borderRadius: '50%',
-                    background: '#444',
+                    background: 'var(--match-card-border, #444)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     fontSize: av * 0.6,
-                    color: '#7da2c1',
+                    color: 'var(--match-card-link, #7da2c1)',
                     border: avatarBorder,
                     overflow: 'hidden',
                     boxSizing: 'border-box',
@@ -405,10 +446,10 @@ function TagTeamPartnerNamesAndFantasyGrid({
         {teamName && !suppressTeamTitle ? (
           <>
             <div style={{ fontSize: titleLineSize, fontWeight: 800, color: nameColor }}>{teamName}</div>
-            <div style={{ fontSize: memberItalicSize, color: '#bbb', fontStyle: 'italic', marginTop: 2 }}>
+            <div style={{ fontSize: memberItalicSize, color: 'var(--match-card-muted, #bbb)', fontStyle: 'italic', marginTop: 2 }}>
               {slugs.map((slug, i) => (
                 <React.Fragment key={slug}>
-                  <Link to={wrestlerTo(slug)} onClick={(e) => e.stopPropagation()} style={{ color: '#bbb', textDecoration: 'none' }}>
+                  <Link to={wrestlerTo(slug)} onClick={(e) => e.stopPropagation()} style={{ color: 'var(--match-card-muted, #bbb)', textDecoration: 'none' }}>
                     {wrestlerMap[slug]?.name || slug}
                   </Link>
                   {i < slugs.length - 1 ? <TagPartnerSep /> : null}
@@ -417,10 +458,10 @@ function TagTeamPartnerNamesAndFantasyGrid({
             </div>
           </>
         ) : teamName && suppressTeamTitle ? (
-          <div style={{ fontSize: memberItalicSize, color: '#bbb', fontStyle: 'italic' }}>
+          <div style={{ fontSize: memberItalicSize, color: 'var(--match-card-muted, #bbb)', fontStyle: 'italic' }}>
             {slugs.map((slug, i) => (
               <React.Fragment key={slug}>
-                <Link to={wrestlerTo(slug)} onClick={(e) => e.stopPropagation()} style={{ color: '#bbb', textDecoration: 'none' }}>
+                <Link to={wrestlerTo(slug)} onClick={(e) => e.stopPropagation()} style={{ color: 'var(--match-card-muted, #bbb)', textDecoration: 'none' }}>
                   {wrestlerMap[slug]?.name || slug}
                 </Link>
                 {i < slugs.length - 1 ? <TagPartnerSep /> : null}
@@ -442,21 +483,8 @@ function TagTeamPartnerNamesAndFantasyGrid({
           ))
         )}
       </span>
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'center',
-          alignItems: 'flex-start',
-          gap: 10,
-          marginTop: 6,
-          width: '100%',
-        }}
-      >
-        {slugs.map((slug) => (
-          <FantasyPtsLine key={`fp-${slug}`} slug={slug} fantasyPointsBySlug={fantasyPointsBySlug} compact marginTop={0} />
-        ))}
-      </div>
+      {afterNames}
+      {showFantasyPoints ? <TagFantasyPtsRow slugs={slugs} fantasyPointsBySlug={fantasyPointsBySlug} /> : null}
     </div>
   );
 }
@@ -633,12 +661,12 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
         style={{
           display: 'flex',
           flexDirection: 'column',
-          background: '#232323',
+          background: 'var(--match-card-bg, #232323)',
           borderRadius: 12,
-          boxShadow: '0 0 12px #C6A04F22',
+          boxShadow: '0 0 12px var(--match-card-accent-glow, #C6A04F22)',
           padding: '18px 24px',
           cursor: isClickable ? 'pointer' : 'default',
-          border: match.cardType === 'Main Event' ? '2px solid #C6A04F' : '1px solid #444',
+          border: match.cardType === 'Main Event' ? '2px solid var(--match-card-accent, #C6A04F)' : '1px solid var(--match-card-border, #444)',
           position: 'relative',
           minHeight: 120,
           marginBottom: 2,
@@ -652,8 +680,8 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
             top: -10,
             left: '50%',
             transform: 'translateX(-50%)',
-            background: '#C6A04F',
-            color: '#000',
+            background: 'var(--match-card-accent, #C6A04F)',
+            color: 'var(--match-card-accent-contrast, #000)',
             padding: '4px 16px',
             borderRadius: 12,
             fontSize: 12,
@@ -668,7 +696,7 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
         )}
 
         <div style={{
-          color: '#C6A04F',
+          color: 'var(--match-card-accent, #C6A04F)',
           fontWeight: 700,
           fontSize: 15,
           marginBottom: 8,
@@ -681,18 +709,18 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
         </div>
         
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
-          <div style={{ fontWeight: 700, color: '#C6A04F', fontSize: 15, marginBottom: 2, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 320 }}>
+          <div style={{ fontWeight: 700, color: 'var(--match-card-accent, #C6A04F)', fontSize: 15, marginBottom: 2, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 320 }}>
             {match.cardType}{match.title && match.title !== 'None' && match.stipulation !== 'No. 1 Contender Match' ? ' - Title Match' : ''}
           </div>
-          <div style={{ fontWeight: 700, color: '#fff', fontSize: 20, marginBottom: 2, textAlign: 'center' }}>
+          <div style={{ fontWeight: 700, color: 'var(--match-card-text, #fff)', fontSize: 20, marginBottom: 2, textAlign: 'center' }}>
             {isMatchInProgress ? (
               <span style={{ color: '#27ae60' }}>MATCH IN PROGRESS</span>
             ) : (
               match.result && match.result !== 'No winner' ? 'Final' : match.result
             )}
           </div>
-          <div style={{ color: '#bbb', fontSize: 15, marginBottom: 2, textAlign: 'center' }}>{match.method}</div>
-          <div style={{ color: '#bbb', fontSize: 15, textAlign: 'center' }}>{match.time}</div>
+          <div style={{ color: 'var(--match-card-muted, #bbb)', fontSize: 15, marginBottom: 2, textAlign: 'center' }}>{match.method}</div>
+          <div style={{ color: 'var(--match-card-muted, #bbb)', fontSize: 15, textAlign: 'center' }}>{match.time}</div>
         </div>
         
         <div style={{
@@ -727,9 +755,9 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                   justifyContent: 'center',
                   gap: 8,
                   padding: 12,
-                  background: '#2a2a2a',
+                  background: 'var(--match-card-bg-inner, #2a2a2a)',
                   borderRadius: 8,
-                  border: '1px solid #444',
+                  border: '1px solid var(--match-card-border, #444)',
                   minWidth: 160,
                   minHeight: 80,
                 }}>
@@ -751,12 +779,12 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                           height: 40,
                           borderRadius: '50%',
                           objectFit: 'cover',
-                          border: participant1IsWinner ? '2px solid #C6A04F' : '2px solid #666',
+                          border: participant1IsWinner ? '2px solid var(--match-card-accent, #C6A04F)' : '2px solid var(--match-card-avatar-border, #666)',
                         }}
                       />
                       <span style={{
                         fontSize: 11,
-                        color: participant1IsWinner ? '#C6A04F' : '#fff',
+                        color: participant1IsWinner ? 'var(--match-card-accent, #C6A04F)' : 'var(--match-card-text, #fff)',
                         fontWeight: participant1IsWinner ? 'bold' : 'normal',
                         textAlign: 'center',
                         maxWidth: 70,
@@ -767,7 +795,7 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                     <FantasyPtsLine slug={participant1} fantasyPointsBySlug={fantasyPointsBySlug} />
                   </div>
                   
-                  <div style={{ color: '#C6A04F', fontSize: 13, fontWeight: 'bold' }}>vs</div>
+                  <div style={{ color: 'var(--match-card-accent, #C6A04F)', fontSize: 13, fontWeight: 'bold' }}>vs</div>
                   
                   <div style={{
                     display: 'flex',
@@ -787,12 +815,12 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                           height: 40,
                           borderRadius: '50%',
                           objectFit: 'cover',
-                          border: participant2IsWinner ? '2px solid #C6A04F' : '2px solid #666',
+                          border: participant2IsWinner ? '2px solid var(--match-card-accent, #C6A04F)' : '2px solid var(--match-card-avatar-border, #666)',
                         }}
                       />
                       <span style={{
                         fontSize: 11,
-                        color: participant2IsWinner ? '#C6A04F' : '#fff',
+                        color: participant2IsWinner ? 'var(--match-card-accent, #C6A04F)' : 'var(--match-card-text, #fff)',
                         fontWeight: participant2IsWinner ? 'bold' : 'normal',
                         textAlign: 'center',
                         maxWidth: 70,
@@ -805,7 +833,7 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                 </div>
                 
                 <div style={{
-                  color: '#C6A04F',
+                  color: 'var(--match-card-accent, #C6A04F)',
                   fontWeight: 700,
                   fontSize: 13,
                   textAlign: 'center',
@@ -819,7 +847,7 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
           <div style={{
             display: 'flex',
             alignItems: 'center',
-            color: '#C6A04F',
+            color: 'var(--match-card-accent, #C6A04F)',
             fontSize: 20,
             fontWeight: 'bold',
           }}>
@@ -838,14 +866,14 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                 flexDirection: 'column',
                 alignItems: 'center',
                 padding: 16,
-                background: '#2a2a2a',
+                background: 'var(--match-card-bg-inner, #2a2a2a)',
                 borderRadius: 8,
-                border: '2px solid #C6A04F',
+                border: '2px solid var(--match-card-accent, #C6A04F)',
                 minWidth: 160,
                 minHeight: 120,
               }}>
                 <div style={{
-                  color: '#C6A04F',
+                  color: 'var(--match-card-accent, #C6A04F)',
                   fontWeight: 800,
                   fontSize: 16,
                   textAlign: 'center',
@@ -865,13 +893,13 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                       height: 48,
                       borderRadius: '50%',
                       objectFit: 'cover',
-                      border: '2px solid #C6A04F',
+                      border: '2px solid var(--match-card-accent, #C6A04F)',
                       marginBottom: 8,
                     }}
                   />
                   <span style={{
                     fontSize: 14,
-                    color: '#C6A04F',
+                    color: 'var(--match-card-accent, #C6A04F)',
                     fontWeight: 'bold',
                     textAlign: 'center',
                     maxWidth: 80,
@@ -956,12 +984,12 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
         style={{
           display: 'flex',
           flexDirection: 'column',
-          background: '#232323',
+          background: 'var(--match-card-bg, #232323)',
           borderRadius: 12,
-          boxShadow: '0 0 12px #C6A04F22',
+          boxShadow: '0 0 12px var(--match-card-accent-glow, #C6A04F22)',
           padding: '18px 24px',
           cursor: isClickable ? 'pointer' : 'default',
-          border: match.cardType === 'Main Event' ? '2px solid #C6A04F' : '1px solid #444',
+          border: match.cardType === 'Main Event' ? '2px solid var(--match-card-accent, #C6A04F)' : '1px solid var(--match-card-border, #444)',
           transition: 'background 0.2s',
           position: 'relative',
           minHeight: 120,
@@ -975,8 +1003,8 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
             top: -10,
             left: '50%',
             transform: 'translateX(-50%)',
-            background: '#C6A04F',
-            color: '#000',
+            background: 'var(--match-card-accent, #C6A04F)',
+            color: 'var(--match-card-accent-contrast, #000)',
             padding: '4px 16px',
             borderRadius: 12,
             fontSize: 12,
@@ -1015,7 +1043,7 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
         )}
         
         <div style={{
-          color: '#C6A04F',
+          color: 'var(--match-card-accent, #C6A04F)',
           fontWeight: 700,
           fontSize: 15,
           marginBottom: 8,
@@ -1028,18 +1056,18 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
         </div>
         
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
-          <div style={{ fontWeight: 700, color: '#C6A04F', fontSize: 15, marginBottom: 2, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 320 }}>
+          <div style={{ fontWeight: 700, color: 'var(--match-card-accent, #C6A04F)', fontSize: 15, marginBottom: 2, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 320 }}>
             {match.cardType}{match.title && match.title !== 'None' && match.stipulation !== 'No. 1 Contender Match' ? ' - Title Match' : ''}
           </div>
-          <div style={{ fontWeight: 700, color: '#fff', fontSize: 20, marginBottom: 2, textAlign: 'center' }}>
+          <div style={{ fontWeight: 700, color: 'var(--match-card-text, #fff)', fontSize: 20, marginBottom: 2, textAlign: 'center' }}>
             {isMatchInProgress ? (
               <span style={{ color: '#27ae60' }}>MATCH IN PROGRESS</span>
             ) : (
               match.result && match.result !== 'No winner' ? 'Final' : match.result
             )}
           </div>
-          <div style={{ color: '#bbb', fontSize: 15, marginBottom: 2, textAlign: 'center' }}>{match.method}</div>
-          <div style={{ color: '#bbb', fontSize: 15, textAlign: 'center' }}>{match.time}</div>
+          <div style={{ color: 'var(--match-card-muted, #bbb)', fontSize: 15, marginBottom: 2, textAlign: 'center' }}>{match.method}</div>
+          <div style={{ color: 'var(--match-card-muted, #bbb)', fontSize: 15, textAlign: 'center' }}>{match.time}</div>
         </div>
         
         {/* Multi-team grid layout */}
@@ -1063,13 +1091,13 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                 flexDirection: 'column', 
                 alignItems: 'center', 
                 padding: '8px',
-                background: winnerIndex === sideIdx ? '#2a2a2a' : '#1a1a1a',
+                background: winnerIndex === sideIdx ? 'var(--match-card-bg-inner, #2a2a2a)' : 'var(--match-card-bg-deep, #1a1a1a)',
                 borderRadius: '8px',
-                border: winnerIndex === sideIdx ? '2px solid #C6A04F' : '1px solid #444',
+                border: winnerIndex === sideIdx ? '2px solid var(--match-card-accent, #C6A04F)' : '1px solid var(--match-card-border, #444)',
                 minWidth: '100px',
               }}>
                 {teamName && (
-                  <div style={{ fontSize: '14px', fontWeight: 800, color: winnerIndex === sideIdx ? '#C6A04F' : '#fff', textAlign: 'center', marginBottom: slugs.length > 1 ? 8 : 6 }}>
+                  <div style={{ fontSize: '14px', fontWeight: 800, color: winnerIndex === sideIdx ? 'var(--match-card-accent, #C6A04F)' : 'var(--match-card-text, #fff)', textAlign: 'center', marginBottom: slugs.length > 1 ? 8 : 6 }}>
                     {teamName}
                   </div>
                 )}
@@ -1080,12 +1108,13 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                     slugs={slugs}
                     wrestlerMap={wrestlerMap}
                     wrestlerTo={wrestlerTo}
-                    nameColor={winnerIndex === sideIdx ? '#C6A04F' : '#fff'}
+                    nameColor={winnerIndex === sideIdx ? 'var(--match-card-accent, #C6A04F)' : 'var(--match-card-text, #fff)'}
                     nameFontSize={11}
                     nameFontWeight={600}
                     fantasyPointsBySlug={fantasyPointsBySlug}
                     avatarSize={40}
-                    avatarBorder={winnerIndex === sideIdx ? '2px solid #C6A04F' : '1px solid #666'}
+                    avatarBorder={winnerIndex === sideIdx ? '2px solid var(--match-card-accent, #C6A04F)' : '1px solid var(--match-card-avatar-border, #666)'}
+                    showFantasyPoints={false}
                     style={{ marginBottom: 6 }}
                   />
                 ) : (
@@ -1097,13 +1126,13 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                             width: '40px', 
                             height: '40px', 
                             borderRadius: '50%', 
-                            background: '#444', 
+                            background: 'var(--match-card-border, #444)', 
                             display: 'flex', 
                             alignItems: 'center', 
                             justifyContent: 'center', 
                             fontSize: '24px', 
-                            color: '#7da2c1',
-                            border: winnerIndex === sideIdx ? '2px solid #C6A04F' : '1px solid #666',
+                            color: 'var(--match-card-link, #7da2c1)',
+                            border: winnerIndex === sideIdx ? '2px solid var(--match-card-accent, #C6A04F)' : '1px solid var(--match-card-avatar-border, #666)',
                           }}>
                             <WrestlerHeadshotImage
                               src={wrestlerMap[slug]?.image_url ?? null}
@@ -1115,7 +1144,7 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                             />
                           </div>
                         </Link>
-                        <Link to={wrestlerTo(slug)} onClick={e => e.stopPropagation()} style={{ color: winnerIndex === sideIdx ? '#C6A04F' : '#fff', textDecoration: 'none', fontSize: 11, fontWeight: 600, marginTop: 6, textAlign: 'center', lineHeight: 1.15 }}>
+                        <Link to={wrestlerTo(slug)} onClick={e => e.stopPropagation()} style={{ color: winnerIndex === sideIdx ? 'var(--match-card-accent, #C6A04F)' : 'var(--match-card-text, #fff)', textDecoration: 'none', fontSize: 11, fontWeight: 600, marginTop: 6, textAlign: 'center', lineHeight: 1.15 }}>
                           {wrestlerMap[slug]?.name || slug}
                         </Link>
                       </div>
@@ -1124,7 +1153,7 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                 )}
                 {shouldShowBeltIcon && championIndex === sideIdx && match.title?.includes('Tag Team Championship') && (
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: '4px' }}>
-                    <BeltIcon size={24} />
+                    <TagTeamBeltRow title={match.title} gender={beltGenderFromSlugs(slugs, wrestlerMap)} size={22} />
                     {match.titleOutcome && match.titleOutcome !== 'None' && (
                       <div style={{ fontSize: 10, color: match.titleOutcome === 'New Champion' ? '#4CAF50' : '#FFC107', fontWeight: 600, marginTop: 2, textAlign: 'center' }}>{match.titleOutcome}</div>
                     )}
@@ -1132,18 +1161,22 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                 )}
                 {shouldShowBeltIcon && championIndex === sideIdx && !match.title?.includes('Tag Team Championship') && (
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: '4px' }}>
-                    <BeltIcon size={28} />
+                    <BeltIcon size={28} title={match.title} gender={beltGenderFromSlugs(slugs, wrestlerMap)} />
                     {match.titleOutcome && match.titleOutcome !== 'None' && (
                       <div style={{ fontSize: 10, color: match.titleOutcome === 'New Champion' ? '#4CAF50' : '#FFC107', fontWeight: 600, marginTop: 2, textAlign: 'center' }}>{match.titleOutcome}</div>
                     )}
                   </div>
                 )}
-                {slugs.length === 1 ? <FantasyPtsLine slug={slugs[0]} fantasyPointsBySlug={fantasyPointsBySlug} /> : null}
+                {slugs.length === 1 ? (
+                  <FantasyPtsLine slug={slugs[0]} fantasyPointsBySlug={fantasyPointsBySlug} />
+                ) : (
+                  <TagFantasyPtsRow slugs={slugs} fantasyPointsBySlug={fantasyPointsBySlug} />
+                )}
 
                 {winnerIndex === sideIdx && (
                   <div style={{ 
                     fontSize: '10px', 
-                    color: '#C6A04F', 
+                    color: 'var(--match-card-accent, #C6A04F)', 
                     fontWeight: 600, 
                     marginTop: '4px',
                     textAlign: 'center',
@@ -1248,17 +1281,17 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
   
   const triangleRight = (
     <svg width="14" height="18" viewBox="0 0 8 16" style={{ display: 'inline', verticalAlign: 'middle', marginLeft: 8 }}>
-      <polygon points="0,8 8,0 8,16" fill="#fff" />
+      <polygon points="0,8 8,0 8,16" fill="var(--match-card-arrow, #fff)" />
     </svg>
   );
   const triangleLeft = (
     <svg width="14" height="18" viewBox="0 0 8 16" style={{ display: 'inline', verticalAlign: 'middle', marginRight: 8 }}>
-      <polygon points="8,8 0,0 0,16" fill="#fff" />
+      <polygon points="8,8 0,0 0,16" fill="var(--match-card-arrow, #fff)" />
     </svg>
   );
   const triangleDown = (
     <svg width="16" height="8" viewBox="0 0 16 8" style={{ display: 'block', margin: '0 auto 2px auto' }}>
-      <polygon points="8,8 0,0 16,0" fill="#fff" />
+      <polygon points="8,8 0,0 16,0" fill="var(--match-card-arrow, #fff)" />
     </svg>
   );
   
@@ -1304,12 +1337,12 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
       style={{
         display: 'flex',
         flexDirection: 'column',
-        background: '#232323',
+        background: 'var(--match-card-bg, #232323)',
         borderRadius: 12,
-        boxShadow: '0 0 12px #C6A04F22',
+        boxShadow: '0 0 12px var(--match-card-accent-glow, #C6A04F22)',
         padding: '18px 24px',
         cursor: isClickable ? 'pointer' : 'default',
-        border: match.cardType === 'Main Event' ? '2px solid #C6A04F' : '1px solid #444',
+        border: match.cardType === 'Main Event' ? '2px solid var(--match-card-accent, #C6A04F)' : '1px solid var(--match-card-border, #444)',
         transition: 'background 0.2s',
         position: 'relative',
         minHeight: 120,
@@ -1323,8 +1356,8 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
           top: -10,
           left: '50%',
           transform: 'translateX(-50%)',
-          background: '#C6A04F',
-          color: '#000',
+          background: 'var(--match-card-accent, #C6A04F)',
+          color: 'var(--match-card-accent-contrast, #000)',
           padding: '4px 16px',
           borderRadius: 12,
           fontSize: 12,
@@ -1342,7 +1375,7 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
         <div
           className="match-card__top-label"
           style={{
-            color: '#C6A04F',
+            color: 'var(--match-card-accent, #C6A04F)',
             fontWeight: 700,
             fontSize: 15,
             marginBottom: 8,
@@ -1365,18 +1398,18 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
           marginBottom: 16,
         }}>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
-          <div style={{ fontWeight: 700, color: '#C6A04F', fontSize: 15, marginBottom: 2, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 320 }}>
+          <div style={{ fontWeight: 700, color: 'var(--match-card-accent, #C6A04F)', fontSize: 15, marginBottom: 2, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 320 }}>
             {match.cardType}{match.title && match.title !== 'None' && match.stipulation !== 'No. 1 Contender Match' ? ' - Title Match' : ''}
           </div>
-          <div style={{ fontWeight: 700, color: '#fff', fontSize: 20, marginBottom: 2, textAlign: 'center' }}>
+          <div style={{ fontWeight: 700, color: 'var(--match-card-text, #fff)', fontSize: 20, marginBottom: 2, textAlign: 'center' }}>
             {isMatchInProgress ? (
               <span style={{ color: '#27ae60' }}>MATCH IN PROGRESS</span>
             ) : (
               match.result && match.result !== 'No winner' ? 'Final' : match.result
             )}
           </div>
-          <div style={{ color: '#bbb', fontSize: 15, marginBottom: 2, textAlign: 'center' }}>{match.method}</div>
-          <div style={{ color: '#bbb', fontSize: 15, textAlign: 'center' }}>{match.time}</div>
+          <div style={{ color: 'var(--match-card-muted, #bbb)', fontSize: 15, marginBottom: 2, textAlign: 'center' }}>{match.method}</div>
+          <div style={{ color: 'var(--match-card-muted, #bbb)', fontSize: 15, textAlign: 'center' }}>{match.time}</div>
           </div>
 
           <div className="match-card__gauntlet-rounds">
@@ -1452,7 +1485,7 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                       to={wrestlerTo(participantStr)}
                       onClick={(e) => e.stopPropagation()}
                       className="match-card__gauntlet-wrestler-link"
-                      style={{ color: isWinnerSide ? '#C6A04F' : '#fff', fontWeight: isWinnerSide ? 700 : 500 }}
+                      style={{ color: isWinnerSide ? 'var(--match-card-accent, #C6A04F)' : 'var(--match-card-text, #fff)', fontWeight: isWinnerSide ? 700 : 500 }}
                     >
                       <WrestlerHeadshotImage
                         src={wrestlerMap[firstSlug(participantStr)]?.image_url || wrestlerMap[participantStr]?.image_url}
@@ -1466,7 +1499,7 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                           height: 28,
                           borderRadius: '50%',
                           objectFit: 'cover',
-                          border: isWinnerSide ? '2px solid #C6A04F' : '1px solid #666',
+                          border: isWinnerSide ? '2px solid var(--match-card-accent, #C6A04F)' : '1px solid var(--match-card-avatar-border, #666)',
                           flexShrink: 0,
                         }}
                       />
@@ -1542,14 +1575,14 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                   flexDirection: 'column',
                   alignItems: 'center',
                   padding: 16,
-                  background: '#2a2a2a',
+                  background: 'var(--match-card-bg-inner, #2a2a2a)',
                   borderRadius: 8,
-                  border: '2px solid #C6A04F',
+                  border: '2px solid var(--match-card-accent, #C6A04F)',
                   minWidth: 160,
                   minHeight: 120,
                 }}>
                   <div style={{
-                    color: '#C6A04F',
+                    color: 'var(--match-card-accent, #C6A04F)',
                     fontWeight: 800,
                     fontSize: 16,
                     textAlign: 'center',
@@ -1573,13 +1606,13 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                                 height: 48,
                                 borderRadius: '50%',
                                 objectFit: 'cover',
-                                border: '2px solid #C6A04F',
+                                border: '2px solid var(--match-card-accent, #C6A04F)',
                                 marginBottom: 6,
                               }}
                             />
                             <span style={{
                               fontSize: 12,
-                              color: '#C6A04F',
+                              color: 'var(--match-card-accent, #C6A04F)',
                               fontWeight: 'bold',
                               textAlign: 'center',
                               maxWidth: 100,
@@ -1608,13 +1641,13 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                             height: 48,
                             borderRadius: '50%',
                             objectFit: 'cover',
-                            border: '2px solid #C6A04F',
+                            border: '2px solid var(--match-card-accent, #C6A04F)',
                             marginBottom: 8,
                           }}
                         />
                         <span style={{
                           fontSize: 14,
-                          color: '#C6A04F',
+                          color: 'var(--match-card-accent, #C6A04F)',
                           fontWeight: 'bold',
                           textAlign: 'center',
                           maxWidth: 80,
@@ -1662,8 +1695,8 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                             height: 38,
                             borderRadius: '50%',
                             objectFit: 'cover',
-                            border: '2px solid #888',
-                            background: '#222',
+                            border: '2px solid var(--match-card-muted-2, #888)',
+                            background: 'var(--match-card-bg-panel, #222)',
                             margin: 6,
                             boxShadow: '0 0 6px #0008',
                             transition: 'all 0.2s',
@@ -1714,17 +1747,17 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                       height: 90,
                       borderRadius: '50%',
                       objectFit: 'cover',
-                      border: '5px solid #C6A04F',
-                      boxShadow: '0 0 18px #C6A04F88',
-                      background: '#222',
+                      border: '5px solid var(--match-card-accent, #C6A04F)',
+                      boxShadow: '0 0 18px var(--match-card-accent-mid, #C6A04F88)',
+                      background: 'var(--match-card-bg-panel, #222)',
                       margin: 2,
                       transition: 'all 0.2s',
                     }}
                   />
-                  <div style={{ fontWeight: 800, fontSize: 20, color: '#C6A04F', marginTop: 10, textAlign: 'center' }}>
+                  <div style={{ fontWeight: 800, fontSize: 20, color: 'var(--match-card-accent, #C6A04F)', marginTop: 10, textAlign: 'center' }}>
                     {wrestlerMap[match.winner]?.name || match.winner}
                   </div>
-                  <div style={{ color: '#fff', fontSize: 15, textAlign: 'center' }}>Winner</div>
+                  <div style={{ color: 'var(--match-card-text, #fff)', fontSize: 15, textAlign: 'center' }}>Winner</div>
                   <FantasyPtsLine slug={match.winner} fantasyPointsBySlug={fantasyPointsBySlug} marginTop={6} />
                 </Link>
               </div>
@@ -1759,8 +1792,8 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                       height: 32,
                       borderRadius: '50%',
                       objectFit: 'cover',
-                      border: '2px solid #888',
-                      background: '#222',
+                      border: '2px solid var(--match-card-muted-2, #888)',
+                      background: 'var(--match-card-bg-panel, #222)',
                       margin: 2,
                       transition: 'all 0.2s',
                     }}
@@ -1804,8 +1837,8 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                             height: 38,
                             borderRadius: '50%',
                             objectFit: 'cover',
-                            border: '2px solid #888',
-                            background: '#222',
+                            border: '2px solid var(--match-card-muted-2, #888)',
+                            background: 'var(--match-card-bg-panel, #222)',
                             margin: 6,
                             boxShadow: '0 0 6px #0008',
                             transition: 'all 0.2s',
@@ -1956,18 +1989,18 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                 justifyContent: 'center',
                 marginBottom: 16,
                 padding: '12px 16px',
-                background: '#1a1a1a',
+                background: 'var(--match-card-bg-deep, #1a1a1a)',
                 borderRadius: 8,
-                border: '1px solid #C6A04F',
+                border: '1px solid var(--match-card-accent, #C6A04F)',
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ color: '#C6A04F', fontWeight: 700, fontSize: 12 }}>Winner:</span>
-                  <span style={{ color: '#fff', fontWeight: 600, fontSize: 14 }}>{wrestlerMap[match.winner]?.name || match.winner}</span>
+                  <span style={{ color: 'var(--match-card-accent, #C6A04F)', fontWeight: 700, fontSize: 12 }}>Winner:</span>
+                  <span style={{ color: 'var(--match-card-text, #fff)', fontWeight: 600, fontSize: 14 }}>{wrestlerMap[match.winner]?.name || match.winner}</span>
                 </div>
                 {stats?.mostEliminations && stats.mostEliminations.length > 0 && stats.mostEliminations[0].count > 0 && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ color: '#C6A04F', fontWeight: 700, fontSize: 12 }}>Most Eliminations:</span>
-                    <span style={{ color: '#fff', fontSize: 14 }}>
+                    <span style={{ color: 'var(--match-card-accent, #C6A04F)', fontWeight: 700, fontSize: 12 }}>Most Eliminations:</span>
+                    <span style={{ color: 'var(--match-card-text, #fff)', fontSize: 14 }}>
                       {stats.mostEliminations.map((w, i) => (
                         <span key={w.slug}>
                           {i > 0 && ' & '}
@@ -1980,8 +2013,8 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                 )}
                 {stats?.ironman && (stats.ironman.time || stats.ironman.timeSeconds != null) && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ color: '#C6A04F', fontWeight: 700, fontSize: 12 }}>Ironman/Ironwoman:</span>
-                    <span style={{ color: '#fff', fontSize: 14 }}>
+                    <span style={{ color: 'var(--match-card-accent, #C6A04F)', fontWeight: 700, fontSize: 12 }}>Ironman/Ironwoman:</span>
+                    <span style={{ color: 'var(--match-card-text, #fff)', fontSize: 14 }}>
                       <strong>{wrestlerMap[stats.ironman.slug]?.name || stats.ironman.slug}</strong>
                       {stats.ironman.time && ` (${stats.ironman.time})`}
                     </span>
@@ -2015,17 +2048,17 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                       height: 90,
                       borderRadius: '50%',
                       objectFit: 'cover',
-                      border: '5px solid #C6A04F',
-                      boxShadow: '0 0 18px #C6A04F88',
-                      background: '#222',
+                      border: '5px solid var(--match-card-accent, #C6A04F)',
+                      boxShadow: '0 0 18px var(--match-card-accent-mid, #C6A04F88)',
+                      background: 'var(--match-card-bg-panel, #222)',
                       margin: 2,
                       transition: 'all 0.2s',
                     }}
                   />
-                  <div style={{ fontWeight: 800, fontSize: 20, color: '#C6A04F', marginTop: 10, textAlign: 'center' }}>
+                  <div style={{ fontWeight: 800, fontSize: 20, color: 'var(--match-card-accent, #C6A04F)', marginTop: 10, textAlign: 'center' }}>
                     {wrestlerMap[match.winner]?.name || match.winner}
                   </div>
-                  <div style={{ color: '#fff', fontSize: 15, textAlign: 'center' }}>Winner</div>
+                  <div style={{ color: 'var(--match-card-text, #fff)', fontSize: 15, textAlign: 'center' }}>Winner</div>
                   <FantasyPtsLine slug={match.winner} fantasyPointsBySlug={fantasyPointsBySlug} marginTop={6} />
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
@@ -2048,9 +2081,9 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                           width: '100%',
                           padding: '8px 12px',
                           borderRadius: 6,
-                          border: '1px solid #C6A04F',
-                          background: '#232323',
-                          color: '#C6A04F',
+                          border: '1px solid var(--match-card-accent, #C6A04F)',
+                          background: 'var(--match-card-bg, #232323)',
+                          color: 'var(--match-card-accent, #C6A04F)',
                           fontWeight: 600,
                           fontSize: 13,
                           cursor: 'pointer',
@@ -2062,10 +2095,10 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                       {showRumbleDetails && (
                         <>
                           {stats.entryOrder && stats.entryOrder.length > 0 && (
-                            <div style={{ marginTop: 12, padding: 12, background: '#333', borderRadius: 6 }}>
+                            <div style={{ marginTop: 12, padding: 12, background: 'var(--match-card-bg-panel-alt, #333)', borderRadius: 6 }}>
                               <div
                                 style={{
-                                  color: '#C6A04F',
+                                  color: 'var(--match-card-accent, #C6A04F)',
                                   fontWeight: 600,
                                   fontSize: 13,
                                   marginBottom: 8,
@@ -2073,7 +2106,7 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                               >
                                 Entry Order
                               </div>
-                              <div style={{ color: '#fff', fontSize: 12, lineHeight: 1.6 }}>
+                              <div style={{ color: 'var(--match-card-text, #fff)', fontSize: 12, lineHeight: 1.6 }}>
                                 {stats.entryOrder.map((entry) => (
                                   <span key={entry.slug} style={{ marginRight: 8 }}>
                                     #{entry.entryNumber}: {wrestlerMap[entry.slug]?.name || entry.slug} (
@@ -2087,10 +2120,10 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                           {match.royalRumbleData &&
                             match.royalRumbleData.eliminations &&
                             match.royalRumbleData.eliminations.length > 0 && (
-                              <div style={{ marginTop: 12, padding: 12, background: '#333', borderRadius: 6 }}>
+                              <div style={{ marginTop: 12, padding: 12, background: 'var(--match-card-bg-panel-alt, #333)', borderRadius: 6 }}>
                                 <div
                                   style={{
-                                    color: '#C6A04F',
+                                    color: 'var(--match-card-accent, #C6A04F)',
                                     fontWeight: 600,
                                     fontSize: 13,
                                     marginBottom: 8,
@@ -2098,7 +2131,7 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                                 >
                                   Eliminations
                                 </div>
-                                <div style={{ color: '#fff', fontSize: 12, lineHeight: 1.6 }}>
+                                <div style={{ color: 'var(--match-card-text, #fff)', fontSize: 12, lineHeight: 1.6 }}>
                                   {match.royalRumbleData.eliminations.map((elim, idx) => {
                                     const eliminatedName = wrestlerMap[elim.eliminated]?.name || elim.eliminated;
                                     const eliminatedByName =
@@ -2152,8 +2185,8 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                     height: 32,
                     borderRadius: '50%',
                     objectFit: 'cover',
-                    border: '2px solid #888',
-                    background: '#222',
+                    border: '2px solid var(--match-card-muted-2, #888)',
+                    background: 'var(--match-card-bg-panel, #222)',
                     margin: 2,
                     transition: 'all 0.2s',
                   }}
@@ -2280,17 +2313,17 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                       height: 90,
                       borderRadius: '50%',
                       objectFit: 'cover',
-                      border: '5px solid #C6A04F',
-                      boxShadow: '0 0 18px #C6A04F88',
-                      background: '#222',
+                      border: '5px solid var(--match-card-accent, #C6A04F)',
+                      boxShadow: '0 0 18px var(--match-card-accent-mid, #C6A04F88)',
+                      background: 'var(--match-card-bg-panel, #222)',
                       margin: 2,
                       transition: 'all 0.2s',
                     }}
                   />
-                  <div style={{ fontWeight: 800, fontSize: 20, color: '#C6A04F', marginTop: 10, textAlign: 'center' }}>
+                  <div style={{ fontWeight: 800, fontSize: 20, color: 'var(--match-card-accent, #C6A04F)', marginTop: 10, textAlign: 'center' }}>
                     {wrestlerMap[match.winner]?.name || match.winner}
                   </div>
-                  <div style={{ color: '#fff', fontSize: 15, textAlign: 'center' }}>Winner</div>
+                  <div style={{ color: 'var(--match-card-text, #fff)', fontSize: 15, textAlign: 'center' }}>Winner</div>
                   <FantasyPtsLine slug={match.winner} fantasyPointsBySlug={fantasyPointsBySlug} marginTop={6} />
                 </div>
                 {/* Other 5 participants in a single row below */}
@@ -2309,15 +2342,15 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                           height: 44,
                           borderRadius: '50%',
                           objectFit: 'cover',
-                          border: '2px solid #888',
-                          background: '#222',
+                          border: '2px solid var(--match-card-muted-2, #888)',
+                          background: 'var(--match-card-bg-panel, #222)',
                           margin: 4,
                           boxShadow: '0 0 6px #0008',
                           transition: 'all 0.2s',
                           display: 'block',
                         }}
                       />
-                      <div style={{ color: '#ccc', fontSize: 11, marginTop: 4, textAlign: 'center', maxWidth: 60, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <div style={{ color: 'var(--match-card-muted-soft, #ccc)', fontSize: 11, marginTop: 4, textAlign: 'center', maxWidth: 60, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {wrestlerMap[slug]?.name || slug}
                       </div>
                       <FantasyPtsLine slug={slug} fantasyPointsBySlug={fantasyPointsBySlug} marginTop={4} />
@@ -2329,26 +2362,26 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
               {/* Elimination Chamber Stats */}
               {match.eliminationChamberData && (
                 <div style={{
-                  background: '#2a2a2a',
+                  background: 'var(--match-card-bg-inner, #2a2a2a)',
                   borderRadius: 8,
                   padding: 16,
                   marginTop: 8,
                   marginLeft: 'auto',
                   marginRight: 'auto',
-                  border: '1px solid #444',
+                  border: '1px solid var(--match-card-border, #444)',
                   maxWidth: 600
                 }}>
-                  <div style={{ color: '#C6A04F', fontWeight: 700, fontSize: 16, marginBottom: 12, textAlign: 'center' }}>
+                  <div style={{ color: 'var(--match-card-accent, #C6A04F)', fontWeight: 700, fontSize: 16, marginBottom: 12, textAlign: 'center' }}>
                     Elimination Chamber Statistics
                   </div>
                   
                   {/* Longest Lasting (Iron Man / Iron Woman) */}
                   {longestLasting && (
-                    <div style={{ marginBottom: 12, padding: 12, background: '#333', borderRadius: 6 }}>
-                      <div style={{ color: '#C6A04F', fontWeight: 600, fontSize: 13, marginBottom: 4 }}>
+                    <div style={{ marginBottom: 12, padding: 12, background: 'var(--match-card-bg-panel-alt, #333)', borderRadius: 6 }}>
+                      <div style={{ color: 'var(--match-card-accent, #C6A04F)', fontWeight: 600, fontSize: 13, marginBottom: 4 }}>
                         Iron Man / Iron Woman (Longest Lasting)
                       </div>
-                      <div style={{ color: '#fff', fontSize: 14 }}>
+                      <div style={{ color: 'var(--match-card-text, #fff)', fontSize: 14 }}>
                         <strong>{wrestlerMap[longestLasting.slug]?.name || longestLasting.slug}</strong>
                         {longestLasting.time != null ? ` - ${longestLasting.time}` : ''}
                       </div>
@@ -2357,11 +2390,11 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                   
                   {/* Starters */}
                   {match.eliminationChamberData.starters && match.eliminationChamberData.starters.length === 2 && (
-                    <div style={{ marginBottom: 12, padding: 12, background: '#333', borderRadius: 6 }}>
-                      <div style={{ color: '#C6A04F', fontWeight: 600, fontSize: 13, marginBottom: 8 }}>
+                    <div style={{ marginBottom: 12, padding: 12, background: 'var(--match-card-bg-panel-alt, #333)', borderRadius: 6 }}>
+                      <div style={{ color: 'var(--match-card-accent, #C6A04F)', fontWeight: 600, fontSize: 13, marginBottom: 8 }}>
                         Starters (In Ring)
                       </div>
-                      <div style={{ color: '#fff', fontSize: 14 }}>
+                      <div style={{ color: 'var(--match-card-text, #fff)', fontSize: 14 }}>
                         {match.eliminationChamberData.starters.map((slug, idx) => (
                           <span key={slug} style={{ marginRight: 12 }}>
                             {wrestlerMap[slug]?.name || slug}
@@ -2373,11 +2406,11 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                   
                   {/* Entry Order */}
                   {match.eliminationChamberData.entryOrder && match.eliminationChamberData.entryOrder.length > 0 && (
-                    <div style={{ marginBottom: 12, padding: 12, background: '#333', borderRadius: 6 }}>
-                      <div style={{ color: '#C6A04F', fontWeight: 600, fontSize: 13, marginBottom: 8 }}>
+                    <div style={{ marginBottom: 12, padding: 12, background: 'var(--match-card-bg-panel-alt, #333)', borderRadius: 6 }}>
+                      <div style={{ color: 'var(--match-card-accent, #C6A04F)', fontWeight: 600, fontSize: 13, marginBottom: 8 }}>
                         Pod Entry Order
                       </div>
-                      <div style={{ color: '#fff', fontSize: 12, lineHeight: 1.6 }}>
+                      <div style={{ color: 'var(--match-card-text, #fff)', fontSize: 12, lineHeight: 1.6 }}>
                         {match.eliminationChamberData.entryOrder.map((entry, idx) => (
                           <div key={entry.slug} style={{ marginBottom: 4 }}>
                             #{entry.entryNumber}: {wrestlerMap[entry.slug]?.name || entry.slug} ({entry.entryTime})
@@ -2389,11 +2422,11 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                   
                   {/* Eliminations */}
                   {match.eliminationChamberData.eliminations && match.eliminationChamberData.eliminations.length > 0 && (
-                    <div style={{ padding: 12, background: '#333', borderRadius: 6 }}>
-                      <div style={{ color: '#C6A04F', fontWeight: 600, fontSize: 13, marginBottom: 8 }}>
+                    <div style={{ padding: 12, background: 'var(--match-card-bg-panel-alt, #333)', borderRadius: 6 }}>
+                      <div style={{ color: 'var(--match-card-accent, #C6A04F)', fontWeight: 600, fontSize: 13, marginBottom: 8 }}>
                         Eliminations
                       </div>
-                      <div style={{ color: '#fff', fontSize: 12, lineHeight: 1.6 }}>
+                      <div style={{ color: 'var(--match-card-text, #fff)', fontSize: 12, lineHeight: 1.6 }}>
                         {match.eliminationChamberData.eliminations.map((elim, idx) => {
                           const eliminatedName = wrestlerMap[elim.eliminated]?.name || elim.eliminated;
                           let elimText;
@@ -2447,8 +2480,8 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                     height: 32,
                     borderRadius: '50%',
                     objectFit: 'cover',
-                    border: '2px solid #888',
-                    background: '#222',
+                    border: '2px solid var(--match-card-muted-2, #888)',
+                    background: 'var(--match-card-bg-panel, #222)',
                     margin: 2,
                     transition: 'all 0.2s',
                   }}
@@ -2471,22 +2504,22 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                       width: 44,
                       height: 44,
                       borderRadius: '50%',
-                      background: '#C6A04F',
+                      background: 'var(--match-card-accent, #C6A04F)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      color: '#232323',
+                      color: 'var(--match-card-bg, #232323)',
                       fontSize: 24,
-                      boxShadow: '0 0 12px #C6A04F66',
+                      boxShadow: '0 0 12px var(--match-card-accent-soft, #C6A04F66)',
                     }}
                   >
                     <span role="img" aria-label="Promo segment">🎤</span>
                   </div>
-                  <div style={{ fontWeight: 800, color: '#C6A04F', fontSize: 14, marginTop: 6, textAlign: 'center', letterSpacing: 0.5 }}>
+                  <div style={{ fontWeight: 800, color: 'var(--match-card-accent, #C6A04F)', fontSize: 14, marginTop: 6, textAlign: 'center', letterSpacing: 0.5 }}>
                     PROMO SEGMENT
                   </div>
                   {match.title && (
-                    <div style={{ color: '#fff', fontSize: 13, marginTop: 2, textAlign: 'center', maxWidth: 260 }}>
+                    <div style={{ color: 'var(--match-card-text, #fff)', fontSize: 13, marginTop: 2, textAlign: 'center', maxWidth: 260 }}>
                       {match.title}
                     </div>
                   )}
@@ -2494,18 +2527,18 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
               </>
             ) : (
               <>
-                <div style={{ fontWeight: 700, color: '#C6A04F', fontSize: 15, marginBottom: 2, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 320 }}>
+                <div style={{ fontWeight: 700, color: 'var(--match-card-accent, #C6A04F)', fontSize: 15, marginBottom: 2, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 320 }}>
                   {match.cardType}{isTitleMatch ? ' - Title Match' : ''}
                 </div>
-                <div style={{ fontWeight: 700, color: '#fff', fontSize: 20, marginBottom: 2, textAlign: 'center' }}>
+                <div style={{ fontWeight: 700, color: 'var(--match-card-text, #fff)', fontSize: 20, marginBottom: 2, textAlign: 'center' }}>
                   {match.isLive ? (
                     <span style={{ color: '#27ae60' }}>LIVE</span>
                   ) : (
                     match.result && match.result !== 'No winner' ? 'Final' : match.result
                   )}
                 </div>
-                <div style={{ color: '#bbb', fontSize: 15, marginBottom: 2, textAlign: 'center' }}>{match.method}</div>
-                <div style={{ color: '#bbb', fontSize: 15, textAlign: 'center' }}>{match.time}</div>
+                <div style={{ color: 'var(--match-card-muted, #bbb)', fontSize: 15, marginBottom: 2, textAlign: 'center' }}>{match.method}</div>
+                <div style={{ color: 'var(--match-card-muted, #bbb)', fontSize: 15, textAlign: 'center' }}>{match.time}</div>
               </>
             )}
           </div>
@@ -2523,7 +2556,7 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                   return (
                     <div key={sideIdx} className="match-card__multi-side-col match-card__promo-dense-col" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: slugs.length > 1 ? 100 : 90 }}>
                       {teamName ? (
-                        <div style={{ fontWeight: 700, color: '#C6A04F', fontSize: 11, textAlign: 'center', marginBottom: 6, maxWidth: 120, lineHeight: 1.2 }}>
+                        <div style={{ fontWeight: 700, color: 'var(--match-card-accent, #C6A04F)', fontSize: 11, textAlign: 'center', marginBottom: 6, maxWidth: 120, lineHeight: 1.2 }}>
                           {teamName}
                         </div>
                       ) : null}
@@ -2534,12 +2567,12 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                           slugs={slugs}
                           wrestlerMap={wrestlerMap}
                           wrestlerTo={wrestlerTo}
-                          nameColor="#fff"
+                          nameColor="var(--match-card-text, #fff)"
                           nameFontSize={11}
                           nameFontWeight={600}
                           fantasyPointsBySlug={fantasyPointsBySlug}
                           avatarSize={48}
-                          avatarBorder="1px solid #555"
+                          avatarBorder="1px solid var(--match-card-avatar-border, #555)"
                           style={{ marginTop: 6 }}
                         />
                       ) : (
@@ -2554,15 +2587,15 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                                       width: 48,
                                       height: 48,
                                       borderRadius: '50%',
-                                      background: '#444',
+                                      background: 'var(--match-card-border, #444)',
                                       display: 'flex',
                                       alignItems: 'center',
                                       justifyContent: 'center',
                                       fontSize: 48 * 0.6,
-                                      color: '#7da2c1',
+                                      color: 'var(--match-card-link, #7da2c1)',
                                       overflow: 'hidden',
                                       boxShadow:
-                                        winnerIndex === sideIdx && winnerIndex >= 0 ? '0 0 0 2px #C6A04F' : 'none',
+                                        winnerIndex === sideIdx && winnerIndex >= 0 ? '0 0 0 2px var(--match-card-accent, #C6A04F)' : 'none',
                                     }}
                                   >
                                     <WrestlerHeadshotImage
@@ -2575,7 +2608,7 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                                     />
                                   </div>
                                 </Link>
-                                <Link to={wrestlerTo(slug)} onClick={e => e.stopPropagation()} className="match-card__participant-name" style={{ fontWeight: 600, color: '#fff', fontSize: 11, textAlign: 'center', marginTop: 6, textDecoration: 'none', lineHeight: 1.15 }}>
+                                <Link to={wrestlerTo(slug)} onClick={e => e.stopPropagation()} className="match-card__participant-name" style={{ fontWeight: 600, color: 'var(--match-card-text, #fff)', fontSize: 11, textAlign: 'center', marginTop: 6, textDecoration: 'none', lineHeight: 1.15 }}>
                                   {wrestlerMap[slug]?.name || slug}
                                 </Link>
                               </div>
@@ -2616,13 +2649,13 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                         {syncMultiSideTagHeader ? (
                           <div style={{ minHeight: 40, marginBottom: 8, width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'flex-start' }}>
                             {teamName ? (
-                              <div className="match-card__team-title" style={{ fontSize: 20, fontWeight: 800, color: winnerIndex === sideIdx ? '#C6A04F' : '#fff', textAlign: 'center', lineHeight: 1.2 }}>
+                              <div className="match-card__team-title" style={{ fontSize: 20, fontWeight: 800, color: winnerIndex === sideIdx ? 'var(--match-card-accent, #C6A04F)' : 'var(--match-card-text, #fff)', textAlign: 'center', lineHeight: 1.2 }}>
                                 {teamName}
                               </div>
                             ) : null}
                           </div>
                         ) : teamName ? (
-                          <div className="match-card__team-title" style={{ fontSize: 20, fontWeight: 800, color: winnerIndex === sideIdx ? '#C6A04F' : '#fff', textAlign: 'center', marginBottom: 8 }}>
+                          <div className="match-card__team-title" style={{ fontSize: 20, fontWeight: 800, color: winnerIndex === sideIdx ? 'var(--match-card-accent, #C6A04F)' : 'var(--match-card-text, #fff)', textAlign: 'center', marginBottom: 8 }}>
                             {teamName}
                           </div>
                         ) : null}
@@ -2635,20 +2668,18 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                           slugs={slugs}
                           wrestlerMap={wrestlerMap}
                           wrestlerTo={wrestlerTo}
-                          nameColor={winnerIndex === sideIdx ? '#C6A04F' : '#fff'}
+                          nameColor={winnerIndex === sideIdx ? 'var(--match-card-accent, #C6A04F)' : 'var(--match-card-text, #fff)'}
                           nameFontSize={15}
                           nameFontWeight={700}
                           fantasyPointsBySlug={fantasyPointsBySlug}
                           avatarSize={64}
-                          avatarBorder={winnerIndex === sideIdx ? '2px solid #C6A04F' : '1px solid #555'}
-                          belowAvatar={
-                            shouldShowBeltIcon && championIndex === sideIdx && match.title?.includes('Tag Team Championship')
-                              ? (slug, i) => (
-                                  <div style={{ marginTop: 4 }}>
-                                    <BeltIcon size={24} />
-                                  </div>
-                                )
-                              : null
+                          avatarBorder={winnerIndex === sideIdx ? '2px solid var(--match-card-accent, #C6A04F)' : '1px solid var(--match-card-avatar-border, #555)'}
+                          afterNames={
+                            shouldShowBeltIcon && championIndex === sideIdx && match.title?.includes('Tag Team Championship') ? (
+                              <div style={{ display: 'flex', justifyContent: 'center', marginTop: 4 }}>
+                                <TagTeamBeltRow title={match.title} gender={beltGenderFromSlugs(slugs, wrestlerMap)} size={24} />
+                              </div>
+                            ) : null
                           }
                           style={{ marginBottom: 8 }}
                         />
@@ -2668,16 +2699,16 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                                     width: 64,
                                     height: 64,
                                     borderRadius: '50%',
-                                    background: '#444',
+                                    background: 'var(--match-card-border, #444)',
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
                                     fontSize: 64 * 0.6,
-                                    color: '#7da2c1',
+                                    color: 'var(--match-card-link, #7da2c1)',
                                     overflow: 'hidden',
                                     cursor: 'pointer',
                                     boxShadow:
-                                      winnerIndex === sideIdx && winnerIndex >= 0 ? '0 0 0 2px #C6A04F' : 'none',
+                                      winnerIndex === sideIdx && winnerIndex >= 0 ? '0 0 0 2px var(--match-card-accent, #C6A04F)' : 'none',
                                   }}
                                 >
                                   <WrestlerHeadshotImage
@@ -2690,22 +2721,17 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                                   />
                                 </div>
                               </Link>
-                              {shouldShowBeltIcon && championIndex === sideIdx && match.title?.includes('Tag Team Championship') && (
-                                <div style={{ marginTop: 4 }}>
-                                  <BeltIcon size={24} />
-                                </div>
-                              )}
                             </div>
                           ))}
                         </div>
-                        <span className="match-card__participant-name-block" style={{ fontWeight: 700, color: winnerIndex === sideIdx ? '#C6A04F' : '#fff', fontSize: 18, textAlign: 'center', marginBottom: 2 }}>
+                        <span className="match-card__participant-name-block" style={{ fontWeight: 700, color: winnerIndex === sideIdx ? 'var(--match-card-accent, #C6A04F)' : 'var(--match-card-text, #fff)', fontSize: 18, textAlign: 'center', marginBottom: 2 }}>
                           {teamName ? (
                             <>
-                              <div className="match-card__team-title" style={{ fontSize: 20, fontWeight: 800, color: winnerIndex === sideIdx ? '#C6A04F' : '#fff' }}>{teamName}</div>
-                              <div style={{ fontSize: 15, color: '#bbb', fontStyle: 'italic' }}>
+                              <div className="match-card__team-title" style={{ fontSize: 20, fontWeight: 800, color: winnerIndex === sideIdx ? 'var(--match-card-accent, #C6A04F)' : 'var(--match-card-text, #fff)' }}>{teamName}</div>
+                              <div style={{ fontSize: 15, color: 'var(--match-card-muted, #bbb)', fontStyle: 'italic' }}>
                                 {slugs.map((slug, i) => (
                                   <React.Fragment key={slug}>
-                                    <Link to={wrestlerTo(slug)} onClick={e => e.stopPropagation()} style={{ color: '#bbb', textDecoration: 'none' }}>{wrestlerMap[slug]?.name || slug}</Link>
+                                    <Link to={wrestlerTo(slug)} onClick={e => e.stopPropagation()} style={{ color: 'var(--match-card-muted, #bbb)', textDecoration: 'none' }}>{wrestlerMap[slug]?.name || slug}</Link>
                                     {i < slugs.length - 1 ? ' & ' : ''}
                                   </React.Fragment>
                                 ))}
@@ -2714,12 +2740,17 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                           ) : (
                             slugs.map((slug, i) => (
                               <React.Fragment key={slug}>
-                                <Link to={wrestlerTo(slug)} onClick={e => e.stopPropagation()} style={{ color: winnerIndex === sideIdx ? '#C6A04F' : '#fff', textDecoration: 'none' }}>{wrestlerMap[slug]?.name || slug}</Link>
+                                <Link to={wrestlerTo(slug)} onClick={e => e.stopPropagation()} style={{ color: winnerIndex === sideIdx ? 'var(--match-card-accent, #C6A04F)' : 'var(--match-card-text, #fff)', textDecoration: 'none' }}>{wrestlerMap[slug]?.name || slug}</Link>
                                 {i < slugs.length - 1 ? ' & ' : ''}
                               </React.Fragment>
                             ))
                           )}
                         </span>
+                        {shouldShowBeltIcon && championIndex === sideIdx && match.title?.includes('Tag Team Championship') && (
+                          <div style={{ marginTop: 4 }}>
+                            <BeltIcon size={24} title={match.title} gender={beltGenderFromSlugs(slugs, wrestlerMap)} />
+                          </div>
+                        )}
                       </>
                     )}
                     {cardView === 'statistics' && showStatsLastFive && (
@@ -2734,7 +2765,7 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                     <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', minHeight: 24, marginTop: 2 }}>
                       {shouldShowBeltIcon && championIndex === sideIdx && !match.title?.includes('Tag Team Championship') ? (
                         <>
-                          <BeltIcon size={36} />
+                          <BeltIcon size={36} title={match.title} gender={beltGenderFromSlugs(slugs, wrestlerMap)} />
                           {match.titleOutcome && match.titleOutcome !== 'None' && (
                             <div style={{ fontSize: 10, color: match.titleOutcome === 'New Champion' ? '#4CAF50' : '#FFC107', fontWeight: 600, marginTop: 2, textAlign: 'center' }}>{match.titleOutcome}</div>
                           )}
@@ -2743,7 +2774,7 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                        match.specialWinnerType && match.specialWinnerType !== 'None' && winnerIndex === sideIdx ? 
                        getSpecialWinnerIcon(match.specialWinnerType) : 
                        match.titleOutcome && match.titleOutcome === 'No. 1 Contender' && winnerIndex === sideIdx ? (
-                         <div style={{ fontSize: 10, color: '#C6A04F', fontWeight: 600, marginTop: 2, textAlign: 'center' }}>{match.titleOutcome}</div>
+                         <div style={{ fontSize: 10, color: 'var(--match-card-accent, #C6A04F)', fontWeight: 600, marginTop: 2, textAlign: 'center' }}>{match.titleOutcome}</div>
                        ) : 
                        <span style={{ display: 'inline-block', width: 32, height: 16 }} />}
                     </div>
@@ -2772,7 +2803,7 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                 {syncTagTopHeader ? (
                   <div style={{ minHeight: 40, marginBottom: 8, width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'flex-start' }}>
                     {slugs.length > 1 && teamName ? (
-                      <div className="match-card__team-title" style={{ fontSize: 18, fontWeight: 800, color: won ? '#C6A04F' : '#fff', textAlign: 'center', lineHeight: 1.2 }}>{teamName}</div>
+                      <div className="match-card__team-title" style={{ fontSize: 18, fontWeight: 800, color: won ? 'var(--match-card-accent, #C6A04F)' : 'var(--match-card-text, #fff)', textAlign: 'center', lineHeight: 1.2 }}>{teamName}</div>
                     ) : null}
                   </div>
                 ) : null}
@@ -2788,12 +2819,13 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                     slugs={slugs}
                     wrestlerMap={wrestlerMap}
                     wrestlerTo={wrestlerTo}
-                    nameColor={won ? '#C6A04F' : '#fff'}
+                    nameColor={won ? 'var(--match-card-accent, #C6A04F)' : 'var(--match-card-text, #fff)'}
                     nameFontSize={13}
                     nameFontWeight={700}
                     fantasyPointsBySlug={fantasyPointsBySlug}
                     avatarSize={54}
-                    avatarBorder={won ? '2px solid #C6A04F' : '1px solid #555'}
+                    avatarBorder={won ? '2px solid var(--match-card-accent, #C6A04F)' : '1px solid var(--match-card-avatar-border, #555)'}
+                    showFantasyPoints={false}
                     style={{ marginBottom: 6 }}
                   />
                 ) : (
@@ -2807,14 +2839,14 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                               width: 54,
                               height: 54,
                               borderRadius: '50%',
-                              background: '#444',
+                              background: 'var(--match-card-border, #444)',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
                               fontSize: 54 * 0.6,
-                              color: '#7da2c1',
+                              color: 'var(--match-card-link, #7da2c1)',
                               overflow: 'hidden',
-                              boxShadow: won ? '0 0 0 2px #C6A04F' : 'none',
+                              boxShadow: won ? '0 0 0 2px var(--match-card-accent, #C6A04F)' : 'none',
                             }}
                           >
                             <Link to={wrestlerTo(slug)} onClick={e => e.stopPropagation()} style={{ display: 'block', lineHeight: 0 }}>
@@ -2831,14 +2863,14 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                         </div>
                       ))}
                     </div>
-                    <span className="match-card__participant-name-block" style={{ fontWeight: 700, color: won ? '#C6A04F' : '#fff', fontSize: 16, textAlign: 'center', marginBottom: 2 }}>
+                    <span className="match-card__participant-name-block" style={{ fontWeight: 700, color: won ? 'var(--match-card-accent, #C6A04F)' : 'var(--match-card-text, #fff)', fontSize: 16, textAlign: 'center', marginBottom: 2 }}>
                       {teamName ? (
                         <>
-                          <div className="match-card__team-title" style={{ fontSize: 18, fontWeight: 800, color: won ? '#C6A04F' : '#fff' }}>{teamName}</div>
-                          <div style={{ fontSize: 13, color: '#bbb', fontStyle: 'italic' }}>
+                          <div className="match-card__team-title" style={{ fontSize: 18, fontWeight: 800, color: won ? 'var(--match-card-accent, #C6A04F)' : 'var(--match-card-text, #fff)' }}>{teamName}</div>
+                          <div style={{ fontSize: 13, color: 'var(--match-card-muted, #bbb)', fontStyle: 'italic' }}>
                             {slugs.map((slug, i) => (
                               <React.Fragment key={slug}>
-                                <Link to={wrestlerTo(slug)} onClick={e => e.stopPropagation()} style={{ color: '#bbb', textDecoration: 'none' }}>{wrestlerMap[slug]?.name || slug}</Link>
+                                <Link to={wrestlerTo(slug)} onClick={e => e.stopPropagation()} style={{ color: 'var(--match-card-muted, #bbb)', textDecoration: 'none' }}>{wrestlerMap[slug]?.name || slug}</Link>
                                 {i < slugs.length - 1 ? ' & ' : ''}
                               </React.Fragment>
                             ))}
@@ -2847,7 +2879,7 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                       ) : (
                         slugs.map((slug, i) => (
                           <React.Fragment key={slug}>
-                            <Link to={wrestlerTo(slug)} onClick={e => e.stopPropagation()} style={{ color: won ? '#C6A04F' : '#fff', textDecoration: 'none' }}>{wrestlerMap[slug]?.name || slug}</Link>
+                            <Link to={wrestlerTo(slug)} onClick={e => e.stopPropagation()} style={{ color: won ? 'var(--match-card-accent, #C6A04F)' : 'var(--match-card-text, #fff)', textDecoration: 'none' }}>{wrestlerMap[slug]?.name || slug}</Link>
                             {i < slugs.length - 1 ? ' & ' : ''}
                           </React.Fragment>
                         ))
@@ -2880,12 +2912,9 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                   {shouldShowBeltIcon && champ ? (
                     <>
                       {match.title?.includes('Tag Team Championship') ? (
-                        <div style={{ display: 'flex', gap: '4px', justifyContent: 'center' }}>
-                          <BeltIcon size={24} />
-                          <BeltIcon size={24} />
-                        </div>
+                        <TagTeamBeltRow title={match.title} gender={beltGenderFromSlugs(slugs, wrestlerMap)} size={24} />
                       ) : (
-                        <BeltIcon size={32} />
+                        <BeltIcon size={32} title={match.title} gender={beltGenderFromSlugs(slugs, wrestlerMap)} />
                       )}
                       {match.titleOutcome && match.titleOutcome !== 'None' && (
                         <div style={{ fontSize: 9, color: match.titleOutcome === 'New Champion' ? '#4CAF50' : '#FFC107', fontWeight: 600, marginTop: 2, textAlign: 'center' }}>{match.titleOutcome}</div>
@@ -2895,11 +2924,15 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                    match.specialWinnerType && match.specialWinnerType !== 'None' && (sideIdx === 0 ? winnerIndex === 0 : winnerIndex === 1) ? 
                    getSpecialWinnerIcon(match.specialWinnerType) : 
                    match.titleOutcome && match.titleOutcome === 'No. 1 Contender' && (sideIdx === 0 ? winnerIndex === 0 : winnerIndex === 1) ? (
-                     <div style={{ fontSize: 9, color: '#C6A04F', fontWeight: 600, marginTop: 2, textAlign: 'center' }}>{match.titleOutcome}</div>
+                     <div style={{ fontSize: 9, color: 'var(--match-card-accent, #C6A04F)', fontWeight: 600, marginTop: 2, textAlign: 'center' }}>{match.titleOutcome}</div>
                    ) : 
                    <span style={{ display: 'inline-block', width: 24, height: 12 }} />}
                 </div>
-                {slugs.length === 1 ? <FantasyPtsLine slug={slugs[0]} fantasyPointsBySlug={fantasyPointsBySlug} /> : null}
+                {slugs.length === 1 ? (
+                  <FantasyPtsLine slug={slugs[0]} fantasyPointsBySlug={fantasyPointsBySlug} />
+                ) : (
+                  <TagFantasyPtsRow slugs={slugs} fantasyPointsBySlug={fantasyPointsBySlug} />
+                )}
               </div>
             );
           }
@@ -2929,22 +2962,22 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
                       width: 44,
                       height: 44,
                       borderRadius: '50%',
-                      background: '#C6A04F',
+                      background: 'var(--match-card-accent, #C6A04F)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      color: '#232323',
+                      color: 'var(--match-card-bg, #232323)',
                       fontSize: 24,
-                      boxShadow: '0 0 12px #C6A04F66',
+                      boxShadow: '0 0 12px var(--match-card-accent-soft, #C6A04F66)',
                     }}
                   >
                     <span role="img" aria-label="Promo segment">🎤</span>
                   </div>
-                  <div style={{ fontWeight: 800, color: '#C6A04F', fontSize: 13, marginTop: 6, textAlign: 'center', letterSpacing: 0.5 }}>
+                  <div style={{ fontWeight: 800, color: 'var(--match-card-accent, #C6A04F)', fontSize: 13, marginTop: 6, textAlign: 'center', letterSpacing: 0.5 }}>
                     PROMO SEGMENT
                   </div>
                   {match.title && (
-                    <div style={{ color: '#fff', fontSize: 13, marginTop: 2, textAlign: 'center', maxWidth: 260 }}>
+                    <div style={{ color: 'var(--match-card-text, #fff)', fontSize: 13, marginTop: 2, textAlign: 'center', maxWidth: 260 }}>
                       {match.title}
                     </div>
                   )}
@@ -2952,18 +2985,18 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
               </>
             ) : (
               <>
-                <div style={{ fontWeight: 700, color: '#C6A04F', fontSize: 13, marginBottom: 2, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 220 }}>
+                <div style={{ fontWeight: 700, color: 'var(--match-card-accent, #C6A04F)', fontSize: 13, marginBottom: 2, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 220 }}>
                   {match.cardType}{isTitleMatch ? ' - Title Match' : ''}
                 </div>
-                <div style={{ fontWeight: 700, color: '#fff', fontSize: 16, marginBottom: 2, textAlign: 'center' }}>
+                <div style={{ fontWeight: 700, color: 'var(--match-card-text, #fff)', fontSize: 16, marginBottom: 2, textAlign: 'center' }}>
                   {isMatchInProgress ? (
                     <span style={{ color: '#27ae60' }}>MATCH IN PROGRESS</span>
                   ) : (
                     match.result && match.result !== 'No winner' ? 'Final' : match.result
                   )}
                 </div>
-                <div style={{ color: '#bbb', fontSize: 12, marginBottom: 2, textAlign: 'center' }}>{match.method}</div>
-                <div style={{ color: '#bbb', fontSize: 12, textAlign: 'center' }}>{match.time}</div>
+                <div style={{ color: 'var(--match-card-muted, #bbb)', fontSize: 12, marginBottom: 2, textAlign: 'center' }}>{match.method}</div>
+                <div style={{ color: 'var(--match-card-muted, #bbb)', fontSize: 12, textAlign: 'center' }}>{match.time}</div>
               </>
             )}
           </div>
@@ -2985,20 +3018,20 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
       
       {match.result && match.matchType === 'Battle Royal' && (
         <div style={{
-          background: '#2a2a2a',
+          background: 'var(--match-card-bg-inner, #2a2a2a)',
           borderRadius: 8,
           padding: 12,
           marginTop: 8,
           marginLeft: 'auto',
           marginRight: 'auto',
-          border: '1px solid #444',
+          border: '1px solid var(--match-card-border, #444)',
           maxWidth: 500,
           textAlign: 'center'
         }}>
-          <div style={{ color: '#C6A04F', fontWeight: 700, fontSize: 14, marginBottom: 4 }}>
+          <div style={{ color: 'var(--match-card-accent, #C6A04F)', fontWeight: 700, fontSize: 14, marginBottom: 4 }}>
             Battle Royal Result
           </div>
-          <div style={{ color: '#fff', fontSize: 13, lineHeight: 1.4 }}>
+          <div style={{ color: 'var(--match-card-text, #fff)', fontSize: 13, lineHeight: 1.4 }}>
             {match.result}
           </div>
         </div>
@@ -3027,18 +3060,18 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
               justifyContent: 'center',
               marginBottom: 12,
               padding: '12px 16px',
-              background: '#1a1a1a',
+              background: 'var(--match-card-bg-deep, #1a1a1a)',
               borderRadius: 8,
-              border: '1px solid #C6A04F',
+              border: '1px solid var(--match-card-accent, #C6A04F)',
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span style={{ color: '#C6A04F', fontWeight: 700, fontSize: 12 }}>Winner:</span>
-                <span style={{ color: '#fff', fontWeight: 600, fontSize: 14 }}>{match.winner ? (wrestlerMap[match.winner]?.name || match.winner) : '—'}</span>
+                <span style={{ color: 'var(--match-card-accent, #C6A04F)', fontWeight: 700, fontSize: 12 }}>Winner:</span>
+                <span style={{ color: 'var(--match-card-text, #fff)', fontWeight: 600, fontSize: 14 }}>{match.winner ? (wrestlerMap[match.winner]?.name || match.winner) : '—'}</span>
               </div>
               {mostElimList.length > 0 && mostElimList[0].count > 0 && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ color: '#C6A04F', fontWeight: 700, fontSize: 12 }}>Most Eliminations:</span>
-                  <span style={{ color: '#fff', fontSize: 14 }}>
+                  <span style={{ color: 'var(--match-card-accent, #C6A04F)', fontWeight: 700, fontSize: 12 }}>Most Eliminations:</span>
+                  <span style={{ color: 'var(--match-card-text, #fff)', fontSize: 14 }}>
                     {mostElimList.map((w, i) => (
                       <span key={w.slug}>
                         {i > 0 && ' & '}
@@ -3051,16 +3084,16 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
               )}
             </div>
             <div style={{
-              background: '#2a2a2a',
+              background: 'var(--match-card-bg-inner, #2a2a2a)',
               borderRadius: 8,
               padding: 12,
-              border: '1px solid #444',
+              border: '1px solid var(--match-card-border, #444)',
               textAlign: 'center'
             }}>
-              <div style={{ color: '#C6A04F', fontWeight: 700, fontSize: 14, marginBottom: 4 }}>
+              <div style={{ color: 'var(--match-card-accent, #C6A04F)', fontWeight: 700, fontSize: 14, marginBottom: 4 }}>
                 Royal Rumble Result
               </div>
-              <div style={{ color: '#fff', fontSize: 13, lineHeight: 1.4 }}>
+              <div style={{ color: 'var(--match-card-text, #fff)', fontSize: 13, lineHeight: 1.4 }}>
                 {match.result}
               </div>
             </div>
@@ -3070,19 +3103,19 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
       
       {(match.matchType === 'Survivor Series-style 10-man Tag Team Elimination match' || match.matchType?.includes('Survivor Series')) && match.survivorSeriesData && match.survivorSeriesData.eliminations && Array.isArray(match.survivorSeriesData.eliminations) && match.survivorSeriesData.eliminations.length > 0 && (
         <div style={{
-          background: '#2a2a2a',
+          background: 'var(--match-card-bg-inner, #2a2a2a)',
           borderRadius: 8,
           padding: 12,
           marginTop: 8,
           marginLeft: 'auto',
           marginRight: 'auto',
-          border: '1px solid #444',
+          border: '1px solid var(--match-card-border, #444)',
           maxWidth: 500
         }}>
-          <div style={{ color: '#C6A04F', fontWeight: 700, fontSize: 14, marginBottom: 8, textAlign: 'center' }}>
+          <div style={{ color: 'var(--match-card-accent, #C6A04F)', fontWeight: 700, fontSize: 14, marginBottom: 8, textAlign: 'center' }}>
             Eliminations
           </div>
-          <div style={{ color: '#fff', fontSize: 13, lineHeight: 1.6 }}>
+          <div style={{ color: 'var(--match-card-text, #fff)', fontSize: 13, lineHeight: 1.6 }}>
             {[...match.survivorSeriesData.eliminations].sort((a, b) => a.order - b.order).map((elim, index) => {
               const eliminatedName = wrestlerMap[elim.eliminated]?.name || elim.eliminated;
               const eliminatedByName = wrestlerMap[elim.eliminatedBy]?.name || elim.eliminatedBy;
@@ -3118,12 +3151,12 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
             const title = names.length > 1 ? 'Survivors' : 'Survivor';
             return (
               <div style={{
-                color: '#C6A04F',
+                color: 'var(--match-card-accent, #C6A04F)',
                 fontWeight: 700,
                 fontSize: 14,
                 marginTop: 12,
                 paddingTop: 12,
-                borderTop: '1px solid #444',
+                borderTop: '1px solid var(--match-card-border, #444)',
                 textAlign: 'center'
               }}>
                 {title}: {label}
@@ -3139,14 +3172,14 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
             const pointSlugs = [...new Set([...fromParticipants, ...fromTeams].map((s) => String(s).trim()).filter(Boolean))];
             if (pointSlugs.length === 0) return null;
             return (
-            <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid #444' }}>
-              <div style={{ color: '#C6A04F', fontWeight: 600, fontSize: 12, marginBottom: 8, textAlign: 'center' }}>
+            <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--match-card-border, #444)' }}>
+              <div style={{ color: 'var(--match-card-accent, #C6A04F)', fontWeight: 600, fontSize: 12, marginBottom: 8, textAlign: 'center' }}>
                 Fantasy points
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 12 }}>
                 {pointSlugs.map((slug) => (
                   <div key={slug} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', maxWidth: 130 }}>
-                    <span style={{ fontSize: 10, color: '#aaa', marginBottom: 2, textAlign: 'center', lineHeight: 1.2 }}>
+                    <span style={{ fontSize: 10, color: 'var(--match-card-muted-3, #aaa)', marginBottom: 2, textAlign: 'center', lineHeight: 1.2 }}>
                       {wrestlerMap[slug]?.name || slug}
                     </span>
                     <FantasyPtsLine slug={slug} fantasyPointsBySlug={fantasyPointsBySlug} marginTop={0} />

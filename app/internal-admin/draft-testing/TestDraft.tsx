@@ -12,8 +12,6 @@ export type WrestlerDraftRow = {
   brand: string | null;
   dob: string | null;
   image_url: string | null;
-  rating_2k26: number | null;
-  rating_2k25: number | null;
   /** Status from API (e.g. Injured, INJ). Used to show injury badge. */
   status?: string | null;
   /** Current championship(s) held, e.g. "WWE Championship". Shown under name. */
@@ -23,9 +21,6 @@ export type WrestlerDraftRow = {
 export type PointsBySlug = Record<string, { rsPoints: number; plePoints: number; beltPoints: number }>;
 
 const PICK_CLOCK_SECONDS = 5;
-
-/** Overall rank formula: composite = total points + (2K26 rating × 1.5). Higher = better. */
-const RATING_WEIGHT = 1.5;
 
 function calculateAge(dob: string | null | undefined): number | null {
   if (!dob?.trim()) return null;
@@ -201,7 +196,7 @@ type Phase = "setup" | "drafting" | "complete";
 
 type PointsPeriod = "2026" | "2025" | "all";
 
-type DraftTableSortColumn = "rank" | "name" | "gender" | "age" | "2k" | "rs" | "ple" | "belt" | "total" | "brand";
+type DraftTableSortColumn = "rank" | "name" | "gender" | "age" | "rs" | "ple" | "belt" | "total" | "brand";
 type SortDir = "asc" | "desc";
 
 type Props = {
@@ -243,16 +238,14 @@ export function TestDraft({ wrestlers: wrestlersProp, pointsByPeriod }: Props) {
 
   const pointsForPeriod = pointsByPeriod[pointsPeriod];
 
-  /** Available wrestlers with stats; default order by composite rank. */
+  /** Available wrestlers with stats; default order by total fantasy points. */
   const availableWithStats = useMemo(() => {
     const withStats = available.map((w) => {
       const pts = pointsForPeriod[w.id] ?? { rsPoints: 0, plePoints: 0, beltPoints: 0 };
       const total = pts.rsPoints + pts.plePoints + pts.beltPoints;
-      const rating = w.rating_2k26 ?? 0;
-      const composite = total + rating * RATING_WEIGHT;
-      return { wrestler: w, rs: pts.rsPoints, ple: pts.plePoints, belt: pts.beltPoints, total, composite };
+      return { wrestler: w, rs: pts.rsPoints, ple: pts.plePoints, belt: pts.beltPoints, total };
     });
-    withStats.sort((a, b) => b.composite - a.composite || (b.wrestler.rating_2k26 ?? 0) - (a.wrestler.rating_2k26 ?? 0) || (a.wrestler.name ?? a.wrestler.id ?? "").localeCompare(b.wrestler.name ?? b.wrestler.id ?? ""));
+    withStats.sort((a, b) => b.total - a.total || (a.wrestler.name ?? a.wrestler.id ?? "").localeCompare(b.wrestler.name ?? b.wrestler.id ?? ""));
     return withStats.map((row, i) => ({ ...row, rank: i + 1 }));
   }, [available, pointsForPeriod]);
 
@@ -414,12 +407,6 @@ export function TestDraft({ wrestlers: wrestlersProp, pointsByPeriod }: Props) {
           const ageA = calculateAge(wA.dob) ?? -1;
           const ageB = calculateAge(wB.dob) ?? -1;
           out = ageA - ageB;
-          break;
-        }
-        case "2k": {
-          const rA = wA.rating_2k26 ?? wA.rating_2k25 ?? -1;
-          const rB = wB.rating_2k26 ?? wB.rating_2k25 ?? -1;
-          out = rA - rB;
           break;
         }
         case "rs":
@@ -751,7 +738,7 @@ export function TestDraft({ wrestlers: wrestlersProp, pointsByPeriod }: Props) {
                   <option value="2025">2025</option>
                   <option value="all">All-time</option>
                 </select>
-                <span style={{ fontSize: 11, color: "var(--color-text-muted)" }}>Rank = Total + (2K26 × 1.5)</span>
+                <span style={{ fontSize: 11, color: "var(--color-text-muted)" }}>Ranked by total fantasy points</span>
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginBottom: 10 }}>
                 <span style={{ fontSize: 14, color: "var(--color-text)" }}>Include:</span>
@@ -907,7 +894,6 @@ export function TestDraft({ wrestlers: wrestlersProp, pointsByPeriod }: Props) {
                           { key: "name" as const, label: "Name", align: "left" as const },
                           { key: "gender" as const, label: "Gender", align: "center" as const },
                           { key: "age" as const, label: "Age", align: "center" as const },
-                          { key: "2k" as const, label: "2K Rating", align: "center" as const, title: "2K26 if available, else 2K25" },
                           { key: "rs" as const, label: "R/S", align: "right" as const, title: "Raw/SmackDown" },
                           { key: "ple" as const, label: "PLE", align: "right" as const },
                           { key: "belt" as const, label: "Belt", align: "right" as const },
@@ -944,7 +930,6 @@ export function TestDraft({ wrestlers: wrestlersProp, pointsByPeriod }: Props) {
                     </thead>
                     <tbody>
                       {rankedAvailable.map(({ wrestler: w, rank, rs, ple, belt, total }) => {
-                        const display2k = w.rating_2k26 ?? w.rating_2k25 ?? null;
                         const roster = rosterCategory(w.brand);
                         const brandStyle = BRAND_STYLES[roster] ?? BRAND_STYLES.Unassigned;
                         return (
@@ -1029,7 +1014,6 @@ export function TestDraft({ wrestlers: wrestlersProp, pointsByPeriod }: Props) {
                             </td>
                             <td style={{ padding: "6px", textAlign: "center" }}>{normalizeGender(w.gender)}</td>
                             <td style={{ padding: "6px", textAlign: "center", fontVariantNumeric: "tabular-nums" }}>{calculateAge(w.dob) ?? "—"}</td>
-                            <td style={{ padding: "6px", textAlign: "center", fontVariantNumeric: "tabular-nums", color: "#c00", fontWeight: 700 }}>{display2k != null ? display2k : "—"}</td>
                             <td style={{ padding: "6px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{rs}</td>
                             <td style={{ padding: "6px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{ple}</td>
                             <td style={{ padding: "6px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{belt}</td>

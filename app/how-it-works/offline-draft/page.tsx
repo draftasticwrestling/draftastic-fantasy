@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 export const metadata = {
   title: "Offline Draft Guide — Draftastic Fantasy",
@@ -9,9 +9,7 @@ export default function OfflineDraftGuidePage() {
   return (
     <main className="app-page" style={{ maxWidth: 820, margin: "0 auto", paddingTop: 10 }}>
       <p style={{ marginBottom: 14 }}>
-        <Link href="/how-it-works" className="app-link" style={{ fontWeight: 600 }}>
-          ← How it Works
-        </Link>
+        <HistoryBackLink fallbackHref={"/how-it-works"} className="app-link">← Back</HistoryBackLink>
       </p>
       <h1 style={{ fontSize: "1.6rem", marginBottom: 10 }}>Offline Draft Guide</h1>
       <p style={{ color: "var(--color-text-muted)", marginBottom: 22 }}>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, useCallback, useLayoutEffect, useRef } from "react";
 import { EventLogoOrText } from "./EventLogoOrText";
 
-const gold = "#C6A04F";
+const accent = "var(--color-blue)";
 
 export type EventPageHeaderProps = {
   eventName: string;
@@ -71,7 +71,7 @@ export function EventPageHeader({
   const pillBase = {
     padding: "8px 16px",
     borderRadius: 999,
-    border: "2px solid #C6A04F",
+    border: "2px solid var(--color-blue)",
     fontSize: 13,
     fontWeight: 600,
     cursor: "pointer" as const,
@@ -79,12 +79,6 @@ export function EventPageHeader({
 
   return (
     <div className="event-page-header">
-      <nav className="event-page-header__crumbs" aria-label="Event results navigation">
-        <Link href="/event-results" className="event-page-header__crumbLink">
-          ← Event Results
-        </Link>
-      </nav>
-
       <div className="event-page-header__brandCol">
         <EventLogoOrText
           name={eventName}
@@ -172,8 +166,8 @@ export function EventPageHeader({
                   onClick={() => setPreviewRecapView("preview")}
                   style={{
                     ...pillBase,
-                    background: previewRecapView === "preview" ? gold : "transparent",
-                    color: previewRecapView === "preview" ? "#232323" : gold,
+                    background: previewRecapView === "preview" ? accent : "transparent",
+                    color: previewRecapView === "preview" ? "#fff" : accent,
                   }}
                 >
                   Event Preview
@@ -183,8 +177,8 @@ export function EventPageHeader({
                   onClick={() => setPreviewRecapView("recap")}
                   style={{
                     ...pillBase,
-                    background: previewRecapView === "recap" ? gold : "transparent",
-                    color: previewRecapView === "recap" ? "#232323" : gold,
+                    background: previewRecapView === "recap" ? accent : "transparent",
+                    color: previewRecapView === "recap" ? "#fff" : accent,
                   }}
                 >
                   Event Recap
@@ -195,26 +189,26 @@ export function EventPageHeader({
               <div
                 style={{
                   padding: 16,
-                  background: "#232323",
+                  background: "var(--color-bg-elevated)",
                   borderRadius: 8,
-                  border: "1px solid rgba(198, 160, 79, 0.27)",
+                  border: "1px solid var(--color-border)",
                 }}
               >
-                <div style={{ color: gold, fontWeight: 700, marginBottom: 8 }}>Event Preview</div>
-                <div style={{ color: "#fff", fontSize: 14, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{preview}</div>
+                <div style={{ color: accent, fontWeight: 700, marginBottom: 8 }}>Event Preview</div>
+                <div style={{ color: "var(--color-text)", fontSize: 14, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{preview}</div>
               </div>
             )}
             {(previewRecapView === "recap" || !hasPreview) && hasRecap && (
               <div
                 style={{
                   padding: 16,
-                  background: "#1c1c1c",
+                  background: "#fff",
                   borderRadius: 8,
-                  border: "1px solid rgba(198, 160, 79, 0.4)",
+                  border: "1px solid var(--color-border)",
                 }}
               >
-                <div style={{ color: gold, fontWeight: 700, marginBottom: 8 }}>Event Recap</div>
-                <div style={{ color: "#fff", fontSize: 14, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{recap}</div>
+                <div style={{ color: accent, fontWeight: 700, marginBottom: 8 }}>Event Recap</div>
+                <div style={{ color: "var(--color-text)", fontSize: 14, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{recap}</div>
               </div>
             )}
           </div>

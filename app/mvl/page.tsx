@@ -66,12 +66,6 @@ export default function MVLPage() {
         lineHeight: 1.6,
       }}
     >
-      <p style={{ marginBottom: 24 }}>
-        <Link href="/" style={{ color: "#1a73e8", textDecoration: "none" }}>
-          ← Home
-        </Link>
-      </p>
-
       <h1 style={{ marginBottom: 8, fontSize: "1.75rem" }}>
         MVL Example: The Road to SummerSlam
       </h1>

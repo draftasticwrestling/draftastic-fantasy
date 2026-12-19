@@ -3,7 +3,7 @@
 import { useState, type CSSProperties } from "react";
 import { getEventLogoPath } from "@/lib/boxscore/eventShowHeader";
 
-const gold = "#C6A04F";
+const fallbackColor = "var(--color-blue)";
 
 type Props = {
   name: string;
@@ -33,7 +33,7 @@ export function EventLogoOrText({ name, eventId, alt, className, style, textStyl
   }
 
   return (
-    <strong className={className} style={{ color: gold, ...textStyle }}>
+    <strong className={className} style={{ color: fallbackColor, ...textStyle }}>
       {name}
     </strong>
   );

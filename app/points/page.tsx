@@ -58,8 +58,6 @@ export default function PointsPage() {
   return (
     <main style={{ fontFamily: "system-ui, sans-serif", padding: 24, maxWidth: 960, margin: "0 auto", fontSize: 18, lineHeight: 1.6 }}>
       <p style={{ marginBottom: 24 }}>
-        <Link href="/">← Home</Link>
-        {" · "}
         <Link href="/how-it-works">How it Works</Link>
       </p>
 

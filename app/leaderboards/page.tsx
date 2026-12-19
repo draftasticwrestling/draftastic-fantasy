@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import SiteLeaderboardsClient from "@/app/components/SiteLeaderboardsClient";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { getSiteLeaderboards, normalizeSiteLeaderboardWeekStart } from "@/lib/siteLeaderboards";
@@ -38,11 +37,6 @@ export default async function LeaderboardsPage({
   if (!admin) {
     return (
       <main className="app-page site-leaderboards-page">
-        <p className="site-leaderboards-crumb">
-          <Link href="/" className="app-link">
-            ← Home
-          </Link>
-        </p>
         <header className="site-leaderboards-hero">
           <p className="site-leaderboards-hero-eyebrow">Draftastic Fantasy</p>
           <h1 className="site-leaderboards-hero-title">Leaderboards</h1>
@@ -58,11 +52,6 @@ export default async function LeaderboardsPage({
 
   return (
     <main className="app-page site-leaderboards-page">
-      <p className="site-leaderboards-crumb">
-        <Link href="/" className="app-link">
-          ← Home
-        </Link>
-      </p>
       <header className="site-leaderboards-hero">
         <p className="site-leaderboards-hero-eyebrow">Draftastic Fantasy</p>
         <h1 className="site-leaderboards-hero-title">Leaderboards</h1>

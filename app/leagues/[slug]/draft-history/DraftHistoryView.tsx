@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { factionDisplayName } from "@/lib/factionName";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 export type DraftPickRow = {
   overall_pick: number;
@@ -53,9 +54,7 @@ export function DraftHistoryView({
   return (
     <div style={{ maxWidth: 800 }}>
       <p style={{ marginBottom: 24 }}>
-        <Link href={`/leagues/${leagueSlug}`} className="app-link">
-          ← {leagueName}
-        </Link>
+        <HistoryBackLink fallbackHref={`/leagues/${leagueSlug}`} className="app-link">← Back</HistoryBackLink>
       </p>
       <h1 style={{ fontSize: "1.5rem", marginBottom: 8 }}>Draft History</h1>
       <p style={{ color: "var(--color-text-muted)", marginBottom: 24, fontSize: 14 }}>

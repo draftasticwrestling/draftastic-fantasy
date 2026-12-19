@@ -227,7 +227,6 @@ export function SalaryCapFreeAgentPicker({
                 </thead>
                 <tbody>
                   {sortedAvailable.map((w) => {
-                    const rating = w.rating2k26 ?? w.rating2k25 ?? null;
                     const disabled = addDisabledReason(w);
                     const canTryWithDrop = needsDropFor(w) && w.salaryCapCost <= weeklyAddRemaining;
                     const blocked = Boolean(disabled && !canTryWithDrop);
@@ -242,7 +241,7 @@ export function SalaryCapFreeAgentPicker({
                           championBeltImageUrl={w.championBeltImageUrl}
                         />
                         <td className="salary-cap-pool__num salary-cap-pool__cost">${w.salaryCapCost}</td>
-                        <SalaryCapPoolStatsCells stats={w.stats2026} rating2k={rating} />
+                        <SalaryCapPoolStatsCells stats={w.stats2026} />
                         <td>
                           <button
                             type="button"

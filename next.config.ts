@@ -56,6 +56,7 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       { source: "/score", destination: "/event-results", permanent: true },
+      { source: "/statistics/free-agents", destination: "/statistics", permanent: true },
       { source: "/results/:eventId", destination: "/event-results/:eventId", permanent: true },
       { source: "/admin/articles", destination: "/internal-admin/articles", permanent: false },
       { source: "/admin/articles/:path*", destination: "/internal-admin/articles/:path*", permanent: false },

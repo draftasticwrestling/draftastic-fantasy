@@ -60,13 +60,6 @@ import type { SalaryCapRosterActionsConfig } from "@/lib/salaryCapRosterActionsT
 import { aggregateListPointWindows, periodStatsFromWindows } from "@/lib/wrestlerListPointWindows";
 import { getActiveLeagueRosteredShare, type ActiveLeagueRosteredShare } from "@/lib/activeLeagueRosteredShare";
 
-function read2kRating(row: Record<string, unknown>, key: string): number | null {
-  const v = row[key];
-  if (v == null || v === "") return null;
-  const n = Number(v);
-  return Number.isNaN(n) ? null : n;
-}
-
 type ChampionshipReign = {
   champion_slug?: string | null;
   champion_id?: string | null;
@@ -143,7 +136,7 @@ export default async function WrestlersFreeAgentsPage({
       const r = await supabase
         .from("wrestlers")
         .select(
-          'id, name, gender, brand, image_url, dob, "Status", "2K26 rating", "2K25 rating", salary_cap_cost'
+          'id, name, gender, brand, image_url, dob, "Status", salary_cap_cost'
         )
         .order("name", { ascending: true });
       return r;
@@ -303,8 +296,6 @@ export default async function WrestlersFreeAgentsPage({
       brand: w.brand ?? null,
       image_url: (w as { image_url?: string }).image_url ?? null,
       dob: (w as { dob?: string }).dob ?? null,
-      rating_2k26: read2kRating(w as Record<string, unknown>, "2K26 rating"),
-      rating_2k25: read2kRating(w as Record<string, unknown>, "2K25 rating"),
       rsPoints: points.rsPoints,
       plePoints: points.plePoints,
       beltPoints,

@@ -1669,7 +1669,6 @@ type WrestlerWithStats = {
   id: string;
   gender: string | null;
   brand: string | null;
-  rating2k: number;
   rsPoints: number;
   plePoints: number;
   beltPoints: number;
@@ -1819,11 +1818,11 @@ export async function getTopAvailableWrestlerForUser(
     }
   }
 
-  type WrestlerRow = DraftPoolRow & { id: string; gender?: string | null; "2K26 rating"?: number | null; "2K25 rating"?: number | null };
+  type WrestlerRow = DraftPoolRow & { id: string; gender?: string | null };
   let wrestlers: WrestlerRow[] | null = null;
   const wrestlersRes = await supabase
     .from("wrestlers")
-    .select('id, gender, brand, "Status", "Classification", "2K26 rating", "2K25 rating"')
+    .select('id, gender, brand, "Status", "Classification"')
     .order("id");
   let rawWrestlers = wrestlersRes.data as (Record<string, unknown> & { id: string })[] | null;
   if (wrestlersRes.error && (!rawWrestlers || !rawWrestlers.length)) {
@@ -1891,18 +1890,14 @@ export async function getTopAvailableWrestlerForUser(
     const pts = pointsByPeriod[strategyOpts.focus] ?? pts2026;
     const available: WrestlerWithStats[] = [];
     for (const w of wrestlers ?? []) {
-      const row = w as { id: string; gender?: string | null; brand?: string | null; "2K26 rating"?: number | null; "2K25 rating"?: number | null };
+      const row = w as { id: string; gender?: string | null; brand?: string | null };
       if (draftedIds.has(row.id)) continue;
       const p = pts[row.id] ?? { rsPoints: 0, plePoints: 0, beltPoints: 0 };
       const total = p.rsPoints + p.plePoints + p.beltPoints;
-      const r26 = row["2K26 rating"];
-      const r25 = row["2K25 rating"];
-      const rating2k = (r26 != null ? Number(r26) : r25 != null ? Number(r25) : 0) || 0;
       available.push({
         id: row.id,
         gender: row.gender ?? null,
         brand: row.brand ?? null,
-        rating2k,
         rsPoints: p.rsPoints,
         plePoints: p.plePoints,
         beltPoints: p.beltPoints,
@@ -2003,18 +1998,14 @@ export async function getTopAvailableWrestlerForUser(
   );
   const available: WrestlerWithStats[] = [];
   for (const w of wrestlers ?? []) {
-    const row = w as { id: string; gender?: string | null; brand?: string | null; "2K26 rating"?: number | null; "2K25 rating"?: number | null };
+    const row = w as { id: string; gender?: string | null; brand?: string | null };
     if (draftedIds.has(row.id)) continue;
     const p = pointsBySlug[row.id] ?? { rsPoints: 0, plePoints: 0, beltPoints: 0 };
     const total = p.rsPoints + p.plePoints + p.beltPoints;
-    const r26 = row["2K26 rating"];
-    const r25 = row["2K25 rating"];
-    const rating2k = (r26 != null ? Number(r26) : r25 != null ? Number(r25) : 0) || 0;
     available.push({
       id: row.id,
       gender: row.gender ?? null,
       brand: row.brand ?? null,
-      rating2k,
       rsPoints: p.rsPoints,
       plePoints: p.plePoints,
       beltPoints: p.beltPoints,
@@ -2055,22 +2046,22 @@ export async function getTopAvailableWrestlerForUser(
   }
   if (strategy === "prioritize_high_female") {
     if (requiredGender === "M") {
-      legacyPool.sort((a, b) => b.rating2k - a.rating2k || b.totalPoints - a.totalPoints);
+      legacyPool.sort((a, b) => b.totalPoints - a.totalPoints);
       return legacyPool[0]?.id ?? null;
     }
     const female = legacyPool.filter((w) => normalizeGender(w.gender) === "F");
     const pool = female.length > 0 ? female : legacyPool;
-    pool.sort((a, b) => b.rating2k - a.rating2k || b.totalPoints - a.totalPoints);
+    pool.sort((a, b) => b.totalPoints - a.totalPoints);
     return pool[0]?.id ?? null;
   }
   if (strategy === "prioritize_high_male") {
     if (requiredGender === "F") {
-      legacyPool.sort((a, b) => b.rating2k - a.rating2k || b.totalPoints - a.totalPoints);
+      legacyPool.sort((a, b) => b.totalPoints - a.totalPoints);
       return legacyPool[0]?.id ?? null;
     }
     const male = legacyPool.filter((w) => normalizeGender(w.gender) === "M");
     const pool = male.length > 0 ? male : legacyPool;
-    pool.sort((a, b) => b.rating2k - a.rating2k || b.totalPoints - a.totalPoints);
+    pool.sort((a, b) => b.totalPoints - a.totalPoints);
     return pool[0]?.id ?? null;
   }
 

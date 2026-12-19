@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLeagueBySlug } from "@/lib/leagues";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 export async function generateMetadata({
   params,
@@ -28,9 +29,7 @@ export default async function NotifyLeaguePage({
   return (
     <main className="app-page">
       <p style={{ marginBottom: 24 }}>
-        <Link href={`/leagues/${slug}`} className="app-link">
-          ← {league.name}
-        </Link>
+        <HistoryBackLink fallbackHref={`/leagues/${slug}`} className="app-link">← Back</HistoryBackLink>
       </p>
       <h1 style={{ fontSize: "1.5rem", marginBottom: 8, color: "var(--color-text)" }}>
         Notify League

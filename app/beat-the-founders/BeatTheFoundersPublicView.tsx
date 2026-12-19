@@ -33,11 +33,6 @@ export function BeatTheFoundersPublicView({
 
   return (
     <main className="app-page btf-public">
-      <p className="btf-public-back">
-        <Link href="/" className="app-link">
-          ← Home
-        </Link>
-      </p>
       <header className="btf-public-hero">
         <p className="btf-public-kicker">Public league</p>
         <h1>{board.leagueName}</h1>

@@ -26,6 +26,7 @@ const STATIC_PATHS: Array<{
   { path: "/beat-the-founders/rules", changeFrequency: "monthly", priority: 0.4 },
   { path: "/contact-us", changeFrequency: "yearly", priority: 0.4 },
   { path: "/wrestlers", changeFrequency: "daily", priority: 0.85 },
+  { path: "/statistics", changeFrequency: "daily", priority: 0.88 },
   { path: "/wrestlers/watch", changeFrequency: "weekly", priority: 0.5 },
   { path: "/wrestlers/waiver", changeFrequency: "weekly", priority: 0.5 },
   { path: "/wrestlers/added-dropped", changeFrequency: "weekly", priority: 0.5 },

@@ -25,9 +25,6 @@ export default async function NewsPage() {
 
   return (
     <main className="app-page news-list-page">
-      <p style={{ marginBottom: 16 }}>
-        <Link href="/" className="app-link">← Home</Link>
-      </p>
       <h1 style={{ fontSize: "1.75rem", marginBottom: 8 }}>News</h1>
       <p style={{ color: "var(--color-text-muted)", lineHeight: 1.6, marginBottom: 28 }}>
         Fantasy-focused takes on pro wrestling — results, strategy, and the road to the big shows.

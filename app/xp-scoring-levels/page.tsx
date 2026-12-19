@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { XP_LEVELS } from "@/lib/xp/xpLevels";
 import { XP_AMOUNTS } from "@/lib/xp/xpReasons";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 const XP_GRANT_ROWS: Array<{ key: keyof typeof XP_AMOUNTS; label: string; notes?: string }> = [
   {
@@ -40,7 +41,7 @@ export default function XpScoringLevelsPage() {
   return (
     <main className="app-page" style={{ maxWidth: 980, fontSize: 16, lineHeight: 1.55 }}>
       <p style={{ marginBottom: 24 }}>
-        <Link href="/faq">← Back to FAQ</Link>
+        <HistoryBackLink fallbackHref={"/faq"}>← Back</HistoryBackLink>
       </p>
 
       <h1 style={{ marginBottom: 8 }}>XP Scoring &amp; Level Descriptions</h1>

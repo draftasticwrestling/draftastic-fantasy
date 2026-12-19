@@ -77,7 +77,6 @@ type WrestlerOption = {
   name: string | null;
   gender?: string | null;
   brand?: string | null;
-  rating2k?: number | null;
   dob?: string | null;
 };
 
@@ -104,9 +103,8 @@ function ageFromDob(dob: string | null | undefined): number | null {
 
 function wrestlerDetailLine(w: WrestlerOption): string {
   const brand = canonicalBrand(w.brand) ?? "—";
-  const rating = typeof w.rating2k === "number" && Number.isFinite(w.rating2k) ? String(Math.round(w.rating2k)) : "—";
   const age = ageFromDob(w.dob);
-  return `Roster: ${brand} · 2K: ${rating} · Age: ${age != null ? age : "—"}`;
+  return `Roster: ${brand} · Age: ${age != null ? age : "—"}`;
 }
 
 type Props = {

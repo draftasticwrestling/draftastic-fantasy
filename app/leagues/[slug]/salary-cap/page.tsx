@@ -11,6 +11,7 @@ import { buildSalaryCapWrestlerPool } from "@/lib/salaryCapWrestlerPool";
 import { getLeagueFrozenSalaryCostsForRoster, resolveSalaryCapCostForRosterWrestler } from "@/lib/salaryCapRosterCosts";
 import { leagueOnboardingPath, resolveMemberOnboardingState } from "@/lib/leagueOnboarding";
 import { SalaryCapRosterBuilder } from "./SalaryCapRosterBuilder";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -124,9 +125,7 @@ export default async function LeagueSalaryCapPage({ params }: Props) {
   return (
     <main className="app-page salary-cap-page" style={{ maxWidth: 1100 }}>
       <p style={{ marginBottom: 16 }}>
-        <Link href={`/leagues/${slug}?skip_salary_cap=1`} className="app-link">
-          ← {league.name}
-        </Link>
+        <HistoryBackLink fallbackHref={`/leagues/${slug}?skip_salary_cap=1`} className="app-link">← Back</HistoryBackLink>
       </p>
       <h1 style={{ marginTop: 0, marginBottom: 8 }}>Build your salary cap roster</h1>
       {isOnboarding ? (

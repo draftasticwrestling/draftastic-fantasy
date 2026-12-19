@@ -55,11 +55,6 @@ export async function ShowResultsHubPage({ show }: { show: WeeklyShow }) {
     <main className={styles.pageRoot}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
       <div className={styles.inner}>
-        <div className={styles.backRow}>
-          <Link href="/event-results" className={styles.backLink}>
-            ← Event Results
-          </Link>
-        </div>
         <header className={styles.hero}>
           <h1 className={styles.heroH1}>{model.headline}</h1>
           <p className={styles.heroBody}>{model.description}</p>

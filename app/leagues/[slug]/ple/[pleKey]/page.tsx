@@ -29,6 +29,7 @@ import { pleInvolvedWrestlerNamesByUserId } from "@/lib/pleAnticipatedRoster";
 import styles from "../wrestlemania/PleWrestlemania.module.css";
 import { PlePicker } from "../PlePicker";
 import { PleFactionColumnHeader } from "../PleFactionColumnHeader";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 type Props = { params: Promise<{ slug: string; pleKey: string }> };
 
@@ -228,9 +229,7 @@ export default async function PleRtsSlotPage({ params }: Props) {
 
   return (
     <main className={styles.plePage}>
-      <Link href={`/leagues/${slug}`} className={styles.backLink}>
-        ← League
-      </Link>
+      <HistoryBackLink fallbackHref={`/leagues/${slug}`} className={styles.backLink}>← Back</HistoryBackLink>
       <PlePicker valueHref={currentHref} options={pleOptions} label="PLE" />
 
       <section className={styles.pleHero} aria-label="Event header">

@@ -24,13 +24,6 @@ import { filterOutRetiredChampionshipTitles } from "@/lib/retiredChampionships.j
 
 const LEAGUE_START_DATE = "2025-05-02";
 
-function read2kRating(row: Record<string, unknown>, key: string): number | null {
-  const v = row[key];
-  if (v == null || v === "") return null;
-  const n = Number(v);
-  return Number.isNaN(n) ? null : n;
-}
-
 type ChampionshipReign = {
   champion_slug?: string | null;
   champion_id?: string | null;
@@ -60,7 +53,7 @@ export default async function LeagueFreeAgentsPage() {
       // Column is "Status" (capital S) in DB; avoid .or("status...")
       const r = await supabase
         .from("wrestlers")
-        .select('id, name, gender, brand, image_url, dob, "2K26 rating", "2K25 rating"')
+        .select("id, name, gender, brand, image_url, dob")
         .order("name", { ascending: true });
       return r;
     })(),
@@ -139,8 +132,6 @@ export default async function LeagueFreeAgentsPage() {
       brand: w.brand ?? null,
       image_url: w.image_url ?? null,
       dob: w.dob ?? null,
-      rating_2k26: read2kRating(w as Record<string, unknown>, "2K26 rating"),
-      rating_2k25: read2kRating(w as Record<string, unknown>, "2K25 rating"),
       rsPoints: points.rsPoints,
       plePoints: points.plePoints,
       beltPoints,

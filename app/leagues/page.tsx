@@ -28,11 +28,6 @@ export default async function LeaguesPage() {
         lineHeight: 1.5,
       }}
     >
-      <p style={{ marginBottom: 24 }}>
-        <Link href="/" style={{ color: "#1a73e8", textDecoration: "none" }}>
-          ← Home
-        </Link>
-      </p>
       <h1 style={{ marginBottom: 8, fontSize: "1.5rem" }}>Leagues</h1>
       <p style={{ color: "#555", marginBottom: 24 }}>
         Create private leagues for friends, or join a public league from Play Now. New managers join private leagues with

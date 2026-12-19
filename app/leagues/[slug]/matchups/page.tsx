@@ -47,6 +47,7 @@ import { MatchupMobileH2hMasthead, type MatchupMobileRosterRow } from "./Matchup
 import { MatchupMobileH2hCollapsible } from "./MatchupMobileH2hCollapsible";
 import { MatchupWeekSelector } from "./MatchupWeekSelector";
 import { PlayoffBracketView } from "./PlayoffBracketView";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -476,9 +477,7 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
         style={{ maxWidth: 1100, fontSize: 16, lineHeight: 1.5 }}
       >
         <p style={{ marginBottom: 24 }}>
-          <Link href={`/leagues/${slug}`} className="app-link">
-            ← {league.name}
-          </Link>
+          <HistoryBackLink fallbackHref={`/leagues/${slug}`} className="app-link">← Back</HistoryBackLink>
         </p>
 
         <nav
@@ -664,9 +663,7 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
   return (
     <main className="app-page matchups-page" style={{ maxWidth: 720, fontSize: 16, lineHeight: 1.5 }}>
       <p style={{ marginBottom: 24 }}>
-        <Link href={`/leagues/${slug}`} className="app-link">
-          ← {league.name}
-        </Link>
+        <HistoryBackLink fallbackHref={`/leagues/${slug}`} className="app-link">← Back</HistoryBackLink>
       </p>
 
       {arePlayoffsUnlocked ? (

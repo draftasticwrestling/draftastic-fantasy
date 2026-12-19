@@ -17,6 +17,7 @@ import { getIsSiteAdmin } from "@/lib/auth/siteAdmin";
 import { isLeagueTypeChangeAllowed } from "@/lib/leagueSettingsRules";
 import { leagueUsesSalaryCap } from "@/lib/leagueStructure";
 import { isPublicSalaryCapLeague } from "@/lib/publicLeagueSchedule";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 const OFFLINE_DRAFT_SHEET_EXPORT_URL =
   "https://docs.google.com/spreadsheets/d/19v4VhgG0kYhHr1HGbAPb29flqIPxeNgY/export?format=xlsx";
@@ -74,9 +75,7 @@ export default async function LeagueSettingsPage({
   return (
     <main className="app-page" style={{ maxWidth: 720, margin: "0 auto", paddingTop: 10 }}>
       <p style={{ marginBottom: 14 }}>
-        <Link href={`/leagues/${slug}`} className="app-link" style={{ fontWeight: 600 }}>
-          ← League
-        </Link>
+        <HistoryBackLink fallbackHref={`/leagues/${slug}`} className="app-link">← Back</HistoryBackLink>
       </p>
       <h1 style={{ fontSize: "1.5rem", marginBottom: 8 }}>League Settings</h1>
       <p style={{ color: "var(--color-text-muted)", marginBottom: 32 }}>

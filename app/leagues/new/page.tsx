@@ -4,6 +4,7 @@ import { getServerAuth } from "@/lib/supabase/serverAuth";
 import { getIsSiteAdmin } from "@/lib/auth/siteAdmin";
 import { roadToWrestleManiaCreateStatus } from "@/lib/leagueSeasons";
 import { CreateLeagueForm } from "../CreateLeagueForm";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 export const metadata = {
   title: "Create a League — Draftastic Fantasy",
@@ -22,9 +23,7 @@ export default async function NewLeaguePage() {
   return (
     <main className="create-league-page">
       <div className="create-league-card">
-        <Link href="/leagues" className="create-league-back">
-          ← My leagues
-        </Link>
+        <HistoryBackLink fallbackHref={"/leagues"} className="create-league-back">← Back</HistoryBackLink>
         <h1>Create a League</h1>
         <p style={{ margin: "0 0 24px", color: "var(--color-text-muted)", lineHeight: 1.5 }}>
           {createStatus !== "open" && !isSiteAdmin ? (

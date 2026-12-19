@@ -13,6 +13,7 @@ import { formatRecipientRosterCutsLine, getTradeProposalStatusDisplay } from "@/
 import { TradeGmActions } from "./TradeGmActions";
 import { TradeVoteControls } from "./TradeVoteControls";
 import { factionDisplayName } from "@/lib/factionName";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 export const dynamic = "force-dynamic";
 
@@ -121,9 +122,7 @@ export default async function ProposalsPage({ params }: Props) {
   return (
     <main style={{ fontFamily: "system-ui, sans-serif", padding: 24, maxWidth: 640, margin: "0 auto" }}>
       <p style={{ marginBottom: 24 }}>
-        <Link href={`/leagues/${slug}`} style={{ color: "#1a73e8", textDecoration: "none" }}>
-          ← {league.name}
-        </Link>
+        <HistoryBackLink fallbackHref={`/leagues/${slug}`}>← Back</HistoryBackLink>
       </p>
       <h1 style={{ marginBottom: 8, fontSize: "1.5rem" }}>Recent Activity</h1>
       <p style={{ color: "#555", marginBottom: 24 }}>

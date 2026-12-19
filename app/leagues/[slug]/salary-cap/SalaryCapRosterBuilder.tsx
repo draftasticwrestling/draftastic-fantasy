@@ -20,8 +20,6 @@ export type SalaryCapWrestlerOption = {
   imageUrl?: string | null;
   gender?: string | null;
   status?: string | null;
-  rating2k26?: number | null;
-  rating2k25?: number | null;
   stats2026?: SalaryCap2026Stats | null;
   currentChampionship?: string | null;
   championBeltImageUrl?: string | null;
@@ -44,13 +42,8 @@ function isInjured(status: string | null | undefined): boolean {
   return /injur/i.test(status.trim());
 }
 
-export type SalaryCapPoolSortKey = "name" | "cost" | "rating2k" | "total2026" | "rs" | "ple" | "belt";
+export type SalaryCapPoolSortKey = "name" | "cost" | "total2026" | "rs" | "ple" | "belt";
 type SortKey = SalaryCapPoolSortKey;
-
-function ratingForSort(w: { rating2k26?: number | null; rating2k25?: number | null }): number {
-  const r = w.rating2k26 ?? w.rating2k25;
-  return r != null && !Number.isNaN(r) ? r : -1;
-}
 
 function total2026ForSort(stats?: SalaryCap2026Stats | null): number {
   if (!stats) return -1;
@@ -70,9 +63,6 @@ export function compareSalaryCapPoolRows(
       break;
     case "cost":
       out = a.salaryCapCost - b.salaryCapCost;
-      break;
-    case "rating2k":
-      out = ratingForSort(a) - ratingForSort(b);
       break;
     case "total2026":
       out = total2026ForSort(a.stats2026) - total2026ForSort(b.stats2026);
@@ -110,8 +100,6 @@ function rosterToSortRow(r: SalaryCapRosterEntry, pool: SalaryCapWrestlerOption[
     imageUrl: r.imageUrl ?? w?.imageUrl,
     gender: w?.gender,
     status: r.status ?? w?.status,
-    rating2k26: w?.rating2k26,
-    rating2k25: w?.rating2k25,
     stats2026: r.stats2026 ?? w?.stats2026,
     currentChampionship: r.currentChampionship ?? w?.currentChampionship,
     championBeltImageUrl: r.championBeltImageUrl ?? w?.championBeltImageUrl,
@@ -174,14 +162,6 @@ export function SalaryCapPoolTableHead({
         />
       ) : null}
       <SalaryCapPoolSortableTh
-        label="2K"
-        sortKey="rating2k"
-        activeSort={sortKey}
-        sortDir={sortDir}
-        onSort={onSort}
-        className="salary-cap-pool__num"
-      />
-      <SalaryCapPoolSortableTh
         label="2026"
         sortKey="total2026"
         activeSort={sortKey}
@@ -240,11 +220,10 @@ function formatPts(n: number | null | undefined): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(1);
 }
 
-export function SalaryCapPoolStatsCells({ stats, rating2k }: { stats?: SalaryCap2026Stats | null; rating2k?: number | null }) {
+export function SalaryCapPoolStatsCells({ stats }: { stats?: SalaryCap2026Stats | null }) {
   const total = stats?.totalPoints ?? (stats ? stats.rsPoints + stats.plePoints + stats.beltPoints : null);
   return (
     <>
-      <td className="salary-cap-pool__num">{rating2k != null ? rating2k : "—"}</td>
       <td className="salary-cap-pool__num salary-cap-pool__total">{formatPts(total)}</td>
       <td className="salary-cap-pool__num">{formatPts(stats?.rsPoints)}</td>
       <td className="salary-cap-pool__num">{formatPts(stats?.plePoints)}</td>
@@ -494,7 +473,6 @@ export function SalaryCapRosterBuilder({
                 <tbody>
                   {sortedRoster.map((r) => {
                     const w = pool.find((p) => p.id === r.wrestlerId);
-                    const rating = w?.rating2k26 ?? w?.rating2k25 ?? null;
                     return (
                       <tr key={r.wrestlerId} className={r.currentChampionship ? "salary-cap-pool__row--champ" : undefined}>
                         <SalaryCapPoolNameCell
@@ -506,7 +484,7 @@ export function SalaryCapRosterBuilder({
                           championBeltImageUrl={r.championBeltImageUrl ?? w?.championBeltImageUrl}
                         />
                         <td className="salary-cap-pool__num salary-cap-pool__cost">${r.salaryCapCost}</td>
-                        <SalaryCapPoolStatsCells stats={r.stats2026} rating2k={rating} />
+                        <SalaryCapPoolStatsCells stats={r.stats2026} />
                         <td>
                           {!rosterSetupComplete ? (
                             <button
@@ -548,7 +526,6 @@ export function SalaryCapRosterBuilder({
               </thead>
               <tbody>
                 {sortedAvailable.map((w) => {
-                  const rating = w.rating2k26 ?? w.rating2k25 ?? null;
                   return (
                     <tr key={w.id} className={w.currentChampionship ? "salary-cap-pool__row--champ" : undefined}>
                       <SalaryCapPoolNameCell
@@ -560,7 +537,7 @@ export function SalaryCapRosterBuilder({
                         championBeltImageUrl={w.championBeltImageUrl}
                       />
                       <td className="salary-cap-pool__num salary-cap-pool__cost">${w.salaryCapCost}</td>
-                      <SalaryCapPoolStatsCells stats={w.stats2026} rating2k={rating} />
+                      <SalaryCapPoolStatsCells stats={w.stats2026} />
                       <td>
                         {!rosterSetupComplete ? (
                           <button

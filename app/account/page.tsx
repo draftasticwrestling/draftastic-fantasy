@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerAuth } from "@/lib/supabase/serverAuth";
 import { getProfile } from "@/lib/profiles";
@@ -58,13 +57,6 @@ export default async function AccountPage({
         lineHeight: 1.5,
       }}
     >
-      {!avatarRequired ? (
-        <p style={{ marginBottom: 24 }}>
-          <Link href="/" style={{ color: "#1a73e8", textDecoration: "none" }}>
-            ← Home
-          </Link>
-        </p>
-      ) : null}
       <h1 style={{ marginBottom: 8, fontSize: "1.5rem" }}>Account</h1>
       {suspended === "1" ? (
         <p

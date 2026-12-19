@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { unstable_noStore as noStore } from "next/cache";
 import type { ComponentType } from "react";
@@ -60,7 +59,7 @@ export default async function EventMatchDetailPage({ params }: { params: Promise
   }
 
   const [{ data: wrestlerRows }, { data: eventsForStats }] = await Promise.all([
-    supabase.from("wrestlers").select("id, name, image_url, full_body_image_url, nationality, dob"),
+    supabase.from("wrestlers").select("id, name, gender, image_url, full_body_image_url, nationality, dob"),
     supabase
       .from("events")
       .select("id, name, date, status, matches")
@@ -143,23 +142,8 @@ export default async function EventMatchDetailPage({ params }: { params: Promise
 
   return (
     <MatchPageMobileGate eventHref={eventResultsHref(event)}>
-    <main
-      style={{
-        fontFamily: "system-ui, sans-serif",
-        padding: 24,
-        maxWidth: 1200,
-        margin: "0 auto",
-        background: "#181511",
-        minHeight: "100vh",
-        color: "#e8e8e8",
-      }}
-    >
-      <p style={{ marginBottom: 16 }}>
-        <Link href={eventResultsHref(event)} className="app-link">
-          ← Back to event results
-        </Link>
-      </p>
-      <h1 style={{ marginTop: 0, marginBottom: 16, fontSize: "1.35rem", color: "#fff" }}>
+    <main className="event-results-detail event-match-page">
+      <h1 style={{ marginTop: 0, marginBottom: 16, fontSize: "1.35rem", color: "var(--color-text)" }}>
         {headline}
       </h1>
       {useEnhanced ? (
@@ -173,10 +157,10 @@ export default async function EventMatchDetailPage({ params }: { params: Promise
           />
           <div
             style={{
-              background: "#232323",
+              background: "#fff",
               borderRadius: 12,
-              border: "1px solid #444",
-              boxShadow: "0 0 12px #C6A04F22",
+              border: "1px solid var(--color-border)",
+              boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
               padding: "18px 24px",
               marginBottom: 24,
             }}

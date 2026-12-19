@@ -17,7 +17,7 @@ import {
   shouldUseTagTeamMultiGrid,
 } from './utils/matchPageLayout';
 
-const gold = '#C6A04F';
+const gold = 'var(--match-card-accent, #C6A04F)';
 
 function getCountryForNationality(nationality) {
   if (!nationality) return null;
@@ -55,7 +55,7 @@ function LastFiveBoxes({ outcomes, size = 22 }) {
             fontSize: size * 0.45,
             fontWeight: 700,
             color: '#fff',
-            background: OUTCOME_COLORS[outcome] || '#555',
+            background: OUTCOME_COLORS[outcome] || 'var(--match-card-avatar-border, #555)',
           }}
         >
           {outcome}
@@ -130,9 +130,9 @@ function WrestlerDetailBlock({ slug, wrestlerMap, events, match, event, isWinner
         justifyContent: 'flex-start',
         padding: '8px 10px',
         borderRadius: 10,
-        border: `2px solid ${isWinner ? gold : '#444'}`,
+        border: `2px solid ${isWinner ? gold : 'var(--match-card-border, #444)'}`,
         boxSizing: 'border-box',
-        background: isWinner ? '#2a2618' : '#1e1e1e',
+        background: isWinner ? 'var(--match-card-winner-bg, #2a2618)' : 'var(--match-card-bg-inner, #1e1e1e)',
       }}
     >
       <Link
@@ -155,7 +155,7 @@ function WrestlerDetailBlock({ slug, wrestlerMap, events, match, event, isWinner
             boxSizing: 'border-box',
             margin: '0 auto',
             borderRadius: 8,
-            background: '#111',
+            background: 'var(--match-card-hero-img-bg, #111)',
             overflow: 'hidden',
             display: 'flex',
             alignItems: 'flex-end',
@@ -185,7 +185,7 @@ function WrestlerDetailBlock({ slug, wrestlerMap, events, match, event, isWinner
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                background: 'linear-gradient(180deg, #2a2a2a 0%, #141414 100%)',
+                background: 'linear-gradient(180deg, var(--match-card-hero-img-bg, #2a2a2a) 0%, var(--match-card-hero-img-bg-end, #141414) 100%)',
               }}
             >
               <svg
@@ -196,7 +196,7 @@ function WrestlerDetailBlock({ slug, wrestlerMap, events, match, event, isWinner
                 style={{ opacity: 0.85 }}
               >
                 <path
-                  fill="#8a8a8a"
+                  fill="var(--match-card-muted-2, #8a8a8a)"
                   d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"
                 />
               </svg>
@@ -227,16 +227,16 @@ function WrestlerDetailBlock({ slug, wrestlerMap, events, match, event, isWinner
       >
         <Link
           to={`/wrestlers/${encodeURIComponent(slug)}`}
-          style={{ color: isWinner ? gold : '#fff', fontWeight: 800, fontSize: sz.nameSize, textDecoration: 'none', wordBreak: 'break-word' }}
+          style={{ color: isWinner ? gold : 'var(--match-card-text, #fff)', fontWeight: 800, fontSize: sz.nameSize, textDecoration: 'none', wordBreak: 'break-word' }}
         >
           {w?.name || slug}
         </Link>
         {(w?.height || w?.weight) && (
-          <div style={{ fontSize: 11, color: '#bbb', marginTop: 2 }}>
+          <div style={{ fontSize: 11, color: 'var(--match-card-muted, #bbb)', marginTop: 2 }}>
             {[w.height, w.weight].filter(Boolean).join(' · ')}
           </div>
         )}
-        <div style={{ fontSize: 11, color: '#bbb', marginTop: 4 }}>
+        <div style={{ fontSize: 11, color: 'var(--match-card-muted, #bbb)', marginTop: 4 }}>
           {(country || w?.nationality) && (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, justifyContent: 'center', flexWrap: 'wrap' }}>
               {country?.flagImage && (
@@ -253,7 +253,7 @@ function WrestlerDetailBlock({ slug, wrestlerMap, events, match, event, isWinner
           {age != null && <span style={{ marginLeft: w?.nationality ? 8 : 0 }}>{w?.nationality ? ' · ' : ''}Age {age}</span>}
         </div>
         {ytd && ytd.mw > 0 && (
-          <div style={{ fontSize: 11, color: '#9a9a9a', marginTop: 8, lineHeight: 1.4 }}>
+          <div style={{ fontSize: 11, color: 'var(--match-card-muted, #9a9a9a)', marginTop: 8, lineHeight: 1.4 }}>
             <span style={{ color: gold }}>{getYearFromEventDate(event.date)} record</span>
             <br />
             {ytd.mw} MW · {ytd.winTotal}-{ytd.lossTotal}-{ytd.nc} (W-L-NC) · {ytd.winPct}% wins
@@ -261,7 +261,7 @@ function WrestlerDetailBlock({ slug, wrestlerMap, events, match, event, isWinner
         )}
         {lastFive.length > 0 && (
           <div style={{ marginTop: 8 }}>
-            <div style={{ fontSize: 10, color: '#888', marginBottom: 2 }}>Last {lastFive.length} (before this event)</div>
+            <div style={{ fontSize: 10, color: 'var(--match-card-muted-2, #888)', marginBottom: 2 }}>Last {lastFive.length} (before this event)</div>
             <LastFiveBoxes outcomes={lastFive} size={22} />
           </div>
         )}
@@ -372,10 +372,10 @@ export default function MatchPageHero({ match, event, wrestlerMap, events, match
   return (
     <div
       style={{
-        background: '#232323',
+        background: 'var(--match-card-bg, #232323)',
         borderRadius: 12,
-        border: match.cardType === 'Main Event' ? `2px solid ${gold}` : '1px solid #444',
-        boxShadow: '0 0 12px #C6A04F22',
+        border: match.cardType === 'Main Event' ? `2px solid ${gold}` : '1px solid var(--match-card-border, #444)',
+        boxShadow: '0 0 12px var(--match-card-accent-glow, #C6A04F22)',
         padding: '20px 16px 24px',
         marginBottom: 20,
       }}
@@ -388,7 +388,7 @@ export default function MatchPageHero({ match, event, wrestlerMap, events, match
             fontSize: 11,
             fontWeight: 800,
             letterSpacing: 1,
-            color: '#232323',
+            color: 'var(--match-card-bg, #232323)',
             background: gold,
             padding: '4px 12px',
             borderRadius: 8,
@@ -404,7 +404,7 @@ export default function MatchPageHero({ match, event, wrestlerMap, events, match
       {teamStrings.length === 0 && (
         <div
           style={{
-            color: '#aaa',
+            color: 'var(--match-card-muted-3, #aaa)',
             textAlign: 'center',
             padding: '12px 8px 0',
             fontSize: 13,
@@ -416,7 +416,7 @@ export default function MatchPageHero({ match, event, wrestlerMap, events, match
           {normalizedParticipantsHint ? (
             <>
               {' '}Normalized:{' '}
-              <span style={{ color: '#666', wordBreak: 'break-word' }}>
+              <span style={{ color: 'var(--match-card-avatar-border, #666)', wordBreak: 'break-word' }}>
                 {normalizedParticipantsHint.slice(0, 280)}
                 {normalizedParticipantsHint.length > 280 ? '…' : ''}
               </span>
@@ -435,11 +435,11 @@ export default function MatchPageHero({ match, event, wrestlerMap, events, match
           {match.cardType}
           {isTitleMatch ? ' — Title match' : ' — Non-title match'}
         </div>
-        <div style={{ fontSize: 22, fontWeight: 800, color: '#fff' }}>
+        <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--match-card-text, #fff)' }}>
           {isMatchInProgress ? <span style={{ color: '#27ae60' }}>MATCH IN PROGRESS</span> : match.result && match.result !== 'No winner' ? 'Final' : match.result || '—'}
         </div>
-        <div style={{ color: '#bbb', fontSize: 15, marginTop: 4 }}>{match.method}</div>
-        <div style={{ color: '#bbb', fontSize: 15 }}>{match.time}</div>
+        <div style={{ color: 'var(--match-card-muted, #bbb)', fontSize: 15, marginTop: 4 }}>{match.method}</div>
+        <div style={{ color: 'var(--match-card-muted, #bbb)', fontSize: 15 }}>{match.time}</div>
       </div>
 
       {isMultiWay ? (
@@ -466,8 +466,8 @@ export default function MatchPageHero({ match, event, wrestlerMap, events, match
                   minWidth: 0,
                   padding: '12px 10px',
                   borderRadius: 10,
-                  border: `2px solid ${winnerIndex === sideIdx ? gold : '#444'}`,
-                  background: winnerIndex === sideIdx ? '#2a2618' : '#1e1e1e',
+                  border: `2px solid ${winnerIndex === sideIdx ? gold : 'var(--match-card-border, #444)'}`,
+                  background: winnerIndex === sideIdx ? 'var(--match-card-winner-bg, #2a2618)' : 'var(--match-card-bg-inner, #1e1e1e)',
                   boxSizing: 'border-box',
                 }}
               >
@@ -475,13 +475,13 @@ export default function MatchPageHero({ match, event, wrestlerMap, events, match
                   <div
                     style={{
                       ...teamNameSlotMultiStyle,
-                      color: winnerIndex === sideIdx ? gold : '#fff',
+                      color: winnerIndex === sideIdx ? gold : 'var(--match-card-text, #fff)',
                     }}
                   >
                     {side.teamName || '\u00a0'}
                   </div>
                 ) : side.teamName ? (
-                  <div style={{ fontWeight: 800, color: winnerIndex === sideIdx ? gold : '#fff', fontSize: 15, textAlign: 'center' }}>{side.teamName}</div>
+                  <div style={{ fontWeight: 800, color: winnerIndex === sideIdx ? gold : 'var(--match-card-text, #fff)', fontSize: 15, textAlign: 'center' }}>{side.teamName}</div>
                 ) : null}
                 <TeammateRow
                   slugs={side.slugs}
@@ -529,13 +529,13 @@ export default function MatchPageHero({ match, event, wrestlerMap, events, match
                     <div
                       style={{
                         ...teamNameSlotMultiStyle,
-                        color: winnerIndex === sideIdx ? gold : '#fff',
+                        color: winnerIndex === sideIdx ? gold : 'var(--match-card-text, #fff)',
                       }}
                     >
                       {side.teamName || '\u00a0'}
                     </div>
                   ) : side.teamName ? (
-                    <div style={{ fontWeight: 800, color: winnerIndex === sideIdx ? gold : '#fff', fontSize: 15, textAlign: 'center' }}>{side.teamName}</div>
+                    <div style={{ fontWeight: 800, color: winnerIndex === sideIdx ? gold : 'var(--match-card-text, #fff)', fontSize: 15, textAlign: 'center' }}>{side.teamName}</div>
                   ) : null}
                   <TeammateRow
                     slugs={side.slugs}
@@ -566,10 +566,10 @@ export default function MatchPageHero({ match, event, wrestlerMap, events, match
         >
           <div style={{ flex: 1, minWidth: 0, maxWidth: '100%', display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 12 }}>
             {reserveTeamNameSlotVs ? (
-              <div style={{ ...teamNameSlotVsStyle, color: winnerIndex === 0 ? gold : '#fff' }}>{sides[0]?.teamName || '\u00a0'}</div>
+              <div style={{ ...teamNameSlotVsStyle, color: winnerIndex === 0 ? gold : 'var(--match-card-text, #fff)' }}>{sides[0]?.teamName || '\u00a0'}</div>
             ) : (
               sides[0]?.teamName && (
-                <div style={{ fontWeight: 800, color: winnerIndex === 0 ? gold : '#fff', fontSize: 17, textAlign: 'center' }}>{sides[0].teamName}</div>
+                <div style={{ fontWeight: 800, color: winnerIndex === 0 ? gold : 'var(--match-card-text, #fff)', fontSize: 17, textAlign: 'center' }}>{sides[0].teamName}</div>
               )
             )}
             <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'stretch' }}>
@@ -588,10 +588,10 @@ export default function MatchPageHero({ match, event, wrestlerMap, events, match
           <div style={{ alignSelf: 'center', fontSize: 18, fontWeight: 800, color: gold, padding: '0 8px', flexShrink: 0 }}>VS</div>
           <div style={{ flex: 1, minWidth: 0, maxWidth: '100%', display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 12 }}>
             {reserveTeamNameSlotVs ? (
-              <div style={{ ...teamNameSlotVsStyle, color: winnerIndex === 1 ? gold : '#fff' }}>{sides[1]?.teamName || '\u00a0'}</div>
+              <div style={{ ...teamNameSlotVsStyle, color: winnerIndex === 1 ? gold : 'var(--match-card-text, #fff)' }}>{sides[1]?.teamName || '\u00a0'}</div>
             ) : (
               sides[1]?.teamName && (
-                <div style={{ fontWeight: 800, color: winnerIndex === 1 ? gold : '#fff', fontSize: 17, textAlign: 'center' }}>{sides[1].teamName}</div>
+                <div style={{ fontWeight: 800, color: winnerIndex === 1 ? gold : 'var(--match-card-text, #fff)', fontSize: 17, textAlign: 'center' }}>{sides[1].teamName}</div>
               )
             )}
             <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'stretch' }}>

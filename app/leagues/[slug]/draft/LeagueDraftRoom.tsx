@@ -12,7 +12,6 @@ import { passesGenderFilter } from "@/lib/wrestlerGenderFilter";
 import { factionDisplayName } from "@/lib/factionName";
 import { createClient } from "@/lib/supabase/client";
 
-const RATING_WEIGHT = 1.5;
 const BRAND_STYLES: Record<string, { showBg: string; label: string }> = {
   Raw: { showBg: "#6B0F2A", label: "RAW" },
   SmackDown: { showBg: "#071A4A", label: "SD" },
@@ -64,8 +63,6 @@ export type DraftRoomWrestler = {
   brand: string | null;
   dob?: string | null;
   image_url?: string | null;
-  rating_2k26?: number | null;
-  rating_2k25?: number | null;
 };
 
 type PointsBySlug = Record<string, { rsPoints: number; plePoints: number; beltPoints: number }>;
@@ -396,18 +393,15 @@ export function LeagueDraftRoom({
           w.name != null ? normalizeWrestlerName(w.name) : ""
         );
         const total = pts.rsPoints + pts.plePoints + pts.beltPoints;
-        const rating = w.rating_2k26 ?? w.rating_2k25 ?? 0;
-        const composite = total + rating * RATING_WEIGHT;
         return {
           wrestler: w,
           rs: pts.rsPoints,
           ple: pts.plePoints,
           belt: pts.beltPoints,
           total,
-          composite,
         };
       })
-      .sort((a, b) => b.composite - a.composite || (a.wrestler.name ?? "").localeCompare(b.wrestler.name ?? ""))
+      .sort((a, b) => b.total - a.total || (a.wrestler.name ?? "").localeCompare(b.wrestler.name ?? ""))
       .map((row, i) => ({ ...row, rank: i + 1 }));
   }, [available, pointsMapForPeriod, includedRosters, includeMale, includeFemale]);
 
@@ -734,7 +728,7 @@ export function LeagueDraftRoom({
             </div>
           </div>
           <p style={{ fontSize: 12, color: "var(--color-text-muted)", marginBottom: 10 }}>
-            Rank = Total + (2K × 1.5). Click column headers to sort. Only available (undrafted) wrestlers shown.
+            Ranked by total fantasy points. Click column headers to sort. Only available (undrafted) wrestlers shown.
           </p>
           {state?.error && (
             <p style={{ marginBottom: 8, fontSize: 14, color: "#b91c1c" }}>{state.error}</p>
@@ -800,7 +794,6 @@ export function LeagueDraftRoom({
                     </th>
                     <th style={{ padding: "8px 6px", textAlign: "center", borderBottom: "1px solid var(--color-border)" }}>Gender</th>
                     <th style={{ padding: "8px 6px", textAlign: "center", borderBottom: "1px solid var(--color-border)" }}>Age</th>
-                    <th style={{ padding: "8px 6px", textAlign: "center", borderBottom: "1px solid var(--color-border)" }}>2K</th>
                     <th style={{ padding: "8px 6px", textAlign: "right", borderBottom: "1px solid var(--color-border)" }}>R/S</th>
                     <th style={{ padding: "8px 6px", textAlign: "right", borderBottom: "1px solid var(--color-border)" }}>PLE</th>
                     <th style={{ padding: "8px 6px", textAlign: "right", borderBottom: "1px solid var(--color-border)" }}>Belt</th>
@@ -814,7 +807,6 @@ export function LeagueDraftRoom({
                 </thead>
                 <tbody>
                   {filteredBySearch.map(({ wrestler: w, rank, rs, ple, belt, total }) => {
-                    const display2k = w.rating_2k26 ?? w.rating_2k25 ?? null;
                     const roster = rosterCategory(w.brand);
                     const brandStyle = BRAND_STYLES[roster] ?? BRAND_STYLES.Unassigned;
                     return (
@@ -869,7 +861,6 @@ export function LeagueDraftRoom({
                         </td>
                         <td style={{ padding: "6px", textAlign: "center" }}>{normalizeGender(w.gender)}</td>
                         <td style={{ padding: "6px", textAlign: "center", fontVariantNumeric: "tabular-nums" }}>{calculateAge(w.dob) ?? "—"}</td>
-                        <td style={{ padding: "6px", textAlign: "center", fontVariantNumeric: "tabular-nums", color: "#c00", fontWeight: 700 }}>{display2k != null ? display2k : "—"}</td>
                         <td style={{ padding: "6px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{rs}</td>
                         <td style={{ padding: "6px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{ple}</td>
                         <td style={{ padding: "6px", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{belt}</td>

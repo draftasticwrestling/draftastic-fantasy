@@ -51,6 +51,7 @@ import { getProfile } from "@/lib/profiles";
 import { getCivilYmdInPst } from "@/lib/pstCivilTime";
 import { addDaysYmd } from "@/lib/salaryCapMonthlyPricing";
 import { ROAD_TO_WAR_GAMES_2026 } from "@/lib/leagueSeasons";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ room?: string }> };
 
@@ -78,7 +79,7 @@ export default async function LeagueDraftPage({ params, searchParams }: Props) {
   let state: Awaited<ReturnType<typeof getLeagueDraftState>> = null;
   let currentPick: Awaited<ReturnType<typeof getCurrentPick>> = null;
   let rosters: Awaited<ReturnType<typeof getRostersForLeague>> = {};
-  let wrestlersRows: { id: string; name: string | null; gender: string | null; status?: string | null; brand?: string | null; classification?: string | null; dob?: string | null; image_url?: string | null; "2K26 rating"?: number | null; "2K25 rating"?: number | null }[] = [];
+  let wrestlersRows: { id: string; name: string | null; gender: string | null; status?: string | null; brand?: string | null; classification?: string | null; dob?: string | null; image_url?: string | null }[] = [];
   let memberByUserId: Record<string, { display_name?: string | null; team_name?: string | null }> = {};
   let availableWrestlers: { id: string; name: string | null }[] = [];
   let isCommissioner = false;
@@ -173,8 +174,6 @@ export default async function LeagueDraftPage({ params, searchParams }: Props) {
           classification?: string | null;
           dob?: string | null;
           image_url?: string | null;
-          "2K26 rating"?: number | null;
-          "2K25 rating"?: number | null;
         };
         const diagnostic: {
           source: "user" | "admin" | "none";
@@ -201,9 +200,8 @@ export default async function LeagueDraftPage({ params, searchParams }: Props) {
         // Same fallback cascade as Draft Testing: try full columns first, then drop
         // Status/Classification (they may not exist in production), then minimal.
         const SELECTS = [
-          'id, name, gender, brand, dob, image_url, "Status", classification, "2K26 rating", "2K25 rating"',
-          'id, name, gender, brand, dob, image_url, "Status", "2K26 rating", "2K25 rating"',
-          'id, name, gender, brand, dob, image_url, "2K26 rating", "2K25 rating"',
+          'id, name, gender, brand, dob, image_url, "Status", classification',
+          'id, name, gender, brand, dob, image_url, "Status"',
           'id, name, gender, brand, dob, image_url',
           'id, name, gender, brand',
         ] as const;
@@ -440,8 +438,6 @@ export default async function LeagueDraftPage({ params, searchParams }: Props) {
             brand: wrestler.brand ?? null,
             status: wrestler.status ?? null,
             image_url: wrestler.image_url ?? null,
-            rating_2k26: wrestler["2K26 rating"] ?? null,
-            rating_2k25: wrestler["2K25 rating"] ?? null,
           }))}
           pointsAllTimeBySlug={pointsAllTimeBySlug}
           pointsNinetyDayBySlug={pointsNinetyDayBySlug}
@@ -824,8 +820,6 @@ export default async function LeagueDraftPage({ params, searchParams }: Props) {
                 brand: w.brand ?? null,
                 dob: w.dob ?? null,
                 image_url: w.image_url ?? null,
-                rating_2k26: (w as { "2K26 rating"?: number | null })["2K26 rating"] ?? null,
-                rating_2k25: (w as { "2K25 rating"?: number | null })["2K25 rating"] ?? null,
               }))}
               pointsBySlug={pointsBySlug}
               points2025BySlug={points2025BySlug}
@@ -872,7 +866,7 @@ export default async function LeagueDraftPage({ params, searchParams }: Props) {
     return (
       <main style={{ fontFamily: "system-ui, sans-serif", padding: 24, maxWidth: 720, margin: "0 auto" }}>
         <p style={{ marginBottom: 24 }}>
-          <Link href="/leagues" style={{ color: "#1a73e8", textDecoration: "none" }}>← My leagues</Link>
+          <HistoryBackLink fallbackHref={"/leagues"}>← Back</HistoryBackLink>
         </p>
         <ReportSiteIssue
           kind="something_went_wrong"

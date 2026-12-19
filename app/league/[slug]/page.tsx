@@ -17,6 +17,7 @@ import {
 import { EVENT_STATUSES_FOR_SCORING } from "@/lib/eventsScoring";
 import { normalizeWrestlerName } from "@/lib/scoring/parsers/participantParser.js";
 import { brandByWrestlerSlugFromRows } from "@/lib/wrestlerBrandLookup";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 const LEAGUE_START_DATE = "2025-05-02";
 
@@ -150,9 +151,7 @@ export default async function TeamPage({
   return (
     <main style={{ fontFamily: "system-ui, sans-serif", padding: 24, maxWidth: 960, marginLeft: "auto", marginRight: "auto", fontSize: 18, lineHeight: 1.6 }}>
       <p style={{ marginBottom: 20 }}>
-        <Link href="/league/teams" style={{ color: "#1a73e8", textDecoration: "none" }}>
-          ← {EXAMPLE_LEAGUE.name}
-        </Link>
+        <HistoryBackLink fallbackHref={"/league/teams"}>← Back</HistoryBackLink>
       </p>
 
       <h1 style={{ marginBottom: 4, fontSize: "1.75rem", fontWeight: 700, color: "#111" }}>

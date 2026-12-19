@@ -89,16 +89,10 @@ import { EVENT_STATUSES_FOR_SCORING, SCORING_EVENTS_FETCH_LIMIT } from "@/lib/ev
 import { getXpDisplayByUserIds } from "@/lib/xp/getXpDisplayByUserIds";
 import XpStatusStrip from "@/app/components/XpStatusStrip";
 import { isSalaryCapRosterSetupComplete } from "@/lib/leagueOnboarding";
+import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 const ALL_TIME_EVENTS_FROM = "2020-01-01";
 const ALL_TIME_EVENTS_LIMIT = 3000;
-
-function read2kRating(row: Record<string, unknown>, key: string): number | null {
-  const v = row[key];
-  if (v == null || v === "") return null;
-  const n = Number(v);
-  return Number.isNaN(n) ? null : n;
-}
 
 type ChampionshipReign = {
   champion_slug?: string | null;
@@ -229,9 +223,7 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
     return (
       <main className="app-page" style={{ maxWidth: 720 }}>
         <p style={{ marginBottom: 16 }}>
-          <Link href={`/leagues/${slug}`} className="app-link">
-            ← {league.name}
-          </Link>
+          <HistoryBackLink fallbackHref={`/leagues/${slug}`} className="app-link">← Back</HistoryBackLink>
         </p>
         <h1 style={{ marginTop: 0 }}>{teamLabelHidden}</h1>
         <p
@@ -277,7 +269,7 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
       await supabase
         .from("wrestlers")
         .select(
-          'id, name, gender, brand, image_url, full_body_image_url, dob, "Status", "2K26 rating", "2K25 rating", salary_cap_cost'
+          'id, name, gender, brand, image_url, full_body_image_url, dob, "Status", salary_cap_cost'
         )
         .order("name", { ascending: true })
     ).data ?? [];
@@ -399,9 +391,7 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
     return (
       <main className="app-page fa-add-page">
         <p style={{ marginBottom: 16 }}>
-          <Link href={`/leagues/${slug}`} className="app-link">
-            ← {league.name}
-          </Link>
+          <HistoryBackLink fallbackHref={`/leagues/${slug}`} className="app-link">← Back</HistoryBackLink>
         </p>
         <AddFreeAgentTransaction
           leagueSlug={slug}
@@ -457,9 +447,7 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
     return (
       <main className="app-page fa-add-page">
         <p style={{ marginBottom: 16 }}>
-          <Link href={`/leagues/${slug}`} className="app-link">
-            ← {league.name}
-          </Link>
+          <HistoryBackLink fallbackHref={`/leagues/${slug}`} className="app-link">← Back</HistoryBackLink>
         </p>
         <ProposeTradeTransaction
           leagueSlug={slug}
@@ -549,7 +537,7 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
       );
     }
     const currentChampionsBySlug = getCurrentChampionsBySlug(reigns);
-    rosterTableRows = fullWrestlers.map((w: { id: string; name: string | null; gender: string | null; brand: string | null; image_url?: string | null; full_body_image_url?: string | null; dob?: string | null; Status?: string | null; "2K26 rating"?: number | null; "2K25 rating"?: number | null }) => {
+    rosterTableRows = fullWrestlers.map((w: { id: string; name: string | null; gender: string | null; brand: string | null; image_url?: string | null; full_body_image_url?: string | null; dob?: string | null; Status?: string | null }) => {
       const slugKey = w.id;
       const nameKey = w.name ? normalizeWrestlerName(w.name) : "";
       const idKey = normalizeWrestlerName(String(w.id));
@@ -579,8 +567,6 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
         image_url: (w as { image_url?: string }).image_url ?? null,
         full_body_image_url: (w as { full_body_image_url?: string }).full_body_image_url ?? null,
         dob: (w as { dob?: string }).dob ?? null,
-        rating_2k26: read2kRating(w as Record<string, unknown>, "2K26 rating"),
-        rating_2k25: read2kRating(w as Record<string, unknown>, "2K25 rating"),
         rsPoints: points.rsPoints,
         plePoints: points.plePoints,
         beltPoints,
@@ -658,8 +644,6 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
         beltPoints,
         totalPoints,
         mw: w.mw ?? 0,
-        rating_2k26: w.rating_2k26,
-        rating_2k25: w.rating_2k25,
         championBeltImageUrl: w.championBeltImageUrl,
         image_url: w.image_url,
         full_body_image_url: (w as { full_body_image_url?: string | null }).full_body_image_url ?? null,
@@ -1141,8 +1125,6 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
                 beltPoints,
                 totalPoints,
                 mw: w.mw ?? 0,
-                rating_2k26: w.rating_2k26,
-                rating_2k25: w.rating_2k25,
                 championBeltImageUrl: w.championBeltImageUrl,
                 image_url: w.image_url,
                 full_body_image_url: (w as { full_body_image_url?: string | null }).full_body_image_url ?? null,
