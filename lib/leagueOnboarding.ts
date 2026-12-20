@@ -102,6 +102,23 @@ export async function resolveMemberOnboardingState(
   return { needsOnboarding: true, member };
 }
 
+const SETUP_COMPLETE_NOTICE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** League-home “Setup complete” banner: keep it briefly after setup, then drop it once scoring starts. */
+export function shouldShowSetupCompleteNotice(opts: {
+  onboardingCompletedAt?: string | null;
+  leagueHasScoredEvent: boolean;
+  nowMs?: number;
+}): boolean {
+  if (opts.leagueHasScoredEvent) return false;
+  const completedAt = opts.onboardingCompletedAt?.trim() ?? "";
+  if (!completedAt) return false;
+  const completedMs = Date.parse(completedAt);
+  if (!Number.isFinite(completedMs)) return false;
+  const nowMs = opts.nowMs ?? Date.now();
+  return nowMs - completedMs < SETUP_COMPLETE_NOTICE_MS;
+}
+
 /** Per-member salary cap roster setup complete (clicked "Complete setup"). */
 export async function getSalaryCapRosterSetupCompleteByUserId(
   supabase: SupabaseClient,

@@ -19,6 +19,36 @@ import {
 import { pointsPeriodMenuOptions } from "@/lib/wrestlerPointsPeriods";
 import type { WrestlerPeriodStats } from "@/lib/wrestlerListPointWindows";
 
+/** Mobile stats table: league action columns first, then the Statistics column order. */
+function mobileStatsScrollGridTemplate(opts: {
+  showRosteredPercent: boolean;
+  showSalaryCapCost: boolean;
+  showLeagueStatus: boolean;
+}): string {
+  return [
+    ...(opts.showSalaryCapCost ? ["44px", "58px"] : []),
+    ...(!opts.showSalaryCapCost && opts.showLeagueStatus ? ["108px"] : []),
+    "42px",
+    "32px",
+    "26px",
+    "26px",
+    "24px",
+    "38px",
+    "38px",
+    "36px",
+    "36px",
+    "40px",
+    "40px",
+    ...(opts.showRosteredPercent ? ["46px"] : []),
+    "40px",
+    "24px",
+    "30px",
+    "32px",
+    "32px",
+    "40px",
+  ].join(" ");
+}
+
 /** Mobile list view: short roster labels (Raw / SD) per product request. */
 function mobileListRosterAbbrev(bucket: WrestlerRosterBucket): string {
   if (bucket === "Raw") return "Raw";
@@ -1006,6 +1036,16 @@ export default function WrestlerList({
     () => scrollHeadersForTable(showSalaryCapCost, showRosteredPercent),
     [showSalaryCapCost, showRosteredPercent]
   );
+  const showLeagueStatusColumn = !hideFactionColumn && !showSalaryCapCost;
+  const mobileStatsScrollGrid = useMemo(
+    () =>
+      mobileStatsScrollGridTemplate({
+        showRosteredPercent,
+        showSalaryCapCost,
+        showLeagueStatus: showLeagueStatusColumn,
+      }),
+    [showRosteredPercent, showSalaryCapCost, showLeagueStatusColumn]
+  );
   const scrollTotalWidth = useMemo(() => scrollHeaders.reduce((s, h) => s + h.minW, 0), [scrollHeaders]);
   const infoColCount = useMemo(() => scrollHeaders.filter((h) => h.section === "INFO").length, [scrollHeaders]);
   const pointsColCount = useMemo(() => scrollHeaders.filter((h) => h.section === "POINTS").length, [scrollHeaders]);
@@ -1603,12 +1643,19 @@ export default function WrestlerList({
               className="wrestler-card-link"
             >
               <div className="wrestler-card-identity">
+              <div className="wrestler-card-brand">
+              {showSalaryCapCost ? (
+                <span className="wrestler-card-value" title="Salary cap value">
+                  {w.salary_cap_cost != null ? `$${w.salary_cap_cost}` : "—"}
+                </span>
+              ) : null}
               <span
                 className="wrestler-card-roster"
                 style={{ background: style.showBg, color: "#fff" }}
               >
                 {style.label}
               </span>
+              </div>
               <div className="wrestler-card-img-wrap">
                 <WrestlerHeadshotImage
                   src={w.image_url ?? null}
@@ -1665,9 +1712,6 @@ export default function WrestlerList({
                       title={rosteredPercentTitle(w.rosteredTeamCount, rosteredTeamTotal)}
                     />
                   ) : null}
-                  {showSalaryCapCost ? (
-                    <CardStat label="Value" tone="value" value={w.salary_cap_cost != null ? `$${w.salary_cap_cost}` : "—"} />
-                  ) : null}
                 </div>
                 <div className="wrestler-card-points">
                   <span className="wrestler-card-points-label">Points</span>
@@ -1722,7 +1766,9 @@ export default function WrestlerList({
       {mobileViewToggleEnabled && displayMode === "table" && showMobileMatchRecord && (
         <div className="public-stats-mobile-table-wrap">
           <p className="public-stats-mobile-scroll-hint">
-            Swipe sideways for the full stat line. Tap a heading to sort. Names stay pinned.
+            {showSalaryCapCost || showLeagueStatusColumn
+              ? "Swipe sideways for league actions and the full stat line. Tap a heading to sort. Names stay pinned."
+              : "Swipe sideways for the full stat line. Tap a heading to sort. Names stay pinned."}
           </p>
           <div className="public-stats-mobile-split">
             <div className="public-stats-mobile-frozen">
@@ -1772,8 +1818,18 @@ export default function WrestlerList({
             <div className="public-stats-mobile-scroll">
               <div
                 className="public-stats-mobile-scroll-head"
-                style={{ gridTemplateColumns: showRosteredPercent ? undefined : "42px 32px 26px 26px 24px 38px 38px 36px 36px 40px 40px 40px 24px 30px 32px 32px 40px" }}
+                style={{ gridTemplateColumns: mobileStatsScrollGrid }}
               >
+                {showSalaryCapCost ? (
+                  <>
+                    <div>
+                      <SortableColumnHeader label="Val" column="salaryCapCost" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="center" compact />
+                    </div>
+                    <div title="Add or drop">A/D</div>
+                  </>
+                ) : showLeagueStatusColumn ? (
+                  <div>Status</div>
+                ) : null}
                 <div className="is-section-start">
                   <SortableColumnHeader label="TOT" column="totalPoints" sortColumn={sortColumn} sortDir={sortDir} onSort={handleSort} align="center" compact />
                 </div>
@@ -1842,23 +1898,122 @@ export default function WrestlerList({
                 const lossPct = ms.mw > 0 ? ((ms.loss / ms.mw) * 100).toFixed(1) : "—";
                 const dqPct = ms.mw > 0 ? (((ms.dqw + ms.dql) / ms.mw) * 100).toFixed(1) : "—";
                 const sorted = (column: SortColumn) => (sortColumn === column ? " is-sorted" : "");
+                const owner = rosterByWrestler?.[w.id];
                 return (
                   <div
                     key={w.id}
                     className={`public-stats-mobile-scroll-row${rowIndex % 2 === 1 ? " is-alt" : ""}`}
-                    style={{ gridTemplateColumns: showRosteredPercent ? undefined : "42px 32px 26px 26px 24px 38px 38px 36px 36px 40px 40px 40px 24px 30px 32px 32px 40px" }}
+                    style={{ gridTemplateColumns: mobileStatsScrollGrid }}
                   >
-                    <div className={`is-total is-section-start${sorted("totalPoints")}`}>{formatFantasyPoints(pts.totalPoints)}</div>
-                    <div className={sorted("mw")}>{ms.mw}</div>
-                    <div className={sorted("win")}>{ms.win}</div>
-                    <div className={sorted("loss")}>{ms.loss}</div>
-                    <div className={`is-section-end${sorted("nc")}`}>{ms.nc}</div>
-                    <div className={`is-section-start${sorted("rsPoints")}`}>{formatFantasyPoints(pts.rsPoints)}</div>
-                    <div className={sorted("plePoints")}>{formatFantasyPoints(pts.plePoints)}</div>
-                    <div className={sorted("beltPoints")}>{formatFantasyPoints(pts.beltPoints)}</div>
-                    <div className={sorted("ppm")}>{ppm}</div>
-                    <div className={sorted("winPct")}>{winPct}</div>
-                    <div className={`is-section-end${sorted("lossPct")}`}>{lossPct}</div>
+                    {showSalaryCapCost ? (
+                      <>
+                        <div className={`public-stats-mobile-value${sorted("salaryCapCost")}`}>
+                          {w.salary_cap_cost != null ? `$${w.salary_cap_cost}` : "—"}
+                        </div>
+                        <div>
+                          {leagueSlug && salaryCapRosterActions ? (
+                            <SalaryCapTableAddDrop
+                              wrestlerId={w.id}
+                              wrestlerName={w.name}
+                              isOnMyRoster={myRosterIdSet.has(w.id)}
+                              tradeLocked={tradeLockedSet.has(w.id)}
+                              salaryCapCost={w.salary_cap_cost}
+                              compact
+                            />
+                          ) : (
+                            "—"
+                          )}
+                        </div>
+                      </>
+                    ) : showLeagueStatusColumn ? (
+                      <div>
+                        {owner ? (
+                          <div className="public-stats-mobile-status" title={owner.ownerName}>
+                            <span className="public-stats-mobile-status-name">{owner.ownerName}</span>
+                            {leagueSlug ? (
+                              <Link
+                                href={`/leagues/${encodeURIComponent(leagueSlug)}/team?proposeTradeTo=${encodeURIComponent(owner.ownerUserId)}`}
+                                className="public-stats-mobile-icon-btn"
+                                title="Propose trade"
+                                aria-label={`Propose trade with ${owner.ownerName}`}
+                              >
+                                ⇄
+                              </Link>
+                            ) : null}
+                          </div>
+                        ) : leagueSlug ? (
+                          <div className="public-stats-mobile-status">
+                            <Link
+                              href={`/leagues/${encodeURIComponent(leagueSlug)}/team?addFa=${encodeURIComponent(w.id)}`}
+                              className="public-stats-mobile-add"
+                              title="Add — choose who to drop"
+                              aria-label={`Add ${w.name || w.id}`}
+                            >
+                              + Add
+                            </Link>
+                            <Link
+                              href={`/leagues/${encodeURIComponent(leagueSlug)}/watchlist?add=${encodeURIComponent(w.id)}`}
+                              className="public-stats-mobile-icon-btn"
+                              title="Watchlist"
+                              aria-label="Add to watch list"
+                            >
+                              ⚑
+                            </Link>
+                          </div>
+                        ) : (
+                          "FA"
+                        )}
+                      </div>
+                    ) : null}
+                    <div className={`is-total is-section-start${sorted("totalPoints")}`}>
+                      {formatFantasyPoints(pts.totalPoints)}
+                      <NxtInclusionSuffix enabled={showNxtPointMarkers} w={w} period={pointsPeriod} mode="points" />
+                      <RtsNxtPointSuffix w={w} />
+                    </div>
+                    <div className={sorted("mw")}>
+                      {ms.mw}
+                      <NxtInclusionSuffix enabled={showNxtPointMarkers} w={w} period={pointsPeriod} mode="stats" />
+                    </div>
+                    <div className={sorted("win")}>
+                      {ms.win}
+                      <NxtInclusionSuffix enabled={showNxtPointMarkers} w={w} period={pointsPeriod} mode="stats" />
+                    </div>
+                    <div className={sorted("loss")}>
+                      {ms.loss}
+                      <NxtInclusionSuffix enabled={showNxtPointMarkers} w={w} period={pointsPeriod} mode="stats" />
+                    </div>
+                    <div className={`is-section-end${sorted("nc")}`}>
+                      {ms.nc}
+                      <NxtInclusionSuffix enabled={showNxtPointMarkers} w={w} period={pointsPeriod} mode="stats" />
+                    </div>
+                    <div className={`is-section-start${sorted("rsPoints")}`}>
+                      {formatFantasyPoints(pts.rsPoints)}
+                      <NxtInclusionSuffix enabled={showNxtPointMarkers} w={w} period={pointsPeriod} mode="points" />
+                      <RtsNxtPointSuffix w={w} />
+                    </div>
+                    <div className={sorted("plePoints")}>
+                      {formatFantasyPoints(pts.plePoints)}
+                      <NxtInclusionSuffix enabled={showNxtPointMarkers} w={w} period={pointsPeriod} mode="points" />
+                      <RtsNxtPointSuffix w={w} />
+                    </div>
+                    <div className={sorted("beltPoints")}>
+                      {formatFantasyPoints(pts.beltPoints)}
+                      <NxtInclusionSuffix enabled={showNxtPointMarkers} w={w} period={pointsPeriod} mode="points" />
+                      <RtsNxtPointSuffix w={w} />
+                    </div>
+                    <div className={sorted("ppm")}>
+                      {ppm}
+                      {ppm !== "—" ? <NxtInclusionSuffix enabled={showNxtPointMarkers} w={w} period={pointsPeriod} mode="ppm" /> : null}
+                      {ppm !== "—" ? <RtsNxtPointSuffix w={w} /> : null}
+                    </div>
+                    <div className={sorted("winPct")}>
+                      {winPct}
+                      {winPct !== "—" ? <NxtInclusionSuffix enabled={showNxtPointMarkers} w={w} period={pointsPeriod} mode="stats" /> : null}
+                    </div>
+                    <div className={`is-section-end${sorted("lossPct")}`}>
+                      {lossPct}
+                      {lossPct !== "—" ? <NxtInclusionSuffix enabled={showNxtPointMarkers} w={w} period={pointsPeriod} mode="stats" /> : null}
+                    </div>
                     {showRosteredPercent ? (
                       <div className={sorted("rosteredPct")} title={rosteredPercentTitle(w.rosteredTeamCount, rosteredTeamTotal)}>
                         {formatRosteredPercent(w.rosteredPercent)}
@@ -1867,9 +2022,18 @@ export default function WrestlerList({
                     <div className={sorted("roster")}>{rosterShort}</div>
                     <div className={sorted("gender")}>{normalizeGender(w.gender)}</div>
                     <div className={sorted("age")}>{age != null ? age : "—"}</div>
-                    <div className={sorted("dqw")}>{ms.dqw}</div>
-                    <div className={sorted("dql")}>{ms.dql}</div>
-                    <div className={`is-section-end${sorted("dqPct")}`}>{dqPct}</div>
+                    <div className={sorted("dqw")}>
+                      {ms.dqw}
+                      <NxtInclusionSuffix enabled={showNxtPointMarkers} w={w} period={pointsPeriod} mode="stats" />
+                    </div>
+                    <div className={sorted("dql")}>
+                      {ms.dql}
+                      <NxtInclusionSuffix enabled={showNxtPointMarkers} w={w} period={pointsPeriod} mode="stats" />
+                    </div>
+                    <div className={`is-section-end${sorted("dqPct")}`}>
+                      {dqPct}
+                      {dqPct !== "—" ? <NxtInclusionSuffix enabled={showNxtPointMarkers} w={w} period={pointsPeriod} mode="stats" /> : null}
+                    </div>
                   </div>
                 );
               })}

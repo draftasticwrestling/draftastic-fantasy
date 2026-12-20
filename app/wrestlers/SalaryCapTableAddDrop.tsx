@@ -11,25 +11,7 @@ type Props = {
   isOnMyRoster: boolean;
   tradeLocked?: boolean;
   salaryCapCost?: number | null;
-};
-
-const dropBtnStyle: CSSProperties = {
-  fontSize: 11,
-  fontWeight: 700,
-  padding: "4px 8px",
-  borderRadius: 6,
-  lineHeight: 1.2,
-  whiteSpace: "nowrap",
-  cursor: "pointer",
-  border: "none",
-};
-
-const addBtnStyle: CSSProperties = {
-  fontSize: 11,
-  fontWeight: 700,
-  padding: "4px 8px",
-  lineHeight: 1.2,
-  whiteSpace: "nowrap",
+  compact?: boolean;
 };
 
 export function WrestlerCardAddButton({
@@ -84,11 +66,29 @@ export function SalaryCapTableAddDrop({
   isOnMyRoster,
   tradeLocked = false,
   salaryCapCost = null,
+  compact = false,
 }: Props) {
   const actions = useSalaryCapTableActions();
   const spend = useSalaryCapSpendSession();
   const name = wrestlerName || wrestlerId;
   const cost = salaryCapCost ?? 5;
+  const dropBtnStyle: CSSProperties = {
+    fontSize: compact ? 10 : 11,
+    fontWeight: 700,
+    padding: compact ? "2px 6px" : "4px 8px",
+    borderRadius: 6,
+    lineHeight: 1.2,
+    whiteSpace: "nowrap",
+    cursor: "pointer",
+    border: "none",
+  };
+  const addBtnStyle: CSSProperties = {
+    fontSize: compact ? 10 : 11,
+    fontWeight: 700,
+    padding: compact ? "2px 6px" : "4px 8px",
+    lineHeight: 1.2,
+    whiteSpace: "nowrap",
+  };
 
   if (!actions) {
     return <span style={{ fontSize: 10, color: "var(--color-text-muted)" }}>—</span>;

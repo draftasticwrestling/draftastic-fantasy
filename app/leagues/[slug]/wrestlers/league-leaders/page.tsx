@@ -640,7 +640,7 @@ export default async function LeagueLeadersPage({
   }
 
   return (
-    <main className="app-page" style={{ maxWidth: 1200, margin: "0 auto" }}>
+    <main className="app-page league-wrestlers-page" style={{ maxWidth: 1200, margin: "0 auto" }}>
       <nav
         aria-label="Wrestlers view"
         style={{
@@ -733,6 +733,7 @@ export default async function LeagueLeadersPage({
           rosteredTeamTotal={rosteredTeamTotal}
           showNxtPointMarkers={showNxtPointMarkers}
           salaryCapRosterActions={salaryCapRosterActions}
+          showMobileMatchRecord
         />
       )}
     </main>

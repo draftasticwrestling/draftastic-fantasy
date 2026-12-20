@@ -7,6 +7,7 @@ import {
   getLeagueMembers,
   getLeagueStandingsMembers,
   getRostersForLeague,
+  leagueHasScoredEvent,
 } from "@/lib/leagues";
 import {
   computeMatchupWltByUserId,
@@ -64,7 +65,12 @@ import { LeagueLevelUpBanner } from "./LeagueLevelUpBanner";
 import { getLeagueHomeLeaderboards } from "@/lib/weeklyLeaderboards";
 import { isLeagueHomeTop10Visible } from "@/lib/leagueHomeLeaderboardsGate";
 import { LeagueHomeLeaderboardsClient } from "./LeagueHomeLeaderboardsClient";
-import { leagueOnboardingPath, leagueUsesMemberOnboarding, resolveMemberOnboardingState } from "@/lib/leagueOnboarding";
+import {
+  leagueOnboardingPath,
+  leagueUsesMemberOnboarding,
+  resolveMemberOnboardingState,
+  shouldShowSetupCompleteNotice,
+} from "@/lib/leagueOnboarding";
 import { getDraftPreferences } from "@/lib/leagueDraft";
 import { hasAdequateAutopickDraftPreferences } from "@/lib/draftBigBoards";
 import { R2wgDraftPrefsCallout } from "./R2wgDraftPrefsCallout";
@@ -172,7 +178,7 @@ export default async function LeagueDetailPage({ params, searchParams }: Props) 
       // invite / draft settings while finishing (or returning to) onboarding.
     }
 
-    const [membersData, rostersData, wrestlersData, pointsByOwner, standingsMembersData, nextPleLink] =
+    const [membersData, rostersData, wrestlersData, pointsByOwner, standingsMembersData, nextPleLink, hasScoredEvent] =
       await Promise.all([
       getLeagueMembers(league.id),
       getRostersForLeague(league.id),
@@ -192,6 +198,7 @@ export default async function LeagueDetailPage({ params, searchParams }: Props) 
       getPointsByOwnerForLeagueWithBonuses(league.id),
       getLeagueStandingsMembers(league.id, league),
       resolveNextPleLink(league),
+      leagueHasScoredEvent(league, supabase),
     ]);
     members = membersData;
     const standingsMembers = standingsMembersData;
@@ -419,7 +426,11 @@ export default async function LeagueDetailPage({ params, searchParams }: Props) 
     const showOnboardingComplete =
       !needsOnboarding &&
       Boolean(currentUserMember) &&
-      leagueUsesMemberOnboarding(league);
+      leagueUsesMemberOnboarding(league) &&
+      shouldShowSetupCompleteNotice({
+        onboardingCompletedAt: currentUserMember?.onboarding_completed_at,
+        leagueHasScoredEvent: hasScoredEvent,
+      });
     const showAlert =
       isCommissioner && (leagueNotFull || needsDraftSetup || showOnboardingCta);
     const myRosterCount = currentUser ? (rosters[currentUser.id] ?? []).length : 0;

@@ -375,7 +375,7 @@ export default async function WrestlersFreeAgentsPage({
   }
 
   return (
-    <main className="app-page" style={{ maxWidth: 1200, margin: "0 auto" }}>
+    <main className="app-page league-wrestlers-page" style={{ maxWidth: 1200, margin: "0 auto" }}>
       <nav
         aria-label="Wrestlers view"
         style={{
@@ -465,6 +465,7 @@ export default async function WrestlersFreeAgentsPage({
             rosteredTeamTotal={rosteredShare.teamCount}
             showNxtPointMarkers={showNxtPointMarkers}
             salaryCapRosterActions={salaryCapRosterActions}
+            showMobileMatchRecord
           />
         </SalaryCapSpendSession>
       ) : rows.length > 0 ? (
@@ -483,6 +484,7 @@ export default async function WrestlersFreeAgentsPage({
           rosteredTeamTotal={rosteredShare.teamCount}
           showNxtPointMarkers={showNxtPointMarkers}
           salaryCapRosterActions={salaryCapRosterActions}
+          showMobileMatchRecord
         />
       ) : spendDrop && isSalaryCapLeague && salaryCapRosterActions ? (
         <SalaryCapSpendSession leagueSlug={slug} dropId={spendDrop} config={salaryCapRosterActions}>

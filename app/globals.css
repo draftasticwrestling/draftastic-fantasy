@@ -2733,6 +2733,33 @@ button.wrestler-card-add {
   padding-right: 76px;
 }
 
+.wrestler-card-brand {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.wrestler-card:has(.wrestler-card-value) .wrestler-card-identity {
+  align-items: flex-start;
+}
+
+.wrestler-card-value {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #166534;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
 .wrestler-card-add {
   position: absolute;
   top: 12px;
@@ -2903,9 +2930,6 @@ button.wrestler-card-add {
   color: #c00;
 }
 
-.wrestler-card-stat--value .wrestler-card-stat-value {
-  color: #166534;
-}
 
 @media (max-width: 900px) {
   .wrestler-list-table-wrap {
@@ -2929,13 +2953,15 @@ button.wrestler-card-add {
 }
 
 @media (max-width: 900px) {
-  .public-statistics-page {
+  .public-statistics-page,
+  .league-wrestlers-page {
     padding-left: 8px;
     padding-right: 8px;
     padding-top: 12px;
   }
 
-  .public-statistics-page .public-stats-mobile-table-wrap {
+  .public-statistics-page .public-stats-mobile-table-wrap,
+  .league-wrestlers-page .public-stats-mobile-table-wrap {
     margin-left: -8px;
     margin-right: -8px;
     border-left: 0;
@@ -3091,6 +3117,62 @@ button.wrestler-card-add {
   color: #b42318;
   font-size: 9px;
   font-weight: 800;
+}
+
+.public-stats-mobile-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  width: 100%;
+  padding: 0 2px;
+}
+
+.public-stats-mobile-status-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 600;
+  color: #333;
+}
+
+.public-stats-mobile-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--color-blue, #1a73e8);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.public-stats-mobile-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border, #e0e0e0);
+  background: #fff;
+  color: var(--color-text, #1a1a1a);
+  font-size: 11px;
+  line-height: 1;
+  text-decoration: none;
+  flex: 0 0 auto;
+}
+
+.public-stats-mobile-value {
+  font-weight: 800;
+  color: #166534;
 }
 
 /* Public /wrestlers page: championship cards — flex so partial last row (e.g. 3) centers under rows of 4 */
@@ -11230,6 +11312,12 @@ button[data-nav-pending="true"]::after {
   vertical-align: -0.08em;
   flex: 0 0 auto;
   animation: nav-pending-spin 0.65s linear infinite;
+}
+
+.nav-mobile-tabbar-item.is-nav-pending::after,
+.nav-mobile-tabbar-item[data-nav-pending="true"]::after {
+  content: none;
+  display: none;
 }
 
 .route-loading {

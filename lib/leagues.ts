@@ -2414,3 +2414,38 @@ export async function getPointsByOwnerForLeague(
   const { pointsByOwner } = await getLeagueScoring(leagueId);
   return pointsByOwner;
 }
+
+/** True once a live or completed show in this league's scoring window can award points. */
+export async function leagueHasScoredEvent(
+  league: {
+    start_date?: string | null;
+    end_date?: string | null;
+    draft_date?: string | null;
+    season_slug?: string | null;
+    created_at?: string;
+  },
+  supabaseOverride?: SupabaseClient
+): Promise<boolean> {
+  const supabase = supabaseOverride ?? (await getServerAuth()).supabase;
+  const start = getEffectiveLeagueStartDate({
+    start_date: league.start_date ? String(league.start_date) : null,
+    draft_date: league.draft_date ? String(league.draft_date) : null,
+    end_date: league.end_date ? String(league.end_date) : null,
+    season_slug: league.season_slug ? String(league.season_slug) : null,
+    created_at: league.created_at,
+  });
+  const end = league.end_date ? String(league.end_date).slice(0, 10) : "";
+
+  let query = supabase
+    .from("events")
+    .select("id, name, date")
+    .in("status", [...EVENT_STATUSES_FOR_SCORING])
+    .gte("date", start)
+    .order("date", { ascending: true })
+    .limit(SCORING_EVENTS_FETCH_LIMIT);
+  if (end) query = query.lte("date", end);
+
+  const { data, error } = await query;
+  if (error || !data) return false;
+  return data.some((event) => eventCountsForLeagueMatchPoints(event, league.season_slug));
+}
