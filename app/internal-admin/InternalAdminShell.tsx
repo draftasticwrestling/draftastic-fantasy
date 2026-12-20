@@ -17,6 +17,11 @@ const NAV = [
     match: (p: string) => p.startsWith("/internal-admin/leagues"),
   },
   {
+    href: "/internal-admin/salary-cap",
+    label: "Salary cap",
+    match: (p: string) => p.startsWith("/internal-admin/salary-cap"),
+  },
+  {
     href: "/internal-admin/engagement",
     label: "Engagement",
     match: (p: string) => p.startsWith("/internal-admin/engagement"),

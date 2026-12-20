@@ -23,6 +23,7 @@ import {
   getRosterRulesForLeague,
   leagueIncludesNxt,
   leagueUsesHeadToHeadRecords,
+  leagueUsesSalaryCap,
 } from "@/lib/leagueStructure";
 import { getXpDisplayByUserIds } from "@/lib/xp/getXpDisplayByUserIds";
 import {
@@ -326,6 +327,17 @@ export default async function InternalAdminLeagueDetailPage({
         >
           Open draft page (member UI)
         </Link>
+        {leagueUsesSalaryCap(league.league_type) ? (
+          <>
+            {" · "}
+            <Link
+              href={`/internal-admin/salary-cap?league=${encodeURIComponent(league.slug)}&scope=all`}
+              className="app-link"
+            >
+              Salary cap values
+            </Link>
+          </>
+        ) : null}
       </p>
 
       <h1 style={{ fontSize: "1.35rem", margin: "0 0 8px" }}>{league.name}</h1>

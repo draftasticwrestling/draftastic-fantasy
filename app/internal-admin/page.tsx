@@ -29,6 +29,15 @@ export default function InternalAdminHomePage() {
           </Link>
         </li>
         <li>
+          <Link href="/internal-admin/salary-cap" className={styles.cardLink}>
+            <span className={styles.cardTitle}>Salary cap</span>
+            <span className={styles.cardDesc}>
+              Current monthly wrestler values, plus the frozen book for any salary cap league, including leagues you are
+              not in.
+            </span>
+          </Link>
+        </li>
+        <li>
           <Link href="/internal-admin/nudges" className={styles.cardLink}>
             <span className={styles.cardTitle}>Login nudges</span>
             <span className={styles.cardDesc}>
