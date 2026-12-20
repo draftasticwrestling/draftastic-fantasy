@@ -70,6 +70,7 @@ export type EmailNotificationPrefs = {
   notifyEventScores: boolean;
   notifyDraftReminder: boolean;
   notifyWeeklyResults: boolean;
+  notifyRosterSetup: boolean;
 };
 
 export type EmailNotificationPrefsHandlers = {
@@ -80,6 +81,7 @@ export type EmailNotificationPrefsHandlers = {
   setNotifyEventScores: (v: boolean) => void;
   setNotifyDraftReminder: (v: boolean) => void;
   setNotifyWeeklyResults: (v: boolean) => void;
+  setNotifyRosterSetup: (v: boolean) => void;
 };
 
 type Props = EmailNotificationPrefs & EmailNotificationPrefsHandlers;
@@ -151,6 +153,13 @@ export function EmailNotificationPreferences(props: Props) {
           onChange={props.setNotifyWeeklyResults}
           label="Weekly matchup results"
           description="End-of-week scores and standings for your leagues."
+        />
+        <PrefCheckbox
+          id="notify-roster-setup"
+          checked={props.notifyRosterSetup}
+          onChange={props.setNotifyRosterSetup}
+          label="Roster setup reminders"
+          description="When you join a public league and have not finished your roster."
         />
       </PrefSection>
     </div>

@@ -10,6 +10,7 @@ export type NotificationPrefs = {
   notify_event_scores: boolean;
   notify_draft_reminder: boolean;
   notify_weekly_results: boolean;
+  notify_roster_setup: boolean;
 };
 
 const DEFAULT_PREFS: NotificationPrefs = {
@@ -20,6 +21,7 @@ const DEFAULT_PREFS: NotificationPrefs = {
   notify_event_scores: true,
   notify_draft_reminder: true,
   notify_weekly_results: true,
+  notify_roster_setup: true,
 };
 
 export type UserEmailTarget = {
@@ -40,6 +42,7 @@ function rowToPrefs(row: Record<string, unknown> | null): NotificationPrefs {
         : row.notify_trade_accepted !== false,
     notify_draft_reminder: row.notify_draft_reminder !== false,
     notify_weekly_results: row.notify_weekly_results !== false,
+    notify_roster_setup: row.notify_roster_setup !== false,
     notify_gm_trade_approval: row.notify_gm_trade_approval !== false,
     notify_event_scores: row.notify_event_scores !== false,
   };
@@ -54,13 +57,26 @@ export async function loadNotificationPrefsForUser(
   const full = await admin
     .from("profiles")
     .select(
-      "notify_trade_proposals, notify_trade_accepted, notify_trade_finalized, notify_gm_trade_approval, notify_event_scores, notify_draft_reminder, notify_weekly_results"
+      "notify_trade_proposals, notify_trade_accepted, notify_trade_finalized, notify_gm_trade_approval, notify_event_scores, notify_draft_reminder, notify_weekly_results, notify_roster_setup"
     )
     .eq("id", userId)
     .maybeSingle();
 
   if (!full.error && full.data) {
     return rowToPrefs(full.data as Record<string, unknown>);
+  }
+
+  if (full.error && /notify_roster_setup/i.test(full.error.message ?? "")) {
+    const withoutRoster = await admin
+      .from("profiles")
+      .select(
+        "notify_trade_proposals, notify_trade_accepted, notify_trade_finalized, notify_gm_trade_approval, notify_event_scores, notify_draft_reminder, notify_weekly_results"
+      )
+      .eq("id", userId)
+      .maybeSingle();
+    if (!withoutRoster.error && withoutRoster.data) {
+      return rowToPrefs(withoutRoster.data as Record<string, unknown>);
+    }
   }
 
   const legacy = await admin
@@ -77,6 +93,7 @@ export async function loadNotificationPrefsForUser(
     notify_trade_finalized: base.notify_trade_proposals,
     notify_gm_trade_approval: true,
     notify_event_scores: true,
+    notify_roster_setup: true,
   };
 }
 

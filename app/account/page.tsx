@@ -136,6 +136,7 @@ export default async function AccountPage({
           initialNotifyEventScores={profile?.notify_event_scores ?? true}
           initialNotifyDraftReminder={profile?.notify_draft_reminder ?? true}
           initialNotifyWeeklyResults={profile?.notify_weekly_results ?? true}
+          initialNotifyRosterSetup={profile?.notify_roster_setup ?? true}
           initialMarketingOptIn={profile?.marketing_opt_in ?? false}
           initialAcceptedTermsAt={profile?.accepted_terms_at ?? null}
           initialAcceptedPrivacyAt={profile?.accepted_privacy_at ?? null}

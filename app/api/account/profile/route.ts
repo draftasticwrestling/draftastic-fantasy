@@ -81,6 +81,9 @@ export async function PATCH(request: Request) {
     if (typeof body.notify_weekly_results === "boolean") {
       updates.notify_weekly_results = body.notify_weekly_results;
     }
+    if (typeof body.notify_roster_setup === "boolean") {
+      updates.notify_roster_setup = body.notify_roster_setup;
+    }
     if (typeof body.marketing_opt_in === "boolean") {
       updates.marketing_opt_in = body.marketing_opt_in;
       updates.marketing_opt_in_at = body.marketing_opt_in ? nowIso : null;
@@ -192,7 +195,7 @@ export async function PATCH(request: Request) {
       .eq("id", user.id);
     if (
       error &&
-      /(marketing_opt_in|notify_trade_accepted|notify_trade_finalized|notify_gm_trade_approval|notify_event_scores|avatar_id|needs_avatar_selection)/i.test(
+      /(marketing_opt_in|notify_trade_accepted|notify_trade_finalized|notify_gm_trade_approval|notify_event_scores|notify_roster_setup|avatar_id|needs_avatar_selection)/i.test(
         error.message ?? ""
       )
     ) {
@@ -203,6 +206,7 @@ export async function PATCH(request: Request) {
       delete updates.notify_trade_finalized;
       delete updates.notify_gm_trade_approval;
       delete updates.notify_event_scores;
+      delete updates.notify_roster_setup;
       delete updates.avatar_id;
       delete updates.needs_avatar_selection;
       const fallback = await supabase

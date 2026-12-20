@@ -16,6 +16,7 @@ type Props = {
   initialNotifyEventScores: boolean;
   initialNotifyDraftReminder: boolean;
   initialNotifyWeeklyResults: boolean;
+  initialNotifyRosterSetup: boolean;
   initialMarketingOptIn: boolean;
   initialAcceptedTermsAt: string | null;
   initialAcceptedPrivacyAt: string | null;
@@ -32,6 +33,7 @@ export function AccountForm({
   initialNotifyEventScores,
   initialNotifyDraftReminder,
   initialNotifyWeeklyResults,
+  initialNotifyRosterSetup,
   initialMarketingOptIn,
   initialAcceptedTermsAt,
   initialAcceptedPrivacyAt,
@@ -47,6 +49,7 @@ export function AccountForm({
   const [notifyEventScores, setNotifyEventScores] = useState(initialNotifyEventScores);
   const [notifyDraftReminder, setNotifyDraftReminder] = useState(initialNotifyDraftReminder);
   const [notifyWeeklyResults, setNotifyWeeklyResults] = useState(initialNotifyWeeklyResults);
+  const [notifyRosterSetup, setNotifyRosterSetup] = useState(initialNotifyRosterSetup);
   const [marketingOptIn, setMarketingOptIn] = useState(initialMarketingOptIn);
   const [acceptedTermsChecked, setAcceptedTermsChecked] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -94,6 +97,7 @@ export function AccountForm({
           notify_event_scores: notifyEventScores,
           notify_draft_reminder: notifyDraftReminder,
           notify_weekly_results: notifyWeeklyResults,
+          notify_roster_setup: notifyRosterSetup,
           marketing_opt_in: marketingOptIn,
           accepted_terms_at: acceptedAt,
           accepted_privacy_at: acceptedAt,
@@ -205,6 +209,7 @@ export function AccountForm({
             notifyEventScores={notifyEventScores}
             notifyDraftReminder={notifyDraftReminder}
             notifyWeeklyResults={notifyWeeklyResults}
+            notifyRosterSetup={notifyRosterSetup}
             setNotifyTradeProposals={setNotifyTradeProposals}
             setNotifyTradeAccepted={setNotifyTradeAccepted}
             setNotifyTradeFinalized={setNotifyTradeFinalized}
@@ -212,6 +217,7 @@ export function AccountForm({
             setNotifyEventScores={setNotifyEventScores}
             setNotifyDraftReminder={setNotifyDraftReminder}
             setNotifyWeeklyResults={setNotifyWeeklyResults}
+            setNotifyRosterSetup={setNotifyRosterSetup}
           />
         </div>
         {needsRequiredAcceptance ? (
