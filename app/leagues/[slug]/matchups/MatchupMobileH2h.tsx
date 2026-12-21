@@ -4,6 +4,9 @@ import { formatMatchupTotalPts } from "@/lib/formatMatchupTotalPts";
 import type { MatchupWlt } from "@/lib/leagueMatchups";
 import type { LeagueMember } from "@/lib/leagues";
 import { MatchupOwnerAvatarRing } from "./MatchupOwnerHeading";
+import { MultiplierPickBox } from "./MultiplierPickControls";
+import { MultiplierAvailability } from "./MultiplierAvailability";
+import type { MultiplierWrestlerUse } from "./MultiplierPickControls";
 
 export type MatchupMobileTeamMasthead = {
   userId: string;
@@ -244,12 +247,16 @@ export function MatchupMobileH2hLineup({
   rowsRight,
   leagueSlug,
   wrestlerMeta,
+  pickOwners = null,
+  multiplierUses = null,
 }: {
   maxSlots: number;
   rowsLeft: MatchupMobileRosterRow[];
   rowsRight: MatchupMobileRosterRow[];
   leagueSlug: string;
   wrestlerMeta: Record<string, { image_url?: string | null; brand?: string | null }>;
+  pickOwners?: { left: string; right: string; viewerUserId: string } | null;
+  multiplierUses?: Record<string, MultiplierWrestlerUse> | null;
 }) {
   return (
     <div className="matchup-mobile-lineup">
@@ -288,6 +295,7 @@ export function MatchupMobileH2hLineup({
             <div className="matchup-mobile-slot-name-wrap matchup-mobile-slot-name-wrap--left">
               <SlotName row={left} leagueSlug={leagueSlug} />
               <ReleaseMark label={left?.releasedLabel} />
+              {multiplierUses && left?.wrestlerId ? <MultiplierAvailability uses={multiplierUses[left.wrestlerId]} /> : null}
             </div>
             <div className="matchup-mobile-slot-brand-line matchup-mobile-slot-brand-line--left">
               {left?.wrestlerId ? wrestlerMeta[left.wrestlerId]?.brand?.trim() || "\u00a0" : "\u00a0"}
@@ -301,6 +309,14 @@ export function MatchupMobileH2hLineup({
               </div>
             ) : null}
             <div className="matchup-mobile-slot-pts matchup-mobile-slot-pts--left">
+              {pickOwners && left?.wrestlerId ? (
+                <MultiplierPickBox
+                  wrestlerId={left.wrestlerId}
+                  ownerId={pickOwners.left}
+                  wrestlerName={left.name}
+                  kind={pickOwners.left === pickOwners.viewerUserId ? "multiply" : "block"}
+                />
+              ) : null}
               <SlotPoints row={left} />
             </div>
             {showNote ? (
@@ -316,6 +332,7 @@ export function MatchupMobileH2hLineup({
             <div className="matchup-mobile-slot-name-wrap matchup-mobile-slot-name-wrap--right">
               <SlotName row={right} leagueSlug={leagueSlug} />
               <ReleaseMark label={right?.releasedLabel} />
+              {multiplierUses && right?.wrestlerId ? <MultiplierAvailability uses={multiplierUses[right.wrestlerId]} /> : null}
             </div>
             <div className="matchup-mobile-slot-brand-line matchup-mobile-slot-brand-line--right">
               {right?.wrestlerId ? wrestlerMeta[right.wrestlerId]?.brand?.trim() || "\u00a0" : "\u00a0"}
@@ -342,6 +359,14 @@ export function MatchupMobileH2hLineup({
             </div>
             <div className="matchup-mobile-slot-pts matchup-mobile-slot-pts--right">
               <SlotPoints row={right} />
+              {pickOwners && right?.wrestlerId ? (
+                <MultiplierPickBox
+                  wrestlerId={right.wrestlerId}
+                  ownerId={pickOwners.right}
+                  wrestlerName={right.name}
+                  kind={pickOwners.right === pickOwners.viewerUserId ? "multiply" : "block"}
+                />
+              ) : null}
             </div>
             {showNote ? (
               <div className="matchup-mobile-slot-txn matchup-mobile-slot-txn--right">

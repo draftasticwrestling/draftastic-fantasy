@@ -4,11 +4,14 @@ import {
 } from "@/lib/rosterStintActivityEnrichment";
 import { getEventBroadcastStartMs } from "@/lib/eventBroadcastStart";
 import { createClient } from "@/lib/supabase/server";
+import { getAdminClient } from "@/lib/supabase/admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   getEffectiveLeagueStartDate,
+  getLeagueMembers,
   getLeagueScoring,
   getRosterStintsForLeague,
+  getRostersForLeagueForWeek,
   getWrestlerDisplayNamesByIds,
 } from "@/lib/leagues";
 import { getPointsForSingleEvent } from "@/lib/scoring/aggregateWrestlerPoints.js";
@@ -22,7 +25,6 @@ import {
 } from "@/lib/scoring/rosterStintEventWindow";
 import { getWeeklyMatchupStructure } from "@/lib/publicLeagueMatchups";
 import {
-  BELT_REIGN_INFERENCE_EVENTS_FROM,
   computeEndOfMonthBeltPointsForSingleMonth,
   computeWeeklyBeltHoldPointsForWeekEndSunday,
   firstLegacyCalendarMonthEndEligibleForLeagueStart,
@@ -63,14 +65,19 @@ import {
   CHAMPIONSHIP_CHANGES_TABLE_NAME,
   inferReignsFromChampionshipChanges,
 } from "@/lib/championshipCurrentFromChanges";
-import { EVENT_STATUSES_FOR_SCORING, EVENT_STATUSES_FOR_WEEK_SCHEDULE, SCORING_EVENTS_FETCH_LIMIT } from "@/lib/eventsScoring";
+import { getBeltTimelineEvents, getLeagueScoringFingerprint, getScoringEvents, scoringCacheTtlMs } from "@/lib/scoringEvents";
+import { cache as reactCache } from "react";
 import {
   getMondayOfWeek,
   getSundayOfWeek,
   getWeekEndForWeekStart,
   getWeeksInRange,
 } from "@/lib/fantasyWeekBounds";
-
+import {
+  applyMultiplierWeekScores,
+  leagueUsesMultipliers,
+  lockMultiplierWeekIfNeeded,
+} from "@/lib/multiplierLeague";
 export { getMondayOfWeek, getSundayOfWeek, getWeekEndForWeekStart, getWeeksInRange };
 
 /** Last day of month that falls within [weekStart, weekEnd], or null. */
@@ -112,7 +119,7 @@ function accumulateOwnerEventPointsForCalendarWeek(
     id: string;
     name: string | null;
     date: string | null;
-    matches: unknown;
+    matches?: unknown;
     broadcast_start_ts?: string | null;
   }>,
   weekStartMonday: string,
@@ -237,13 +244,13 @@ export async function getPointsByOwnerForLeagueForWeek(
   const supabase = supabaseOverride ?? (await createClient());
   const { data: league } = await supabase
     .from("leagues")
-    .select("id, start_date, end_date, draft_date, season_slug, include_nxt, league_type")
+    .select("id, slug, start_date, end_date, draft_date, season_slug, include_nxt, league_type")
     .eq("id", leagueId)
     .single();
   if (!league) return {};
 
   const leagueStart = getEffectiveLeagueStartDate(
-    league as { start_date: string | null; draft_date?: string | null; end_date?: string | null; season_slug?: string | null }
+    league as { start_date: string | null; draft_date?: string | null; end_date?: string | null; season_slug?: string | null; slug?: string | null }
   );
   const weekEndSunday = getWeekEndForWeekStart(weekStartMonday, leagueStart);
   const leagueEnd = league.end_date ?? "";
@@ -255,25 +262,7 @@ export async function getPointsByOwnerForLeagueForWeek(
     (league as { league_type?: string | null }).league_type
   );
 
-  const eventsSelectWithStart = supabase
-    .from("events")
-    .select("id, name, date, broadcast_start_ts, matches")
-    .in("status", [...EVENT_STATUSES_FOR_SCORING])
-    .order("date", { ascending: true })
-    .limit(SCORING_EVENTS_FETCH_LIMIT);
-  const { data: eventsWithStart, error: eventsErr } = await eventsSelectWithStart;
-  const events =
-    eventsWithStart ??
-    (eventsErr && /column.*broadcast_start_ts does not exist/i.test(eventsErr.message ?? "")
-      ? (
-          await supabase
-            .from("events")
-            .select("id, name, date, matches")
-            .in("status", [...EVENT_STATUSES_FOR_SCORING])
-            .order("date", { ascending: true })
-            .limit(SCORING_EVENTS_FETCH_LIMIT)
-        ).data ?? []
-      : []);
+  const events = await getScoringEvents();
 
   const allInRange = (events ?? []).filter((e) => {
     const d = (e.date ?? "").toString().slice(0, 10);
@@ -365,13 +354,13 @@ export async function getPointsByOwnerByWrestlerForWeek(
   const supabase = await createClient();
   const { data: league } = await supabase
     .from("leagues")
-    .select("id, start_date, end_date, draft_date, season_slug, include_nxt, league_type")
+    .select("id, slug, start_date, end_date, draft_date, season_slug, include_nxt, league_type")
     .eq("id", leagueId)
     .single();
   if (!league) return {};
 
   const leagueStart = getEffectiveLeagueStartDate(
-    league as { start_date: string | null; draft_date?: string | null; end_date?: string | null; season_slug?: string | null }
+    league as { start_date: string | null; draft_date?: string | null; end_date?: string | null; season_slug?: string | null; slug?: string | null }
   );
   const weekEndSunday = getWeekEndForWeekStart(weekStartMonday, leagueStart);
   const leagueEnd = league.end_date ?? "";
@@ -383,25 +372,7 @@ export async function getPointsByOwnerByWrestlerForWeek(
     (league as { league_type?: string | null }).league_type
   );
 
-  const eventsSelectWithStart = supabase
-    .from("events")
-    .select("id, name, date, broadcast_start_ts, matches")
-    .in("status", [...EVENT_STATUSES_FOR_SCORING])
-    .order("date", { ascending: true })
-    .limit(SCORING_EVENTS_FETCH_LIMIT);
-  const { data: eventsWithStart, error: eventsErr } = await eventsSelectWithStart;
-  const events =
-    eventsWithStart ??
-    (eventsErr && /column.*broadcast_start_ts does not exist/i.test(eventsErr.message ?? "")
-      ? (
-          await supabase
-            .from("events")
-            .select("id, name, date, matches")
-            .in("status", [...EVENT_STATUSES_FOR_SCORING])
-            .order("date", { ascending: true })
-            .limit(SCORING_EVENTS_FETCH_LIMIT)
-        ).data ?? []
-      : []);
+  const events = await getScoringEvents();
 
   const allInRange = (events ?? []).filter((e) => {
     const d = (e.date ?? "").toString().slice(0, 10);
@@ -506,6 +477,99 @@ export type GetLeagueWeeklyMatchupsOptions = {
   scoringStartYmd?: string | null;
 };
 
+const cacheFn: <T extends (...args: never[]) => unknown>(fn: T) => T =
+  typeof reactCache === "function"
+    ? (reactCache as <T extends (...args: never[]) => unknown>(fn: T) => T)
+    : ((fn) => fn);
+
+const matchupMemoryCache =
+  ((globalThis as { __draftasticMatchupCache?: Map<string, { expires: number; value: WeeklyMatchupResult[] }> })
+    .__draftasticMatchupCache ??= new Map());
+
+async function dueMultiplierWeeksNeedLock(leagueId: string): Promise<boolean> {
+  const supabase = await createClient();
+  const { data: league } = await supabase
+    .from("leagues")
+    .select("id, slug, start_date, end_date, draft_date, season_slug, draft_status")
+    .eq("id", leagueId)
+    .maybeSingle();
+  if (!league || !leagueUsesMultipliers((league as { slug?: string | null }).slug)) return false;
+  if ((league as { draft_status?: string | null }).draft_status !== "completed") return false;
+  const start = getEffectiveLeagueStartDate(
+    league as {
+      start_date: string | null;
+      draft_date?: string | null;
+      end_date?: string | null;
+      season_slug?: string | null;
+      slug?: string | null;
+    }
+  );
+  const end = (league as { end_date?: string | null }).end_date ?? "";
+  if (!start || !end) return false;
+  const members = await getLeagueMembers(leagueId);
+  if (members.length === 0) return false;
+  const weeks = getWeeksInRange(start, end);
+  const picksClient = getAdminClient() ?? supabase;
+  const [{ data: rawEvents }, { data: lockedPicks }] = await Promise.all([
+    supabase
+      .from("events")
+      .select("id, name, date, broadcast_start_ts")
+      .gte("date", start)
+      .lte("date", end)
+      .order("date", { ascending: true }),
+    picksClient
+      .from("league_multiplier_picks")
+      .select("user_id, week_start, locked_at")
+      .eq("league_id", leagueId)
+      .not("locked_at", "is", null),
+  ]);
+  const events = (rawEvents ?? []) as {
+    id: string;
+    name: string | null;
+    date: string | null;
+    broadcast_start_ts?: string | null;
+  }[];
+  const lockedByWeek = new Map<string, Set<string>>();
+  for (const pick of (lockedPicks ?? []) as { user_id: string; week_start: string; locked_at: string | null }[]) {
+    const week = String(pick.week_start ?? "").slice(0, 10);
+    if (!lockedByWeek.has(week)) lockedByWeek.set(week, new Set());
+    lockedByWeek.get(week)!.add(pick.user_id);
+  }
+  const now = Date.now();
+  for (const weekStart of weeks) {
+    const weekEnd = getWeekEndForWeekStart(weekStart, start);
+    const raw = events.find((event) => {
+      const date = String(event.date ?? "").slice(0, 10);
+      return date >= weekStart && date <= weekEnd && (event.name ?? "").toLowerCase().includes("raw");
+    });
+    const lockMs = raw ? getEventBroadcastStartMs(raw) : null;
+    if (lockMs == null || now < lockMs) continue;
+    const lockedUsers = lockedByWeek.get(weekStart) ?? new Set<string>();
+    if (members.some((member) => !lockedUsers.has(member.user_id))) return true;
+  }
+  return false;
+}
+
+const getLeagueWeeklyMatchupsRequest = cacheFn(
+  async (leagueId: string, optsKey: string): Promise<WeeklyMatchupResult[]> => {
+    const opts = optsKey ? (JSON.parse(optsKey) as GetLeagueWeeklyMatchupsOptions) : undefined;
+    const needsLock = await dueMultiplierWeeksNeedLock(leagueId);
+    if (!needsLock) {
+      const fingerprint = await getLeagueScoringFingerprint(leagueId);
+      const cacheKey = `${leagueId}:${fingerprint}:${optsKey}`;
+      const cached = matchupMemoryCache.get(cacheKey);
+      if (cached && cached.expires > Date.now()) return cached.value;
+    }
+    const value = await computeLeagueWeeklyMatchups(leagueId, undefined, opts);
+    const fingerprint = await getLeagueScoringFingerprint(leagueId);
+    matchupMemoryCache.set(`${leagueId}:${fingerprint}:${optsKey}`, {
+      expires: Date.now() + scoringCacheTtlMs(fingerprint),
+      value,
+    });
+    return value;
+  }
+);
+
 /**
  * All weekly matchups for a league. Winner = most event points that week (tie = no winner).
  * Draftastic Championship: first week winner gets +5; same holder next week +4 retain; new winner +5.
@@ -519,10 +583,21 @@ export async function getLeagueWeeklyMatchups(
   supabaseOverride?: SupabaseClient,
   opts?: GetLeagueWeeklyMatchupsOptions
 ): Promise<WeeklyMatchupResult[]> {
+  if (!supabaseOverride) {
+    return getLeagueWeeklyMatchupsRequest(leagueId, opts ? JSON.stringify(opts) : "");
+  }
+  return computeLeagueWeeklyMatchups(leagueId, supabaseOverride, opts);
+}
+
+async function computeLeagueWeeklyMatchups(
+  leagueId: string,
+  supabaseOverride?: SupabaseClient,
+  opts?: GetLeagueWeeklyMatchupsOptions
+): Promise<WeeklyMatchupResult[]> {
   const supabase = supabaseOverride ?? (await createClient());
   const { data: league } = await supabase
     .from("leagues")
-    .select("id, start_date, end_date, draft_date, league_type, season_slug")
+    .select("id, slug, start_date, end_date, draft_date, league_type, season_slug, max_teams, draft_status")
     .eq("id", leagueId)
     .single();
   if (!league) return [];
@@ -536,6 +611,7 @@ export async function getLeagueWeeklyMatchups(
           draft_date?: string | null;
           end_date?: string | null;
           season_slug?: string | null;
+          slug?: string | null;
         }
       );
   const end = league.end_date ?? "";
@@ -574,40 +650,17 @@ export async function getLeagueWeeklyMatchups(
       firstEligibleMonthEnd = firstLegacyCalendarMonthEndEligibleForLeagueStart(start);
     }
 
-    const beltEventStatuses = useWeeklyBelt ? EVENT_STATUSES_FOR_WEEK_SCHEDULE : [...EVENT_STATUSES_FOR_SCORING];
-
     /** Belt inference must see the full event timeline in range; explicit limit avoids PostgREST default ~1000 oldest rows. */
-    const [{ data: tableReigns }, eventsRes, changesRes] = await Promise.all([
+    const [{ data: tableReigns }, eventsInRangeRaw, changesRes] = await Promise.all([
       supabase.from("championship_history").select("*"),
-      supabase
-        .from("events")
-        .select("id, name, date, matches, broadcast_start_ts, status")
-        .in("status", [...beltEventStatuses])
-        .gte("date", BELT_REIGN_INFERENCE_EVENTS_FROM)
-        .lte("date", end)
-        .order("date", { ascending: true })
-        .limit(SCORING_EVENTS_FETCH_LIMIT),
+      getBeltTimelineEvents(end, useWeeklyBelt),
       supabase
         .from(CHAMPIONSHIP_CHANGES_TABLE_NAME)
         .select("championship_type, champion, champion_slug, date")
         .order("date", { ascending: true }),
     ]);
     type EventRowForReignInference = Parameters<typeof inferReignsFromEvents>[0][number];
-    let eventsInRange = (eventsRes.data ?? []) as EventRowForReignInference[];
-    if (
-      eventsRes.error &&
-      /column.*broadcast_start_ts does not exist/i.test(eventsRes.error.message ?? "")
-    ) {
-      const { data: ev2 } = await supabase
-        .from("events")
-        .select("id, name, date, matches, status")
-        .in("status", [...beltEventStatuses])
-        .gte("date", BELT_REIGN_INFERENCE_EVENTS_FROM)
-        .lte("date", end)
-        .order("date", { ascending: true })
-        .limit(SCORING_EVENTS_FETCH_LIMIT);
-      eventsInRange = (ev2 ?? []) as EventRowForReignInference[];
-    }
+    let eventsInRange = eventsInRangeRaw as EventRowForReignInference[];
     useBroadcastForMonthlyBelt = eventsInRange.some((e) => getEventBroadcastStartMs(e) != null);
     const changesRows = changesRes.error ? [] : (changesRes.data ?? []);
     const changesReigns = inferReignsFromChampionshipChanges(changesRows);
@@ -833,6 +886,55 @@ export async function getLeagueWeeklyMatchups(
       }
     }
 
+    if (leagueUsesMultipliers((league as { slug?: string | null }).slug)) {
+      const members = await getLeagueMembers(leagueId);
+      const memberUserIds = members.map((member) => member.user_id);
+      const seededMemberUserIds = await getXpSeededMemberUserIds(memberUserIds, supabase);
+      const scheduled = getScheduledMatchupsForWeek({
+        weekStart,
+        weekStarts: weeksAll,
+        memberUserIds,
+        seededMemberUserIds,
+        maxTeams: (league as { max_teams?: number | null }).max_teams ?? null,
+        draftStatus: (league as { draft_status?: string | null }).draft_status ?? null,
+        weeklyResults: results,
+        leagueSlug: (league as { slug?: string | null }).slug,
+      });
+      if (scheduled.length > 0) {
+        const opponentIdsByUser: Record<string, string[]> = {};
+        for (const game of scheduled) {
+          for (const userId of game.userIds) {
+            opponentIdsByUser[userId] = game.userIds.filter((id) => id !== userId);
+          }
+        }
+        const weekRosters = await getRostersForLeagueForWeek(leagueId, weekStart);
+        const wrestlerIds = [...new Set(Object.values(weekRosters).flat().map((entry) => entry.wrestler_id))];
+        const { data: nameRows } = wrestlerIds.length
+          ? await supabase.from("wrestlers").select("id, name").in("id", wrestlerIds)
+          : { data: [] as { id: string; name: string | null }[] };
+        const names = Object.fromEntries(
+          ((nameRows ?? []) as { id: string; name: string | null }[]).map((row) => [row.id, row.name ?? row.id])
+        );
+        const picks = await lockMultiplierWeekIfNeeded({
+          leagueId,
+          weekStart,
+          weekEnd,
+          memberUserIds,
+          opponentIdsByUser,
+          rosters: weekRosters,
+          names,
+          scheduledWeeks: weeksAll,
+        });
+        const byWrestler = await getPointsByOwnerByWrestlerForWeek(leagueId, weekStart);
+        pointsByUserId = applyMultiplierWeekScores({
+          pointsByUserId,
+          pointsByOwnerByWrestler: byWrestler,
+          picks,
+          opponentIdsByUser,
+        });
+      }
+    }
+
     const leagueStartYmd = start.slice(0, 10);
     const leagueEndYmd = end.slice(0, 10);
     const weekScoringFinalized = fantasyWeekBeltScoringUnlocked(
@@ -926,7 +1028,7 @@ export async function getMonthlyBeltBySlugForWeek(
   const supabase = await createClient();
   const { data: league } = await supabase
     .from("leagues")
-    .select("id, start_date, end_date, draft_date, league_type, season_slug")
+    .select("id, slug, start_date, end_date, draft_date, league_type, season_slug")
     .eq("id", leagueId)
     .single();
   if (!league) return emptyMatchupTitleHold();
@@ -935,7 +1037,7 @@ export async function getMonthlyBeltBySlugForWeek(
   if (!leagueMatchupIncludesTitleHold(leagueType)) return emptyMatchupTitleHold();
 
   const start = getEffectiveLeagueStartDate(
-    league as { start_date: string | null; draft_date?: string | null; end_date?: string | null; season_slug?: string | null }
+    league as { start_date: string | null; draft_date?: string | null; end_date?: string | null; season_slug?: string | null; slug?: string | null }
   );
   const end = league.end_date ?? "";
   const seasonSlug = (league as { season_slug?: string | null }).season_slug ?? null;
@@ -961,19 +1063,9 @@ export async function getMonthlyBeltBySlugForWeek(
     }
   }
 
-  const beltEventStatuses = useWeeklyBelt ? EVENT_STATUSES_FOR_WEEK_SCHEDULE : [...EVENT_STATUSES_FOR_SCORING];
-  const beltEventSelect = "id, name, date, broadcast_start_ts, matches, status";
-
-  const [tableReignsRes, eventsRes, changesRes] = await Promise.all([
+  const [tableReignsRes, eventsInRangeRaw, changesRes] = await Promise.all([
     supabase.from("championship_history").select("*"),
-    supabase
-      .from("events")
-      .select(beltEventSelect)
-      .in("status", [...beltEventStatuses])
-      .gte("date", BELT_REIGN_INFERENCE_EVENTS_FROM)
-      .lte("date", end)
-      .order("date", { ascending: true })
-      .limit(SCORING_EVENTS_FETCH_LIMIT),
+    getBeltTimelineEvents(end, useWeeklyBelt),
     supabase
       .from(CHAMPIONSHIP_CHANGES_TABLE_NAME)
       .select("championship_type, champion, champion_slug, date")
@@ -988,18 +1080,7 @@ export async function getMonthlyBeltBySlugForWeek(
     status?: string | null;
     broadcast_start_ts?: string | null;
   };
-  let eventsInRange = (eventsRes.data ?? null) as BeltEventRow[] | null;
-  if (eventsRes.error && /broadcast_start_ts/i.test(eventsRes.error.message ?? "")) {
-    const retry = await supabase
-      .from("events")
-      .select("id, name, date, matches, status")
-      .in("status", [...beltEventStatuses])
-      .gte("date", BELT_REIGN_INFERENCE_EVENTS_FROM)
-      .lte("date", end)
-      .order("date", { ascending: true })
-      .limit(SCORING_EVENTS_FETCH_LIMIT);
-    eventsInRange = (retry.data ?? null) as BeltEventRow[] | null;
-  }
+  let eventsInRange = eventsInRangeRaw as BeltEventRow[] | null;
   const changesRows = changesRes.error ? [] : (changesRes.data ?? []);
   const changesReigns = inferReignsFromChampionshipChanges(changesRows);
   let evForInfer = eventsInRange ?? [];
@@ -2112,7 +2193,7 @@ export async function getPointsByOwnerForLeagueWithBonuses(
     .maybeSingle();
   const leagueType = (league as { league_type?: string | null } | null)?.league_type ?? null;
 
-  const scoring = await getLeagueScoring(leagueId, supabase, {
+  const scoring = await getLeagueScoring(leagueId, supabaseOverride, {
     scoringStartYmd: opts?.scoringStartYmd,
   });
   // Season-overall and pure H2H leagues should use pure event points (no owner matchup bonus points).

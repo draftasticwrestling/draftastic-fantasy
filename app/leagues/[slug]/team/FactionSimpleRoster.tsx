@@ -5,6 +5,8 @@ import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { RosterCardGrid, type RosterCardWrestler } from "./RosterCardGrid";
 import type { SalaryCapMoveRoom } from "@/app/wrestlers/SalaryCapDropChoice";
+import { MultiplierPickBox, type MultiplierWrestlerUse } from "../matchups/MultiplierPickControls";
+import { MultiplierAvailability } from "../matchups/MultiplierAvailability";
 
 type ViewMode = "list" | "cards" | "matches";
 
@@ -43,6 +45,8 @@ type Props = {
   salaryCapSummary?: { spent: number; budget: number } | null;
   /** This week's add and drop room, used when Drop asks whether to spend now. */
   salaryCapMove?: SalaryCapMoveRoom | null;
+  multiplierPick?: { kind: "multiply" | "block"; ownerId: string } | null;
+  multiplierUses?: Record<string, MultiplierWrestlerUse> | null;
 };
 
 export function FactionSimpleRoster({
@@ -63,6 +67,8 @@ export function FactionSimpleRoster({
   initialLayout,
   salaryCapSummary = null,
   salaryCapMove = null,
+  multiplierPick = null,
+  multiplierUses = null,
 }: Props) {
   const showSalaryCapCost = wrestlers.some((w) => w.salaryCapCost != null);
   const router = useRouter();
@@ -360,6 +366,8 @@ export function FactionSimpleRoster({
           isOwnTeam={isOwnFaction}
           tradeLockedWrestlerIds={isOwnFaction ? tradeLockedWrestlerIds : []}
           salaryCapMove={salaryCapMove}
+          multiplierPick={multiplierPick}
+          multiplierUses={multiplierUses}
         />
       ) : (
         <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
@@ -385,6 +393,21 @@ export function FactionSimpleRoster({
                       <Link href={href} style={{ color: "#111", textDecoration: "none" }}>
                         {w.name ?? w.id}
                       </Link>
+                      {multiplierUses ? (
+                        <div style={{ marginTop: 3 }}>
+                          <MultiplierAvailability uses={multiplierUses[w.id]} />
+                        </div>
+                      ) : null}
+                      {multiplierPick ? (
+                        <div style={{ marginTop: 4 }}>
+                          <MultiplierPickBox
+                            wrestlerId={w.id}
+                            ownerId={multiplierPick.ownerId}
+                            wrestlerName={w.name ?? w.id}
+                            kind={multiplierPick.kind}
+                          />
+                        </div>
+                      ) : null}
                     </td>
                     {showSalaryCapCost ? (
                       <td style={{ padding: "10px 6px", fontWeight: 800, color: "#166534" }}>

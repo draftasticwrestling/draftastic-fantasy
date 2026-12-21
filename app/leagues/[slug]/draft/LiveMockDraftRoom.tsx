@@ -12,11 +12,13 @@ import { reportSiteIssue } from "@/app/components/siteIssueReport";
 import {
   expireLiveDraftClockAction,
   makeDraftPickWithStateAction,
+  saveLiveDraftQueueAction,
+  setGmLiveDraftAutoPickAction,
   setLiveDraftAutoPickAction,
   syncLiveDraftRoomAction,
 } from "./actions";
 
-type Tab = "players" | "queue" | "team" | "room";
+type Tab = "players" | "queue" | "board" | "team" | "room";
 type Brand = "Raw" | "SmackDown" | "NXT" | "Other";
 type Gender = "M" | "F" | "U";
 
@@ -62,6 +64,8 @@ type Props = {
   viewerUserId: string | null;
   viewerIsCommissioner: boolean;
   priorityList: string[];
+  liveQueue?: string[];
+  gmAutoUserIds?: string[];
   draftStyle: "snake" | "linear";
   rosterSize: number;
   minFemale: number;
@@ -155,6 +159,8 @@ export function LiveMockDraftRoom({
   viewerUserId,
   viewerIsCommissioner,
   priorityList,
+  liveQueue = [],
+  gmAutoUserIds = [],
   draftStyle,
   rosterSize,
   minFemale,
@@ -170,7 +176,9 @@ export function LiveMockDraftRoom({
     new Set(includeNxt ? ["Raw", "SmackDown", "NXT"] : ["Raw", "SmackDown"])
   );
   const [pointsPeriod, setPointsPeriod] = useState<PointsPeriod>("allTime");
-  const queue = priorityList;
+  const board = priorityList;
+  const [queue, setQueue] = useState(liveQueue);
+  const [gmAutoIds, setGmAutoIds] = useState(gmAutoUserIds);
   const [autopick, setAutopick] = useState(viewerAutoPick);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [pickError, setPickError] = useState<string | null>(null);
@@ -566,6 +574,39 @@ export function LiveMockDraftRoom({
     document.getElementById("live-pick-current")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [slot]);
 
+  function persistQueue(next: string[]) {
+    setQueue(next);
+    void saveLiveDraftQueueAction(leagueId, next).then((result) => {
+      if (result.error) setPickError(result.error);
+    });
+  }
+
+  function toggleQueue(wrestlerId: string) {
+    persistQueue(queue.includes(wrestlerId) ? queue.filter((id) => id !== wrestlerId) : [...queue, wrestlerId]);
+  }
+
+  function moveQueue(wrestlerId: string, delta: number) {
+    const at = queue.indexOf(wrestlerId);
+    const nextAt = at + delta;
+    if (at < 0 || nextAt < 0 || nextAt >= queue.length) return;
+    const next = queue.slice();
+    const [row] = next.splice(at, 1);
+    next.splice(nextAt, 0, row!);
+    persistQueue(next);
+  }
+
+  function toggleGmAuto(userId: string) {
+    if (!viewerIsCommissioner) return;
+    const enabled = !gmAutoIds.includes(userId);
+    setGmAutoIds((current) => (enabled ? [...current, userId] : current.filter((id) => id !== userId)));
+    void setGmLiveDraftAutoPickAction(leagueSlug, userId, enabled).then((result) => {
+      if (result.error) {
+        setGmAutoIds((current) => (enabled ? current.filter((id) => id !== userId) : [...current, userId]));
+        setPickError(result.error);
+      }
+    });
+  }
+
   async function draftWrestler(wrestlerId: string) {
     if (!canDraft || pendingId || taken.has(wrestlerId)) return;
     if (need && genderOf(byId.get(wrestlerId)?.gender) !== need) return;
@@ -706,6 +747,7 @@ export function LiveMockDraftRoom({
                 if (!seat) return null;
                 const pick = pickByOverall.get(overall);
                 const wrestler = pick ? byId.get(pick.wrestler_id) : undefined;
+                const pickName = wrestler?.name ?? pick?.wrestler_name ?? pick?.wrestler_id ?? null;
                 const isCurrent = overall === slot && drafting;
                 const nextOverall = overall + 1;
                 const nextExists = order.some((row) => row.overall_pick === nextOverall);
@@ -724,14 +766,14 @@ export function LiveMockDraftRoom({
                     id={isCurrent ? "live-pick-current" : undefined}
                     className={`${styles.cell} ${wrestlerBrand ? brandClass(wrestlerBrand) : ""} ${
                       isCurrent ? styles.onClock : ""
-                    } ${seat.user_id === viewerUserId && wrestler ? styles.youCell : ""}`}
+                    } ${seat.user_id === viewerUserId && pick ? styles.youCell : ""}`}
                   >
-                    {wrestler ? (
+                    {pick && pickName ? (
                       <>
                         <span className={styles.cellPick}>{label}</span>
-                        <span className={styles.cellName}>{wrestler.name ?? pick?.wrestler_name}</span>
+                        <span className={styles.cellName}>{pickName}</span>
                         <span className={styles.cellMeta}>
-                          {BRAND_SHORT[wrestlerBrand ?? "Other"]} · {formatPoints(pointsById.get(wrestler.id) ?? 0)}
+                          {BRAND_SHORT[wrestlerBrand ?? "Other"]} · {formatPoints(pointsById.get(pick.wrestler_id) ?? 0)}
                         </span>
                       </>
                     ) : isCurrent ? (
@@ -759,7 +801,8 @@ export function LiveMockDraftRoom({
             {(
               [
                 ["players", "Wrestlers"],
-                ["queue", "Big Board"],
+                ["queue", "Queue"],
+                ["board", "Big Board"],
                 ["team", "Team"],
                 ["room", "Room"],
               ] as const
@@ -868,7 +911,22 @@ export function LiveMockDraftRoom({
                           {formatPoints(row.points)} pts
                         </span>
                       </div>
-                      <span className={styles.rank}>{row.rank}</span>
+                      <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
+                        <span className={styles.rank}>{row.rank}</span>
+                        <button
+                          type="button"
+                          className={styles.queueBtn}
+                          data-on={queue.includes(row.wrestler.id) ? "true" : "false"}
+                          aria-label={
+                            queue.includes(row.wrestler.id)
+                              ? `Remove ${row.wrestler.name ?? row.wrestler.id} from queue`
+                              : `Add ${row.wrestler.name ?? row.wrestler.id} to queue`
+                          }
+                          onClick={() => toggleQueue(row.wrestler.id)}
+                        >
+                          {queue.includes(row.wrestler.id) ? "✓" : "+"}
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
@@ -879,31 +937,79 @@ export function LiveMockDraftRoom({
             {tab === "queue" ? (
               <>
                 <p className={styles.hint}>
-                  Your Big Board. Draft from this list on your turn. Auto-pick uses it and skips anyone who is injured.
+                  Queue the next few wrestlers you want. You still tap Draft on your turn. If the clock runs out, auto-draft
+                  uses this queue first, then your Big Board.
                 </p>
-                {queue.length === 0 ? <p className={styles.emptyNote}>Your Big Board is empty.</p> : null}
-                {queue.map((id) => {
-                  const wrestler = byId.get(id);
-                  const takenAlready = taken.has(id);
-                  const blocked = Boolean(need && genderOf(wrestler?.gender) !== need);
-                  return (
-                    <div key={id} className={styles.queueRow}>
-                      <button
-                        type="button"
-                        className={styles.draftBtn}
-                        disabled={!canDraft || takenAlready || blocked || !wrestler || pendingId != null}
-                        onClick={() => void draftWrestler(id)}
-                      >
-                        {pendingId === id ? "…" : "Draft"}
-                      </button>
-                      <strong>
-                        {wrestler?.name ?? id}
-                        {injuredOf(wrestler?.status) ? <InjuryMark /> : null}
-                        {takenAlready ? " · drafted" : ""}
-                      </strong>
-                    </div>
-                  );
-                })}
+                {queue.filter((id) => !taken.has(id)).length === 0 ? (
+                  <p className={styles.emptyNote}>Your queue is empty. Add wrestlers from the Wrestlers tab.</p>
+                ) : null}
+                {queue
+                  .filter((id) => !taken.has(id))
+                  .map((id, queueIndex) => {
+                    const wrestler = byId.get(id);
+                    const blocked = Boolean(need && genderOf(wrestler?.gender) !== need);
+                    return (
+                      <div key={id} className={styles.queueRow}>
+                        <span className={styles.pickNo}>{queueIndex + 1}</span>
+                        <button
+                          type="button"
+                          className={styles.draftBtn}
+                          disabled={!canDraft || blocked || !wrestler || pendingId != null}
+                          onClick={() => void draftWrestler(id)}
+                        >
+                          {pendingId === id ? "…" : "Draft"}
+                        </button>
+                        <strong>
+                          {wrestler?.name ?? id}
+                          {injuredOf(wrestler?.status) ? <InjuryMark /> : null}
+                        </strong>
+                        <div className={styles.iconBtns}>
+                          <button type="button" aria-label="Move up" onClick={() => moveQueue(id, -1)}>
+                            ↑
+                          </button>
+                          <button type="button" aria-label="Move down" onClick={() => moveQueue(id, 1)}>
+                            ↓
+                          </button>
+                          <button type="button" aria-label="Remove from queue" onClick={() => toggleQueue(id)}>
+                            ×
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+              </>
+            ) : null}
+
+            {tab === "board" ? (
+              <>
+                <p className={styles.hint}>
+                  Your Big Board. Drafted wrestlers drop off this list. Auto-draft uses it after your queue.
+                </p>
+                {board.filter((id) => !taken.has(id)).length === 0 ? (
+                  <p className={styles.emptyNote}>No remaining wrestlers on your Big Board.</p>
+                ) : null}
+                {board
+                  .filter((id) => !taken.has(id))
+                  .map((id) => {
+                    const wrestler = byId.get(id);
+                    const blocked = Boolean(need && genderOf(wrestler?.gender) !== need);
+                    return (
+                      <div key={id} className={styles.queueRow}>
+                        <button
+                          type="button"
+                          className={styles.draftBtn}
+                          disabled={!canDraft || blocked || !wrestler || pendingId != null}
+                          onClick={() => void draftWrestler(id)}
+                        >
+                          {pendingId === id ? "…" : "Draft"}
+                        </button>
+                        <strong>
+                          {wrestler?.name ?? id}
+                          {injuredOf(wrestler?.status) ? <InjuryMark /> : null}
+                        </strong>
+                      </div>
+                    );
+                  })}
               </>
             ) : null}
 
@@ -928,10 +1034,23 @@ export function LiveMockDraftRoom({
                       <strong>
                         {member.user_id === viewerUserId ? "You" : factionDisplayName(member, "Manager")}
                       </strong>
-                      <span style={{ color: here ? "#0d7d0d" : "var(--color-text-muted)" }}>
+                      <span style={{ color: here ? "#0d7d0d" : "var(--color-text-muted)", textAlign: "right" }}>
                         {here ? "In the room" : "Away"}
                         {" · "}
                         {isReady ? "Ready" : "Not ready"}
+                        {viewerIsCommissioner && member.user_id !== viewerUserId ? (
+                          <>
+                            {" · "}
+                            <button
+                              type="button"
+                              className={styles.queueBtn}
+                              data-on={gmAutoIds.includes(member.user_id) ? "true" : "false"}
+                              onClick={() => toggleGmAuto(member.user_id)}
+                            >
+                              {gmAutoIds.includes(member.user_id) ? "Auto-draft on" : "Auto-draft"}
+                            </button>
+                          </>
+                        ) : null}
                       </span>
                     </li>
                   );
@@ -958,6 +1077,7 @@ export function LiveMockDraftRoom({
                       .map((seat) => {
                         const pick = pickByOverall.get(seat.overall_pick);
                         const wrestler = pick ? byId.get(pick.wrestler_id) : undefined;
+                        const pickName = wrestler?.name ?? pick?.wrestler_name ?? pick?.wrestler_id ?? null;
                         const round = Math.ceil(seat.overall_pick / teamCount);
                         const pickInRound = ((seat.overall_pick - 1) % teamCount) + 1;
                         return (
@@ -965,13 +1085,13 @@ export function LiveMockDraftRoom({
                             <span className={styles.pickNo}>
                               {round}.{pickInRound}
                             </span>
-                            {wrestler ? (
+                            {pick && pickName ? (
                               <>
-                                <WrestlerHeadshotImage src={wrestler.image_url} alt="" width={36} height={36} />
+                                <WrestlerHeadshotImage src={wrestler?.image_url} alt="" width={36} height={36} />
                                 <span className={styles.teamName}>
-                                  <strong>{wrestler.name}</strong>
+                                  <strong>{pickName}</strong>
                                   <span className={styles.playerMeta}>
-                                    {BRAND_SHORT[brandOf(wrestler.brand)]} · {formatPoints(pointsById.get(wrestler.id) ?? 0)} pts
+                                    {BRAND_SHORT[brandOf(wrestler?.brand)]} · {formatPoints(pointsById.get(pick.wrestler_id) ?? 0)} pts
                                   </span>
                                 </span>
                               </>

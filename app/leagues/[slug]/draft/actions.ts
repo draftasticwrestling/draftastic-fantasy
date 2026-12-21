@@ -10,6 +10,8 @@ import {
   makeDraftPick,
   getViewerLiveAutoPick,
   setLiveDraftAutoPick,
+  setGmLiveDraftAutoPick,
+  saveLiveDraftQueue,
   restartDraft,
   clearLastPick,
   startDraft,
@@ -520,30 +522,27 @@ export async function setLiveDraftAutoPickAction(
 /** Keep a live-draft queue in sync with the clock. Any length is allowed, including empty. */
 export async function saveLiveDraftQueueAction(
   leagueId: string,
-  priorityList: string[]
+  queue: string[]
 ): Promise<{ error?: string }> {
-  const { supabase, user } = await getServerAuth();
+  const { user } = await getServerAuth();
   if (!user) return { error: "Not authenticated" };
-  const cleaned = priorityList.map((id) => id.trim()).filter(Boolean);
-  const { data: existing, error: readError } = await supabase
-    .from("league_draft_preferences")
-    .select("strategy, strategy_options")
-    .eq("league_id", leagueId)
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (readError) return { error: readError.message };
-  const payload: Record<string, unknown> = {
-    league_id: leagueId,
-    user_id: user.id,
-    priority_list: JSON.stringify(cleaned),
-    strategy: (existing as { strategy?: unknown } | null)?.strategy ?? [],
-    updated_at: new Date().toISOString(),
-  };
-  const options = (existing as { strategy_options?: unknown } | null)?.strategy_options;
-  if (options != null) payload.strategy_options = options;
-  const { error } = await supabase
-    .from("league_draft_preferences")
-    .upsert(payload, { onConflict: "league_id,user_id" });
-  if (error) return { error: error.message };
-  return {};
+  return saveLiveDraftQueue(leagueId, user.id, queue);
+}
+
+/** GM puts another manager on auto-draft, including before the draft starts. */
+export async function setGmLiveDraftAutoPickAction(
+  leagueSlug: string,
+  targetUserId: string,
+  enabled: boolean
+): Promise<{ error?: string }> {
+  const slug = leagueSlug.trim();
+  const target = targetUserId.trim();
+  if (!slug || !target) return { error: "Missing league or manager." };
+  const { user } = await getServerAuth();
+  if (!user) return { error: "Not authenticated" };
+  const { getLeagueBySlug } = await import("@/lib/leagues");
+  const league = await getLeagueBySlug(slug);
+  if (!league || league.draft_type !== "live") return { error: "Not a live draft." };
+  if (league.commissioner_id !== user.id) return { error: "Only the GM can set auto-draft for another manager." };
+  return setGmLiveDraftAutoPick(league.id, user.id, target, enabled);
 }

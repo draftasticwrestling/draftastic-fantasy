@@ -7,6 +7,8 @@ import Link from "next/link";
 import { getWrestlerFullImageUrl } from "@/lib/wrestlerImages";
 import { WrestlerCardLegend } from "@/app/wrestlers/WrestlerTableLegend";
 import { SalaryCapDropChoice, type SalaryCapMoveRoom } from "@/app/wrestlers/SalaryCapDropChoice";
+import { MultiplierPickBox, type MultiplierWrestlerUse } from "../matchups/MultiplierPickControls";
+import { MultiplierAvailability } from "../matchups/MultiplierAvailability";
 
 const SORT_OPTIONS = [
   { value: "rs", label: "R/S Points" },
@@ -113,6 +115,10 @@ type Props = {
   useFactionActionsPage?: boolean;
   /** Season cap and this week's move room. Salary-cap Drop asks before spending or releasing. */
   salaryCapMove?: SalaryCapMoveRoom | null;
+  /** Multiplier league: 2x on your roster, Block on this week's opponent. */
+  multiplierPick?: { kind: "multiply" | "block"; ownerId: string } | null;
+  /** Remaining season multipliers and blocks for each wrestler. */
+  multiplierUses?: Record<string, MultiplierWrestlerUse> | null;
 };
 
 function WrestlerCard({
@@ -123,6 +129,8 @@ function WrestlerCard({
   dropTradeLocked,
   onDropClick,
   onTradeClick,
+  multiplierPick,
+  multiplierUses,
 }: {
   w: RosterCardWrestler;
   leagueSlug: string;
@@ -132,6 +140,8 @@ function WrestlerCard({
   dropTradeLocked?: boolean;
   onDropClick?: () => void;
   onTradeClick?: () => void;
+  multiplierPick?: { kind: "multiply" | "block"; ownerId: string } | null;
+  multiplierUses?: Record<string, MultiplierWrestlerUse> | null;
 }) {
   const acquiredLabel = w.acquiredAt && /^\d{4}-\d{2}-\d{2}$/.test(w.acquiredAt)
     ? (() => {
@@ -378,6 +388,27 @@ function WrestlerCard({
           >
             {displayName}
           </span>
+          {multiplierUses ? (
+            <span style={{ display: "block", marginTop: 4 }}>
+              <MultiplierAvailability uses={multiplierUses[w.id]} tone="onDark" />
+            </span>
+          ) : null}
+          {multiplierPick ? (
+            <span
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
+              style={{ display: "inline-flex", marginTop: 6 }}
+            >
+              <MultiplierPickBox
+                wrestlerId={w.id}
+                ownerId={multiplierPick.ownerId}
+                wrestlerName={w.name ?? w.id}
+                kind={multiplierPick.kind}
+              />
+            </span>
+          ) : null}
         </div>
         {acquiredLabel && (
           <span
@@ -468,6 +499,8 @@ export function RosterCardGrid({
   tradeLockedWrestlerIds,
   useFactionActionsPage = false,
   salaryCapMove = null,
+  multiplierPick = null,
+  multiplierUses = null,
 }: Props) {
   const router = useRouter();
   const [sortBy, setSortBy] = useState<SortKey>("total");
@@ -603,6 +636,8 @@ export function RosterCardGrid({
             dropTradeLocked={tradeLockedSet.has(w.id)}
             onDropClick={() => handleDrop(w)}
             onTradeClick={() => handleTrade(w)}
+            multiplierPick={multiplierPick}
+            multiplierUses={multiplierUses}
           />
         ))}
       </div>

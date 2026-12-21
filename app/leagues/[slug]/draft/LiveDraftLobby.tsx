@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import styles from "@/app/mock-draft/mock-draft.module.css";
 import { BeginDraftForm } from "./BeginDraftForm";
 import { GenerateDraftOrderForm } from "./GenerateDraftOrderForm";
+import { setGmLiveDraftAutoPickAction } from "./actions";
 
 const HERE_MS = 45_000;
 const HEARTBEAT_MS = 20_000;
@@ -30,6 +31,7 @@ type Props = {
   members: Member[];
   /** League GM only. Order and Begin Draft live in this room. */
   canManage: boolean;
+  gmAutoUserIds?: string[];
   order: { overall_pick: number; user_id: string }[];
   draftDateYmd: string | null;
   scheduleLabel: string | null;
@@ -45,6 +47,7 @@ export function LiveDraftLobby({
   currentUserId,
   members,
   canManage,
+  gmAutoUserIds = [],
   order,
   draftDateYmd,
   scheduleLabel,
@@ -57,6 +60,7 @@ export function LiveDraftLobby({
   const [ready, setReady] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [presenceError, setPresenceError] = useState<string | null>(null);
+  const [gmAutoIds, setGmAutoIds] = useState(gmAutoUserIds);
   const readyRef = useRef(false);
   readyRef.current = ready;
   const router = useRouter();
@@ -183,6 +187,18 @@ export function LiveDraftLobby({
   }).length;
   const readyCount = members.filter((member) => byUser.get(member.userId)?.is_ready).length;
 
+  function toggleGmAuto(userId: string) {
+    if (!canManage) return;
+    const enabled = !gmAutoIds.includes(userId);
+    setGmAutoIds((current) => (enabled ? [...current, userId] : current.filter((id) => id !== userId)));
+    void setGmLiveDraftAutoPickAction(leagueSlug, userId, enabled).then((result) => {
+      if (result.error) {
+        setGmAutoIds((current) => (enabled ? current.filter((id) => id !== userId) : [...current, userId]));
+        setPresenceError(result.error);
+      }
+    });
+  }
+
   function toggleReady() {
     if (!currentUserId) return;
     const next = !ready;
@@ -238,6 +254,23 @@ export function LiveDraftLobby({
             {hereCount} of {members.length} in the room · {readyCount} ready
             {scheduleLabel ? ` · ${scheduleLabel}` : ""}
           </p>
+        </div>
+        <div className={styles.statusActions}>
+          {currentUserId ? (
+            <button type="button" className={styles.primary} onClick={toggleReady} style={{ marginTop: 0 }}>
+              {ready ? "Ready" : "Mark ready"}
+            </button>
+          ) : null}
+          {canManage && order.length > 0 ? (
+            <BeginDraftForm
+              leagueSlug={leagueSlug}
+              draftDateYmd={draftDateYmd}
+              showDateHint={false}
+              memberCount={memberCount}
+              maxTeams={maxTeams}
+              minTeams={minTeams}
+            />
+          ) : null}
         </div>
       </div>
       <div className={styles.body}>
@@ -307,33 +340,40 @@ export function LiveDraftLobby({
                       {here ? "In the room" : "Away"}
                       {" · "}
                       {isReady ? "Ready" : "Not ready"}
+                      {canManage && member.userId !== currentUserId ? (
+                        <>
+                          {" · "}
+                          <button
+                            type="button"
+                            className={styles.queueBtn}
+                            data-on={gmAutoIds.includes(member.userId) ? "true" : "false"}
+                            onClick={() => toggleGmAuto(member.userId)}
+                          >
+                            {gmAutoIds.includes(member.userId) ? "Auto-draft on" : "Auto-draft"}
+                          </button>
+                        </>
+                      ) : gmAutoIds.includes(member.userId) ? (
+                        " · Auto-draft"
+                      ) : null}
                     </span>
                   </li>
                 );
               })}
             </ul>
-            {currentUserId ? (
-              <button type="button" className={styles.primary} onClick={toggleReady}>
-                {ready ? "Ready" : "Mark ready"}
-              </button>
-            ) : (
+            {!currentUserId ? (
               <p className={styles.hint}>Sign in as a league member to enter the room.</p>
-            )}
+            ) : null}
             {canManage ? (
               <div style={{ marginTop: 18 }}>
                 <GenerateDraftOrderForm leagueSlug={leagueSlug} replaceExisting={order.length > 0} />
-                {order.length > 0 ? (
-                  <BeginDraftForm
-                    leagueSlug={leagueSlug}
-                    draftDateYmd={draftDateYmd}
-                    showDateHint={showDateHint}
-                    memberCount={memberCount}
-                    maxTeams={maxTeams}
-                    minTeams={minTeams}
-                  />
-                ) : (
+                {order.length === 0 ? (
                   <p className={styles.hint}>Set the draft order, then begin the draft from this room.</p>
-                )}
+                ) : showDateHint ? (
+                  <p className={styles.hint}>
+                    Begin Draft is available on or after your league&apos;s draft date
+                    {draftDateYmd ? ` (${draftDateYmd})` : ""}.
+                  </p>
+                ) : null}
               </div>
             ) : (
               <p className={styles.hint}>

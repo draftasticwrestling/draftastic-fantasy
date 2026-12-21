@@ -60,7 +60,7 @@ export function BeginDraftForm({
   let displayError = state?.error ?? null;
 
   return (
-    <form action={formAction} onSubmit={handleSubmit} style={{ marginBottom: 16 }}>
+    <form action={formAction} onSubmit={handleSubmit} style={{ marginBottom: 0 }}>
       <input type="hidden" name="league_slug" value={leagueSlug} />
       <input ref={confirmShortRef} type="hidden" name="confirm_short_roster" value="" />
       <button type="submit" className="app-button" disabled={belowMin}>

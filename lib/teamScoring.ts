@@ -33,7 +33,9 @@ import {
   getCompletedWeekEndSundaysForBeltScoring,
   weekEndSundayContaining,
 } from "@/lib/beltWeeklyHold";
-import { EVENT_STATUSES_FOR_SCORING, EVENT_STATUSES_FOR_WEEK_SCHEDULE, SCORING_EVENTS_FETCH_LIMIT } from "@/lib/eventsScoring";
+import { EVENT_STATUSES_FOR_WEEK_SCHEDULE, SCORING_EVENTS_FETCH_LIMIT } from "@/lib/eventsScoring";
+import { cache as reactCache } from "react";
+import { getLeagueScoringFingerprint, getScoringEvents, scoringCacheTtlMs } from "@/lib/scoringEvents";
 import { leagueIncludesNxt, leagueUsesSalaryCap, leagueUsesWeeklyPstBeltHold, ROAD_TO_SUMMERSLAM_SEASON_SLUG } from "@/lib/leagueStructure";
 import { wrestlerRosterFromBrand } from "@/lib/wrestlerRosterFromBrand";
 import { getCurrentChampionsMonthlyBeltBySlug } from "@/lib/scoring/currentChampionsBeltSnapshot";
@@ -47,6 +49,15 @@ import {
   fetchLeagueActivityForStintEnrichment,
 } from "@/lib/rosterStintActivityEnrichment";
 import { isPastEndOfDayPst } from "@/lib/pstCivilTime";
+
+const cacheFn: <T extends (...args: never[]) => unknown>(fn: T) => T =
+  typeof reactCache === "function"
+    ? (reactCache as <T extends (...args: never[]) => unknown>(fn: T) => T)
+    : ((fn) => fn);
+
+const teamScoringMemoryCache =
+  ((globalThis as { __draftasticTeamScoringCache?: Map<string, { expires: number; value: TeamScoringAudit }> })
+    .__draftasticTeamScoringCache ??= new Map());
 
 export type TeamScoreLedgerRow = {
   eventId: string;
@@ -148,11 +159,25 @@ type ScoredEvent = {
  * - Totals by wrestler while on this team only
  * - Former roster stint summaries with stint-only points
  */
+const getTeamScoringAuditRequest = cacheFn(async (leagueId: string, userId: string): Promise<TeamScoringAudit> => {
+  const fingerprint = await getLeagueScoringFingerprint(leagueId);
+  const cacheKey = `${leagueId}:${userId}:${fingerprint}`;
+  const cached = teamScoringMemoryCache.get(cacheKey);
+  if (cached && cached.expires > Date.now()) return cached.value;
+  const value = await computeTeamScoringAudit(leagueId, userId);
+  teamScoringMemoryCache.set(cacheKey, { expires: Date.now() + scoringCacheTtlMs(fingerprint), value });
+  return value;
+});
+
 export async function getTeamScoringAudit(leagueId: string, userId: string): Promise<TeamScoringAudit> {
+  return getTeamScoringAuditRequest(leagueId, userId);
+}
+
+async function computeTeamScoringAudit(leagueId: string, userId: string): Promise<TeamScoringAudit> {
   const supabase = await createClient();
   const { data: league } = await supabase
     .from("leagues")
-    .select("id, start_date, end_date, draft_date, created_at, season_slug, include_nxt, league_type")
+    .select("id, slug, start_date, end_date, draft_date, created_at, season_slug, include_nxt, league_type")
     .eq("id", leagueId)
     .single();
   if (!league) {
@@ -173,26 +198,7 @@ export async function getTeamScoringAudit(leagueId: string, userId: string): Pro
   const activityRows = await fetchLeagueActivityForStintEnrichment(supabase, leagueId);
   const stints = enrichRosterStintsWithActivityTimestamps(stintsRaw, activityRows);
 
-  const eventsSelectWithStart = supabase
-    .from("events")
-    .select("id, name, date, broadcast_start_ts, matches")
-    .in("status", [...EVENT_STATUSES_FOR_SCORING])
-    .order("date", { ascending: true })
-    .limit(SCORING_EVENTS_FETCH_LIMIT);
-
-  const { data: eventsWithStart, error: eventsErr } = await eventsSelectWithStart;
-  const events =
-    eventsWithStart ??
-    (eventsErr && /column.*broadcast_start_ts does not exist/i.test(eventsErr.message ?? "")
-      ? (
-          await supabase
-            .from("events")
-            .select("id, name, date, matches")
-            .in("status", [...EVENT_STATUSES_FOR_SCORING])
-            .order("date", { ascending: true })
-            .limit(SCORING_EVENTS_FETCH_LIMIT)
-        ).data ?? []
-      : []);
+  const events = await getScoringEvents();
 
   const teamStints = stints.filter((s) => s.user_id === userId);
   const activeStints = teamStints.filter((s) => s.released_at == null);

@@ -143,7 +143,7 @@ export async function processWeeklyXpAndLeaderboards(
 
   const { data: leagues, error: leaguesErr } = await admin
     .from("leagues")
-    .select("id, start_date, draft_date, end_date, season_slug, is_archived, draft_status")
+    .select("id, slug, start_date, draft_date, end_date, season_slug, is_archived, draft_status")
     .eq("is_archived", false)
     .eq("draft_status", "completed");
   if (leaguesErr) {
@@ -162,6 +162,7 @@ export async function processWeeklyXpAndLeaderboards(
   for (const l of leagues ?? []) {
     const league = l as {
       id: string;
+      slug?: string | null;
       start_date?: string | null;
       draft_date?: string | null;
       end_date?: string | null;
@@ -172,6 +173,7 @@ export async function processWeeklyXpAndLeaderboards(
       draft_date: league.draft_date ?? null,
       end_date: league.end_date ?? null,
       season_slug: league.season_slug ?? null,
+      slug: league.slug ?? null,
     });
     const leagueEnd = String(league.end_date || "").slice(0, 10);
     if (!leagueStart || weekEnd < leagueStart || (leagueEnd && weekStart > leagueEnd)) {

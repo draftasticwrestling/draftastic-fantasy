@@ -20,6 +20,8 @@ type LeagueLike = {
   end_date: string | null;
   draft_date?: string | null;
   created_at?: string;
+  season_slug?: string | null;
+  slug?: string | null;
 };
 
 /**

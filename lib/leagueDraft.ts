@@ -196,6 +196,8 @@ const FIRST_PICK_BUFFER_SECONDS = 60; // extra buffer after draft begins before 
 /** For autopick leagues, use a short clock so the draft moves quickly (no human picking). */
 const AUTOPICK_TIME_PER_PICK_SECONDS = 5;
 const CONSECUTIVE_AUTO_PICKS_BEFORE_TAKEOVER = 2;
+/** Live drafts: one missed clock puts that manager on auto-draft for the rest of the draft. */
+const LIVE_CONSECUTIVE_AUTO_PICKS_BEFORE_TAKEOVER = 1;
 /** Cap serverless work per request when batching autopick picks (cron / default). */
 const MAX_AUTOPICK_PICKS_PER_REQUEST = 120;
 /** Draft page: smaller batches avoid serverless timeouts while still making progress across redirects. */
@@ -236,6 +238,10 @@ export type DraftStrategyOptions = {
   wrestlerStrategy: DraftWrestlerStrategy;
   /** Autopick: last Big Board applied, or "custom" after the manager edits the list. */
   priorityListSource?: "custom" | string;
+  /** Live draft: short queue used on timeout before the Big Board. */
+  liveQueue?: string[];
+  /** GM marked this manager as auto-draft for a live draft they will miss. */
+  gmAutoDraft?: boolean;
 };
 
 export type DraftPreferences = {
@@ -508,7 +514,15 @@ export async function setDraftPreferences(
     strategy,
     updated_at: new Date().toISOString(),
   };
-  if (strategyOpts) payload.strategy_options = strategyOpts;
+  if (strategyOpts) {
+    const existing = await getDraftPreferences(leagueId, userId);
+    const prior = existing?.strategy_options ?? null;
+    payload.strategy_options = {
+      ...strategyOpts,
+      liveQueue: strategyOpts.liveQueue ?? prior?.liveQueue,
+      gmAutoDraft: strategyOpts.gmAutoDraft ?? prior?.gmAutoDraft,
+    };
+  }
   const { error } = await supabase
     .from("league_draft_preferences")
     .upsert(payload as object, { onConflict: "league_id,user_id" });
@@ -776,12 +790,13 @@ async function getDraftUserState(
   };
 }
 
-/** After an auto-pick: increment consecutive_auto_picks and set auto_pick_rest_of_draft after two misses in a row. Uses admin. */
+/** After an auto-pick: increment consecutive_auto_picks and take over after the live/legacy miss limit. Uses admin. */
 async function afterAutoPickIncrementState(
   admin: AdminClient,
   leagueId: string,
   userId: string,
-  draftRunId: string
+  draftRunId: string,
+  takeoverAfter: number = CONSECUTIVE_AUTO_PICKS_BEFORE_TAKEOVER
 ): Promise<void> {
   const { data: existing } = await admin
     .from("league_draft_user_state")
@@ -799,7 +814,7 @@ async function afterAutoPickIncrementState(
       user_id: userId,
       draft_run_id: draftRunId,
       consecutive_auto_picks: next,
-      auto_pick_rest_of_draft: alreadyOn || next >= CONSECUTIVE_AUTO_PICKS_BEFORE_TAKEOVER,
+      auto_pick_rest_of_draft: alreadyOn || next >= takeoverAfter,
     },
     { onConflict: "draft_run_id,user_id" }
   );
@@ -1287,6 +1302,7 @@ export async function startDraft(
   }
   const { error: updateError } = await client.from("leagues").update(updatePayload).eq("id", leagueId);
   if (updateError) return { error: updateError.message };
+  if (isLiveDraft) await applyGmLiveDraftAutoPicks(leagueId);
   return {};
 }
 
@@ -2441,7 +2457,8 @@ type LiveClockWrestlerMeta = { gender: "F" | "M" | null; brand: string | null; d
 
 async function loadLiveClockWrestlerMeta(
   admin: AdminClient,
-  ids: readonly string[]
+  ids: readonly string[],
+  poolOptions: { includeNxt: boolean }
 ): Promise<Map<string, LiveClockWrestlerMeta>> {
   const meta = new Map<string, LiveClockWrestlerMeta>();
   const unique = [...new Set(ids.map((id) => id.trim()).filter(Boolean))];
@@ -2455,10 +2472,13 @@ async function loadLiveClockWrestlerMeta(
       const normalized = normalizeWrestlerRowFromApi(row);
       const id = normalized.id ?? "";
       if (!id) continue;
+      const status = (normalized.status ?? "").trim().toLowerCase();
+      const injured = status === "inj" || status.includes("injur") || status === "injured";
       const entry = {
         gender: normalizeGender(row.gender as string | null | undefined),
         brand: normalized.brand ?? null,
-        draftable: isDraftableWrestler(normalized),
+        // Match the live board, and skip injured wrestlers on the clock.
+        draftable: isLiveDraftBoardWrestler(normalized, poolOptions) && !injured,
       };
       meta.set(id, entry);
       meta.set(id.toLowerCase(), entry);
@@ -2487,8 +2507,8 @@ function firstListedLiveClockWrestler(
 }
 
 /**
- * Live-draft clock expiry: the on-the-clock manager's saved priority list, then the
- * All-time Big Board. Currently injured wrestlers are skipped. Gender floors and brand rules still apply. Does not load scoring events.
+ * Live-draft clock expiry: the on-the-clock manager's live queue, then their Big Board,
+ * then the All-time Big Board. Currently injured wrestlers are skipped. Gender floors and brand rules still apply. Does not load scoring events.
  */
 async function chooseLiveClockWrestler(
   admin: AdminClient,
@@ -2504,12 +2524,16 @@ async function chooseLiveClockWrestler(
   const prefs = await getDraftPreferences(leagueId, userId, admin);
   const savedSource = (prefs?.strategy_options as { priorityListSource?: string } | null | undefined)?.priorityListSource?.trim();
   const savedBoardPending = Boolean(savedSource && isBigBoardId(savedSource) && DRAFT_BIG_BOARDS[savedSource].unavailable);
-  const queue = savedBoardPending || isRetiredBigBoardSource(savedSource) ? [] : (prefs?.priority_list ?? []);
+  const boardQueue = savedBoardPending || isRetiredBigBoardSource(savedSource) ? [] : (prefs?.priority_list ?? []);
+  const liveQueue = Array.isArray(prefs?.strategy_options?.liveQueue)
+    ? prefs!.strategy_options!.liveQueue!.map((id) => String(id).trim()).filter(Boolean)
+    : [];
   const boardId = getDefaultBigBoardIdForLeague({ includeNxt: poolOptions.includeNxt }) ?? "default";
   const board = getBigBoardPriorityList(boardId) ?? [];
-  const meta = await loadLiveClockWrestlerMeta(admin, [...queue, ...board]);
+  const meta = await loadLiveClockWrestlerMeta(admin, [...liveQueue, ...boardQueue, ...board], poolOptions);
   return (
-    firstListedLiveClockWrestler(queue, meta, draftedIds, requiredGender, poolOptions) ??
+    firstListedLiveClockWrestler(liveQueue, meta, draftedIds, requiredGender, poolOptions) ??
+    firstListedLiveClockWrestler(boardQueue, meta, draftedIds, requiredGender, poolOptions) ??
     firstListedLiveClockWrestler(board, meta, draftedIds, requiredGender, poolOptions)
   );
 }
@@ -2733,7 +2757,13 @@ async function performOneAutoPick(
     }
   }
 
-  await afterAutoPickIncrementState(admin, leagueId, current.user_id, draftRunId);
+  await afterAutoPickIncrementState(
+    admin,
+    leagueId,
+    current.user_id,
+    draftRunId,
+    draftTypeForFallback === "live" ? LIVE_CONSECUTIVE_AUTO_PICKS_BEFORE_TAKEOVER : CONSECUTIVE_AUTO_PICKS_BEFORE_TAKEOVER
+  );
 
   if (maxOverall != null && nextPick > maxOverall) {
     const finalized = await finalizeDraftWithRosterValidation(leagueId, { client: admin, clearCursor: true });
@@ -2839,7 +2869,7 @@ export async function setLiveDraftAutoPick(
       league_id: leagueId,
       user_id: userId,
       draft_run_id: draftRunId,
-      consecutive_auto_picks: enabled ? CONSECUTIVE_AUTO_PICKS_BEFORE_TAKEOVER : 0,
+      consecutive_auto_picks: enabled ? LIVE_CONSECUTIVE_AUTO_PICKS_BEFORE_TAKEOVER : 0,
       auto_pick_rest_of_draft: enabled,
     },
     { onConflict: "draft_run_id,user_id" }
@@ -2848,12 +2878,127 @@ export async function setLiveDraftAutoPick(
   return {};
 }
 
+function liveQueueFromPrefs(prefs: DraftPreferences | null): string[] {
+  const raw = prefs?.strategy_options?.liveQueue;
+  if (!Array.isArray(raw)) return [];
+  return raw.map((id) => String(id).trim()).filter(Boolean);
+}
+
+/** Saved live-draft queue for one manager. */
+export async function getLiveDraftQueue(leagueId: string, userId: string): Promise<string[]> {
+  const prefs = await getDraftPreferences(leagueId, userId);
+  return liveQueueFromPrefs(prefs);
+}
+
+/** Persist the live-draft queue without replacing the manager's Big Board. */
+export async function saveLiveDraftQueue(
+  leagueId: string,
+  userId: string,
+  queue: string[]
+): Promise<{ error?: string }> {
+  const admin = getAdminClient();
+  const db = admin ?? (await createClient());
+  const cleaned = [...new Set(queue.map((id) => id.trim()).filter(Boolean))];
+  const existing = await getDraftPreferences(leagueId, userId, db);
+  const options = {
+    ...(existing?.strategy_options ?? DEFAULT_DRAFT_STRATEGY_OPTIONS),
+    liveQueue: cleaned,
+  };
+  const { error } = await db.from("league_draft_preferences").upsert(
+    {
+      league_id: leagueId,
+      user_id: userId,
+      priority_list: JSON.stringify(existing?.priority_list ?? []),
+      strategy: existing?.strategy ?? [],
+      strategy_options: options,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "league_id,user_id" }
+  );
+  if (error) return { error: error.message };
+  return {};
+}
+
+/** GM marks a manager as auto-draft before or during a live draft. */
+export async function setGmLiveDraftAutoPick(
+  leagueId: string,
+  commissionerId: string,
+  targetUserId: string,
+  enabled: boolean
+): Promise<{ error?: string }> {
+  const admin = getAdminClient();
+  if (!admin) return { error: "SUPABASE_SERVICE_ROLE_KEY not set." };
+  const { data: league } = await admin
+    .from("leagues")
+    .select("commissioner_id, draft_type, draft_status")
+    .eq("id", leagueId)
+    .maybeSingle();
+  const row = league as { commissioner_id?: string; draft_type?: string | null; draft_status?: string | null } | null;
+  if (!row || row.commissioner_id !== commissionerId) return { error: "Only the GM can set auto-draft for another manager." };
+  if (row.draft_type !== "live") return { error: "Not a live draft." };
+  const { data: member } = await admin
+    .from("league_members")
+    .select("user_id")
+    .eq("league_id", leagueId)
+    .eq("user_id", targetUserId)
+    .maybeSingle();
+  if (!member) return { error: "Not a league member." };
+
+  const existing = await getDraftPreferences(leagueId, targetUserId, admin);
+  const { error: prefError } = await admin.from("league_draft_preferences").upsert(
+    {
+      league_id: leagueId,
+      user_id: targetUserId,
+      priority_list: JSON.stringify(existing?.priority_list ?? []),
+      strategy: existing?.strategy ?? [],
+      strategy_options: {
+        ...(existing?.strategy_options ?? DEFAULT_DRAFT_STRATEGY_OPTIONS),
+        gmAutoDraft: enabled,
+      },
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "league_id,user_id" }
+  );
+  if (prefError) return { error: prefError.message };
+
+  if (row.draft_status === "in_progress") {
+    const saved = await setLiveDraftAutoPick(leagueId, targetUserId, enabled);
+    if (saved.error) return saved;
+    if (enabled) await runLiveDraftClockIfExpired(leagueId);
+  }
+  return {};
+}
+
+/** Managers the GM has marked for auto-draft. */
+export async function getGmLiveDraftAutoPickUserIds(leagueId: string): Promise<string[]> {
+  const admin = getAdminClient();
+  if (!admin) return [];
+  const { data } = await admin
+    .from("league_draft_preferences")
+    .select("user_id, strategy_options")
+    .eq("league_id", leagueId);
+  const ids: string[] = [];
+  for (const row of (data ?? []) as { user_id: string; strategy_options?: { gmAutoDraft?: boolean } | null }[]) {
+    if (row.strategy_options?.gmAutoDraft) ids.push(row.user_id);
+  }
+  return ids;
+}
+
+/** At live-draft start, turn on auto-pick for managers the GM marked in the lobby. */
+export async function applyGmLiveDraftAutoPicks(leagueId: string): Promise<void> {
+  const ids = await getGmLiveDraftAutoPickUserIds(leagueId);
+  for (const userId of ids) {
+    await setLiveDraftAutoPick(leagueId, userId, true);
+  }
+  if (ids.length > 0) await runLiveDraftClockIfExpired(leagueId);
+}
+
 /**
  * One live-draft pick when the server clock for the current turn has run out,
  * or immediately when that manager is already on auto-pick for the rest of the draft.
  * The on-the-clock manager's priority list is used first, then the All-time Big Board.
  * A compare-and-swap on the turn timestamp keeps a full room from each writing a pick.
- * Managers who have missed the clock twice in a row are picked without waiting out later turns.
+ * Managers who miss the clock once are picked without waiting out later turns.
  */
 export async function runLiveDraftClockIfExpired(leagueId: string): Promise<LiveClockExpiryResult> {
   const admin = getAdminClient();
@@ -2953,9 +3098,9 @@ export async function runLiveDraftClockIfExpired(leagueId: string): Promise<Live
 }
 
 /**
- * If the current pick has exceeded the allotted time (or user is in "takeover" after 2 missed picks), perform auto-pick(s).
- * Uses priority list first, then draft preferences. If a user has missed 2 times in a row, system takes over and auto-picks
- * for them immediately for the rest of the draft (no timer wait). Uses service role.
+ * If the current pick has exceeded the allotted time (or user is in "takeover" after a missed pick), perform auto-pick(s).
+ * Uses priority list first, then draft preferences. If a live-draft user misses the clock once, the system takes over
+ * and auto-picks for them immediately for the rest of the draft (no timer wait). Uses service role.
  * When options.skipTimer is true, runs one or more auto-picks immediately without checking the timer (for scheduled autopick drafts).
  */
 export async function runAutoPickIfExpired(

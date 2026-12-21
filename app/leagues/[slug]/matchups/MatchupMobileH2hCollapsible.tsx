@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { MatchupMobileH2hLineup, type MatchupMobileRosterRow } from "./MatchupMobileH2h";
+import type { MultiplierWrestlerUse } from "./MultiplierPickControls";
 
 /** Mobile-only: expand/collapse wrestler lineup (masthead is separate on the page). */
 export function MatchupMobileH2hCollapsible({
@@ -11,6 +12,9 @@ export function MatchupMobileH2hCollapsible({
   rowsRight,
   leagueSlug,
   wrestlerMeta,
+  defaultOpen = false,
+  pickOwners = null,
+  multiplierUses = null,
 }: {
   matchupKey: string;
   maxSlots: number;
@@ -18,8 +22,11 @@ export function MatchupMobileH2hCollapsible({
   rowsRight: MatchupMobileRosterRow[];
   leagueSlug: string;
   wrestlerMeta: Record<string, { image_url?: string | null; brand?: string | null }>;
+  defaultOpen?: boolean;
+  pickOwners?: { left: string; right: string; viewerUserId: string } | null;
+  multiplierUses?: Record<string, MultiplierWrestlerUse> | null;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const reactId = useId();
   const safeKey = matchupKey.replace(/\s+/g, "-");
   const regionId = `matchup-h2h-rosters-${safeKey}-${reactId}`;
@@ -56,6 +63,8 @@ export function MatchupMobileH2hCollapsible({
             rowsRight={rowsRight}
             leagueSlug={leagueSlug}
             wrestlerMeta={wrestlerMeta}
+            pickOwners={pickOwners}
+            multiplierUses={multiplierUses}
           />
         ) : null}
       </div>

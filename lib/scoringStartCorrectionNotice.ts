@@ -285,6 +285,7 @@ export async function scoringStartCorrectionNudges(
       draft_date: league.draft_date ?? null,
       end_date: league.end_date ?? null,
       season_slug: league.season_slug ?? null,
+      slug: league.slug ?? null,
     });
     if (correctedStart <= legacyStart) continue;
     impacted.push({ leagueId: row.league_id, league, legacyStart, correctedStart });

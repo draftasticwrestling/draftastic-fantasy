@@ -35,7 +35,7 @@ export async function GET(_request: Request, context: RouteContext) {
     });
   }
 
-  const effectiveStart = scheduledStart ?? getEffectiveLeagueStartDate(league);
+  const effectiveStart = getEffectiveLeagueStartDate(league);
   const endRaw = league.end_date ? String(league.end_date).slice(0, 10) : null;
   const windowEnd = endRaw && /^\d{4}-\d{2}-\d{2}$/.test(endRaw) ? endRaw : "2099-12-31";
 

@@ -5480,6 +5480,13 @@ button.wrestler-card-add {
 .matchup-mobile-slot-photo--right { grid-area: photoR; }
 .matchup-mobile-slot-name-wrap--left { grid-area: nameL; }
 .matchup-mobile-slot-name-wrap--right { grid-area: nameR; text-align: right; }
+.matchup-mobile-slot-name-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.matchup-mobile-slot-name-wrap--left { align-items: flex-start; }
+.matchup-mobile-slot-name-wrap--right { align-items: flex-end; }
 .matchup-mobile-slot-brand-line--left { grid-area: brandL; }
 .matchup-mobile-slot-brand-line--right { grid-area: brandR; text-align: right; }
 .matchup-mobile-slot-title--left { grid-area: titleL; }
@@ -11318,6 +11325,87 @@ button[data-nav-pending="true"]::after {
 .nav-mobile-tabbar-item[data-nav-pending="true"]::after {
   content: none;
   display: none;
+}
+
+.multiplier-pick-status {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+.multiplier-pick-status p {
+  margin: 0 0 6px;
+}
+.multiplier-pick-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.multiplier-pick-box input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.roster-card-link .multiplier-pick-box {
+  color: #fff;
+}
+.multiplier-availability {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  line-height: 1.2;
+}
+.multiplier-availability--on-dark {
+  color: rgba(255, 255, 255, 0.78);
+}
+.multiplier-availability__marks {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  margin-left: 2px;
+}
+.multiplier-availability__check,
+.multiplier-availability__x {
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+}
+.multiplier-availability__check {
+  color: #15803d;
+}
+.multiplier-availability__x {
+  color: #dc2626;
+}
+.multiplier-availability--on-dark .multiplier-availability__check {
+  color: #4ade80;
+}
+.multiplier-availability--on-dark .multiplier-availability__x {
+  color: #f87171;
+}
+.matchups-roster-pick-pts .multiplier-pick-box,
+.matchup-mobile-slot-pts .multiplier-pick-box {
+  flex-shrink: 0;
+}
+.matchup-mobile-slot-pts {
+  align-items: center;
+}
+.matchup-mobile-slot-pts--left {
+  justify-content: flex-start;
+  gap: 8px;
+}
+.matchup-mobile-slot-pts--right {
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .route-loading {

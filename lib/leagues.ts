@@ -69,6 +69,7 @@ import {
 import { getEventBroadcastStartMs } from "@/lib/eventBroadcastStart";
 import { timestamptzForAcquiredAtDate, timestamptzForReleasedAtDate, rosterCivilDateYmd } from "@/lib/rosterTimestamps";
 import { EVENT_STATUSES_FOR_SCORING, EVENT_STATUSES_FOR_WEEK_SCHEDULE, SCORING_EVENTS_FETCH_LIMIT } from "@/lib/eventsScoring";
+import { getLeagueScoringFingerprint, getScoringEvents, scoringCacheTtlMs } from "@/lib/scoringEvents";
 import { getCurrentChampionsMonthlyBeltBySlug } from "@/lib/scoring/currentChampionsBeltSnapshot";
 import { draftEquivalentSlugs } from "@/lib/scoring/personaResolution.js";
 import { validateFactionNameForSave } from "@/lib/factionName";
@@ -192,6 +193,7 @@ export function getEffectiveLeagueStartDate(league: {
   created_at?: string;
   season_slug?: string | null;
   end_date?: string | null;
+  slug?: string | null;
 }): string {
   const draft = ymdOrNull(league.draft_date);
   const start = ymdOrNull(league.start_date);
@@ -201,7 +203,12 @@ export function getEffectiveLeagueStartDate(league: {
     league.season_slug && Number.isFinite(year)
       ? definedSeasonScoringStartYmd(league.season_slug, year)
       : null;
-  return laterYmd([draft, start, seasonFloor]) || ymdOrNull(league.created_at) || "2025-05-02";
+  const computed = laterYmd([draft, start, seasonFloor]) || ymdOrNull(league.created_at) || "2025-05-02";
+  // Multiplier Test drafted Sunday Dec 20; week 1 and scoring begin with Raw on Monday Dec 21.
+  if ((league.slug ?? "").trim() === "multiplier-test-rtwm-h2h") {
+    return laterYmd([computed, "2026-12-21"]) || "2026-12-21";
+  }
+  return computed;
 }
 
 function slugify(name: string): string {
@@ -2028,19 +2035,55 @@ function utcLastDayOfMonthContaining(ymd: string): string {
  * Dropped wrestlers' points stay with the team that had them; FA signings only get points from sign date on.
  * See docs/PUBLIC_LEAGUES_SCORING.md "Points attribution: trades, drops, and free agents".
  */
+type LeagueScoringResult = {
+  pointsBySlug: PointsBySlug;
+  pointsByOwner: Record<string, number>;
+  pointsByOwnerByWrestler: Record<string, Record<string, number>>;
+};
+
+const leagueScoringMemoryCache =
+  ((globalThis as { __draftasticLeagueScoringCache?: Map<string, { expires: number; value: LeagueScoringResult }> })
+    .__draftasticLeagueScoringCache ??= new Map());
+
+const getLeagueScoringRequest = cacheFn(
+  async (leagueId: string, scoringStartYmd: string): Promise<LeagueScoringResult> => {
+    const fingerprint = await getLeagueScoringFingerprint(leagueId);
+    const cacheKey = `${leagueId}:${fingerprint}:${scoringStartYmd}`;
+    const cached = leagueScoringMemoryCache.get(cacheKey);
+    if (cached && cached.expires > Date.now()) return cached.value;
+    const value = await computeLeagueScoring(
+      leagueId,
+      undefined,
+      scoringStartYmd ? { scoringStartYmd } : undefined
+    );
+    leagueScoringMemoryCache.set(cacheKey, {
+      expires: Date.now() + scoringCacheTtlMs(fingerprint),
+      value,
+    });
+    return value;
+  }
+);
+
 export async function getLeagueScoring(
   leagueId: string,
   supabaseOverride?: SupabaseClient,
   opts?: { scoringStartYmd?: string | null }
-): Promise<{
-  pointsBySlug: PointsBySlug;
-  pointsByOwner: Record<string, number>;
-  pointsByOwnerByWrestler: Record<string, Record<string, number>>;
-}> {
+): Promise<LeagueScoringResult> {
+  if (!supabaseOverride) {
+    return getLeagueScoringRequest(leagueId, opts?.scoringStartYmd?.slice(0, 10) ?? "");
+  }
+  return computeLeagueScoring(leagueId, supabaseOverride, opts);
+}
+
+async function computeLeagueScoring(
+  leagueId: string,
+  supabaseOverride?: SupabaseClient,
+  opts?: { scoringStartYmd?: string | null }
+): Promise<LeagueScoringResult> {
   const supabase = supabaseOverride ?? (await getServerAuth()).supabase;
   const { data: league } = await supabase
     .from("leagues")
-    .select("id, start_date, end_date, draft_date, season_slug, include_nxt, league_type")
+    .select("id, slug, start_date, end_date, draft_date, season_slug, include_nxt, league_type")
     .eq("id", leagueId)
     .single();
 
@@ -2056,32 +2099,14 @@ export async function getLeagueScoring(
           start_date: league.start_date ? String(league.start_date) : null,
           draft_date: league.draft_date ? String(league.draft_date) : null,
           end_date: league.end_date ? String(league.end_date) : null,
+          slug: league.slug ? String(league.slug) : null,
           season_slug: league.season_slug ? String(league.season_slug) : null,
         })
       : "";
   const end = league.end_date ?? "";
   if (!start && !end) return empty;
 
-  const eventsSelectWithStart = supabase
-    .from("events")
-    .select("id, name, date, broadcast_start_ts, matches")
-    .in("status", [...EVENT_STATUSES_FOR_SCORING])
-    .order("date", { ascending: true })
-    .limit(SCORING_EVENTS_FETCH_LIMIT);
-
-  const { data: eventsWithStart, error: eventsErr } = await eventsSelectWithStart;
-  const events =
-    eventsWithStart ??
-    (eventsErr && /column.*broadcast_start_ts does not exist/i.test(eventsErr.message ?? "")
-      ? (
-          await supabase
-            .from("events")
-            .select("id, name, date, matches")
-            .in("status", [...EVENT_STATUSES_FOR_SCORING])
-            .order("date", { ascending: true })
-            .limit(SCORING_EVENTS_FETCH_LIMIT)
-        ).data ?? []
-      : []);
+  const events = await getScoringEvents();
 
   const filtered = (events ?? []).filter((e) => {
     const d = (e.date ?? "").toString().slice(0, 10);
@@ -2423,6 +2448,7 @@ export async function leagueHasScoredEvent(
     draft_date?: string | null;
     season_slug?: string | null;
     created_at?: string;
+    slug?: string | null;
   },
   supabaseOverride?: SupabaseClient
 ): Promise<boolean> {
@@ -2433,6 +2459,7 @@ export async function leagueHasScoredEvent(
     end_date: league.end_date ? String(league.end_date) : null,
     season_slug: league.season_slug ? String(league.season_slug) : null,
     created_at: league.created_at,
+    slug: league.slug ? String(league.slug) : null,
   });
   const end = league.end_date ? String(league.end_date).slice(0, 10) : "";
 

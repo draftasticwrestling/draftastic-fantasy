@@ -14,6 +14,8 @@ import {
   getDraftPreferences,
   getDraftPreferencesForAllMembers,
   getViewerLiveAutoPick,
+  getLiveDraftQueue,
+  getGmLiveDraftAutoPickUserIds,
   DEFAULT_AUTOPICK_DESCRIPTION,
   runAutoPickIfExpired,
   MAX_AUTOPICK_PICKS_DRAFT_PAGE,
@@ -141,8 +143,8 @@ export default async function LeagueDraftPage({ params, searchParams }: Props) {
 
     const skipHeavyDraftPool =
       isAutopickInProgress ||
-      draftStatusEarly === "completed" ||
-      draftStatusEarly === "ready_for_review" ||
+      ((draftStatusEarly === "completed" || draftStatusEarly === "ready_for_review") &&
+        !(isLiveDraft && enteredLiveRoom)) ||
       (isLiveDraft && draftStatusEarly === "not_started");
     const draftSeasonSlug = league.season_slug;
 
@@ -163,7 +165,7 @@ export default async function LeagueDraftPage({ params, searchParams }: Props) {
       getCurrentPick(league.id),
       getRostersForLeague(league.id),
       skipHeavyDraftPool
-        ? Promise.resolve({ rows: [] as typeof wrestlersRows, diagnostic: emptyWrestlerDiagnostic })
+        ? Promise.resolve({ rows: [] as typeof wrestlersRows, diagnostic: emptyWrestlerDiagnostic, allRows: [] as typeof wrestlersRows })
         : (async () => {
         type Row = {
           id: string;
@@ -240,7 +242,7 @@ export default async function LeagueDraftPage({ params, searchParams }: Props) {
             : isDraftableWrestler(w)
         );
         diagnostic.filteredCount = filtered.length;
-        return { rows: filtered, diagnostic };
+        return { rows: filtered, diagnostic, allRows: rows };
       })(),
       getDraftPicksHistory(league.id),
       skipHeavyDraftPool ? Promise.resolve([] as Awaited<ReturnType<typeof getDraftPreferencesForAllMembers>>) : getDraftPreferencesForAllMembers(league.id),
@@ -321,6 +323,13 @@ export default async function LeagueDraftPage({ params, searchParams }: Props) {
         draftedIds.add(e.wrestler_id);
         for (const alias of draftEquivalentSlugs(e.wrestler_id)) draftedIds.add(alias);
       }
+    }
+    if (isLiveDraft) {
+      const present = new Set(wrestlersRows.map((wrestler) => wrestler.id));
+      const extras = (wrestlersResult.allRows ?? []).filter(
+        (wrestler) => draftedIds.has(wrestler.id) && !present.has(wrestler.id)
+      );
+      if (extras.length) wrestlersRows = [...wrestlersRows, ...extras];
     }
     availableWrestlers = wrestlersRows
       .filter((w) => !draftedIds.has(w.id))
@@ -420,6 +429,8 @@ export default async function LeagueDraftPage({ params, searchParams }: Props) {
     const wideDraftLayout = showDraftRoom && !isAutopickRunning;
     if (league.draft_type === "live" && enteredLiveRoom && showDraftRoom) {
       const viewerAutoPick = user?.id ? await getViewerLiveAutoPick(league.id, user.id) : false;
+      const liveQueue = user?.id ? await getLiveDraftQueue(league.id, user.id) : [];
+      const gmAutoUserIds = isCommissioner ? await getGmLiveDraftAutoPickUserIds(league.id) : [];
       return (
         <LiveMockDraftRoom
           leagueId={league.id}
@@ -456,6 +467,8 @@ export default async function LeagueDraftPage({ params, searchParams }: Props) {
           viewerUserId={user?.id ?? null}
           viewerIsCommissioner={isCommissioner}
           priorityList={userDraftPrefs?.priority_list ?? []}
+          liveQueue={liveQueue}
+          gmAutoUserIds={gmAutoUserIds}
           draftStyle={state?.draft_style === "linear" ? "linear" : "snake"}
           rosterSize={rosterRules?.rosterSize ?? Math.max(1, Math.round(totalPicks / Math.max(1, members.length)))}
           minFemale={rosterRules?.minFemale ?? 0}
@@ -476,6 +489,7 @@ export default async function LeagueDraftPage({ params, searchParams }: Props) {
             isGm: member.user_id === league?.commissioner_id,
           }))}
           canManage={isCommissioner}
+          gmAutoUserIds={isCommissioner ? await getGmLiveDraftAutoPickUserIds(league.id) : []}
           order={order}
           draftDateYmd={league.draft_date ? String(league.draft_date).slice(0, 10) : null}
           scheduleLabel={

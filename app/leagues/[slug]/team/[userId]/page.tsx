@@ -10,9 +10,19 @@ import {
   getLeagueMemberForUserAdmin,
   getRostersForLeague,
   getRostersForLeagueAdmin,
+  getRostersForLeagueForWeek,
   getEffectiveLeagueStartDate,
 } from "@/lib/leagues";
-import { getPointsByOwnerForLeagueWithBonuses } from "@/lib/leagueMatchups";
+import {
+  getLeagueWeeklyMatchups,
+  getPointsByOwnerForLeagueWithBonuses,
+  getScheduledMatchupsForWeek,
+  getXpSeededMemberUserIds,
+} from "@/lib/leagueMatchups";
+import { getCurrentFantasyWeekStartForLeague, getWeeksInRange } from "@/lib/fantasyWeekBounds";
+import { leagueUsesMultipliers } from "@/lib/multiplierLeague";
+import { loadMultiplierWeekUi, type MultiplierWeekUi } from "../../matchups/MultiplierLeagueWeekSection";
+import { MultiplierPickProvider, MultiplierPickStatus } from "../../matchups/MultiplierPickControls";
 import { getTradeProposalsForLeague, getWrestlerIdsLockedByPendingTrades } from "@/lib/leagueOwner";
 import { formatRecipientRosterCutsLine } from "@/lib/tradeDisplay";
 import {
@@ -46,7 +56,6 @@ import type { WrestlerRow } from "@/app/wrestlers/WrestlerList";
 import { aggregateWrestlerPoints, getPointsForWrestler } from "@/lib/scoring/aggregateWrestlerPoints.js";
 import { aggregateWrestlerMatchStats, getMatchStatsForWrestler } from "@/lib/scoring/aggregateWrestlerMatchStats.js";
 import {
-  BELT_REIGN_INFERENCE_EVENTS_FROM,
   computeEndOfMonthBeltPoints,
   computeWeeklyBeltHoldPointsAccumulated,
   filterEventsForBeltReignInference,
@@ -85,14 +94,13 @@ import {
   beltScoringLastWeekEndSundayInclusive,
   firstEligibleWeekEndSundayForLeagueStart,
 } from "@/lib/beltWeeklyHold";
-import { EVENT_STATUSES_FOR_SCORING, SCORING_EVENTS_FETCH_LIMIT } from "@/lib/eventsScoring";
+import { getBeltTimelineEvents, getScoringEvents } from "@/lib/scoringEvents";
 import { getXpDisplayByUserIds } from "@/lib/xp/getXpDisplayByUserIds";
 import XpStatusStrip from "@/app/components/XpStatusStrip";
 import { isSalaryCapRosterSetupComplete } from "@/lib/leagueOnboarding";
 import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 
 const ALL_TIME_EVENTS_FROM = "2020-01-01";
-const ALL_TIME_EVENTS_LIMIT = 3000;
 
 type ChampionshipReign = {
   champion_slug?: string | null;
@@ -467,23 +475,15 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
     const supabaseTable = supabase;
     const startDate = getEffectiveLeagueStartDate(league);
     const [
-      { data: eventsSinceStart },
-      { data: eventsAll },
-      { data: eventsBeltInferenceRows },
+      scoringEvents,
+      eventsBeltInferenceRows,
       { data: rawReigns },
       { data: rawChangeRows, error: changeRowsError },
       currentFromTable,
       currentFromChanges,
     ] = await Promise.all([
-      supabaseTable.from("events").select("id, name, date, matches").in("status", [...EVENT_STATUSES_FOR_SCORING]).gte("date", startDate).order("date", { ascending: true }),
-      supabaseTable.from("events").select("id, name, date, matches").in("status", [...EVENT_STATUSES_FOR_SCORING]).gte("date", ALL_TIME_EVENTS_FROM).order("date", { ascending: true }).limit(ALL_TIME_EVENTS_LIMIT),
-      supabaseTable
-        .from("events")
-        .select("id, name, date, matches")
-        .in("status", [...EVENT_STATUSES_FOR_SCORING])
-        .gte("date", BELT_REIGN_INFERENCE_EVENTS_FROM)
-        .order("date", { ascending: true })
-        .limit(SCORING_EVENTS_FETCH_LIMIT),
+      getScoringEvents(),
+      getBeltTimelineEvents(league.end_date ?? "", false),
       supabaseTable.from("championship_history").select("*"),
       supabaseTable
         .from(CHAMPIONSHIP_CHANGES_TABLE_NAME)
@@ -492,6 +492,8 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
       getCurrentChampionsFromChampionshipsTable(supabaseTable).catch((): Record<string, CurrentChampionFromChanges> => ({})),
       getCurrentChampionsFromChanges(supabaseTable).catch((): Record<string, CurrentChampionFromChanges> => ({})),
     ]);
+    const eventsSinceStart = scoringEvents.filter((event) => String(event.date ?? "").slice(0, 10) >= startDate);
+    const eventsAll = scoringEvents.filter((event) => String(event.date ?? "").slice(0, 10) >= ALL_TIME_EVENTS_FROM);
     const fullWrestlers = wrestlers.filter((w) => rosterIds.includes(w.id));
     const tableReigns = (rawReigns ?? [])
       .map((row) => normalizeChampionshipHistoryRow(row as Record<string, unknown>))
@@ -628,6 +630,55 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
     }
   }
 
+  let factionMultiplier: {
+    ui: MultiplierWeekUi;
+    weekStart: string;
+    pick: { kind: "multiply" | "block"; ownerId: string } | null;
+  } | null = null;
+  if (leagueUsesMultipliers(league.slug) && isMember) {
+    const leagueStart = getEffectiveLeagueStartDate(league);
+    const leagueEnd = league.end_date ?? "";
+    const weeks = getWeeksInRange(leagueStart, leagueEnd);
+    const weekStart = getCurrentFantasyWeekStartForLeague(leagueStart, leagueEnd);
+    if (weeks.includes(weekStart)) {
+      const [weeklyMatchups, weekRosters, seededMemberUserIds] = await Promise.all([
+        getLeagueWeeklyMatchups(league.id),
+        getRostersForLeagueForWeek(league.id, weekStart),
+        getXpSeededMemberUserIds(members.map((member) => member.user_id), supabase),
+      ]);
+      const memberByUserId = Object.fromEntries(members.map((member) => [member.user_id, member]));
+      const ui = await loadMultiplierWeekUi({
+        league,
+        userId: currentUser.id,
+        weekStart,
+        weeks,
+        members,
+        memberByUserId,
+        matchups: weeklyMatchups,
+        seededMemberUserIds,
+        rosters: weekRosters,
+        wrestlerNames: Object.fromEntries(wrestlers.map((wrestler) => [wrestler.id, wrestler.name ?? wrestler.id])),
+      });
+      const games = getScheduledMatchupsForWeek({
+        weekStart,
+        weekStarts: weeks,
+        memberUserIds: members.map((member) => member.user_id),
+        seededMemberUserIds,
+        maxTeams: league.max_teams ?? null,
+        draftStatus: league.draft_status ?? null,
+        weeklyResults: weeklyMatchups,
+        leagueSlug: league.slug,
+      });
+      const myGame = games.find((game) => game.userIds.includes(currentUser.id));
+      const pick = isOwnTeam
+        ? { kind: "multiply" as const, ownerId: currentUser.id }
+        : myGame?.userIds.includes(userId)
+          ? { kind: "block" as const, ownerId: userId }
+          : null;
+      factionMultiplier = { ui, weekStart, pick };
+    }
+  }
+
   if (simpleFactionView) {
     const initialLayout = layoutParam === "list" || layoutParam === "cards" || layoutParam === "matches" ? layoutParam : null;
     const rosterCardWrestlers = rosterTableRows.map((w) => {
@@ -697,11 +748,29 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
           lineHeight: 1.5,
         }}
       >
-        <FactionSimpleRoster
+        {factionMultiplier?.pick ? (
+          <MultiplierPickProvider
+            leagueSlug={slug}
+            weekStart={factionMultiplier.weekStart}
+            viewerUserId={currentUser.id}
+            open={factionMultiplier.ui.open}
+            locked={factionMultiplier.ui.locked}
+            uses={factionMultiplier.ui.uses}
+            initialMultiplierId={factionMultiplier.ui.myPick?.multiplier_wrestler_id ?? null}
+            initialBlockId={factionMultiplier.ui.myPick?.block_wrestler_id ?? null}
+            initialBlockOwnerId={factionMultiplier.ui.myPick?.block_target_user_id ?? null}
+          >
+            <MultiplierPickStatus
+              lockLabel={factionMultiplier.ui.lockLabel}
+              mode={factionMultiplier.pick.kind === "multiply" ? "multiply" : "block"}
+            />
+            <FactionSimpleRoster
           leagueSlug={slug}
           leagueName={league.name}
           teamUserId={userId}
           isOwnFaction={isOwnTeam}
+          multiplierPick={factionMultiplier.pick}
+          multiplierUses={factionMultiplier.ui.uses}
           factionOptions={members.map((m) => ({
             userId: m.user_id,
             label: factionDisplayName(m, "Faction"),
@@ -737,7 +806,52 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
             matchPoints: c.matchPoints,
           }))}
           initialLayout={initialLayout}
-        />
+            />
+          </MultiplierPickProvider>
+        ) : (
+          <FactionSimpleRoster
+            leagueSlug={slug}
+            leagueName={league.name}
+            teamUserId={userId}
+            isOwnFaction={isOwnTeam}
+            multiplierUses={factionMultiplier?.ui.uses ?? null}
+            factionOptions={members.map((m) => ({
+              userId: m.user_id,
+              label: factionDisplayName(m, "Faction"),
+            }))}
+            teamLabel={teamLabel}
+            totalPoints={totalPoints}
+            rosterSize={rosterEntries.length}
+            rosterCap={rosterRules?.rosterSize ?? 0}
+            minFemale={rosterRules?.minFemale ?? 0}
+            minMale={rosterRules?.minMale ?? 0}
+            wrestlers={rosterCardWrestlers}
+            salaryCapSummary={salaryCapRosterSummary}
+            salaryCapMove={
+              isSalaryCapLeague && salaryCapRosterSummary && salaryCapWeeklyFaBudget
+                ? {
+                    budget: salaryCapRosterSummary.budget,
+                    spent: salaryCapRosterSummary.spent,
+                    weeklyAddRemaining: salaryCapWeeklyFaBudget.addRemaining,
+                    weeklyDropRemaining: salaryCapWeeklyFaBudget.dropRemaining,
+                  }
+                : null
+            }
+            tradeLockedWrestlerIds={tradeLockedWrestlerIds}
+            upcomingMatches={upcomingFactionCardsSimple.map((c) => ({
+              key: c.key,
+              eventName: c.eventName,
+              eventDateLabel: c.eventDateLabel,
+              eventHref: c.eventHref,
+              wrestlerName: c.wrestlerName,
+              matchLabel: c.matchLabel,
+              isChampionship: c.isChampionship,
+              isSpecialStipulation: c.isSpecialStipulation,
+              matchPoints: c.matchPoints,
+            }))}
+            initialLayout={initialLayout}
+          />
+        )}
       </main>
     );
   }
@@ -1109,7 +1223,23 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
             {rosterRules.minMale} male).
           </p>
         ) : null}
-        {rosterTableRows.length > 0 ? (
+        {factionMultiplier?.pick ? (
+          <MultiplierPickProvider
+            leagueSlug={slug}
+            weekStart={factionMultiplier.weekStart}
+            viewerUserId={currentUser.id}
+            open={factionMultiplier.ui.open}
+            locked={factionMultiplier.ui.locked}
+            uses={factionMultiplier.ui.uses}
+            initialMultiplierId={factionMultiplier.ui.myPick?.multiplier_wrestler_id ?? null}
+            initialBlockId={factionMultiplier.ui.myPick?.block_wrestler_id ?? null}
+            initialBlockOwnerId={factionMultiplier.ui.myPick?.block_target_user_id ?? null}
+          >
+            <MultiplierPickStatus
+              lockLabel={factionMultiplier.ui.lockLabel}
+              mode={factionMultiplier.pick.kind === "multiply" ? "multiply" : "block"}
+            />
+            {rosterTableRows.length > 0 ? (
           <RosterCardGrid
             wrestlers={rosterTableRows.map((w) => {
               const stintPts = getFactionStintPointsFromAudit(teamScoringAudit, w.id);
@@ -1148,6 +1278,57 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
                   }
                 : null
             }
+            multiplierPick={factionMultiplier.pick}
+            multiplierUses={factionMultiplier.ui.uses}
+          />
+            ) : (
+          <p style={{ color: "#666", fontSize: 14 }}>
+            {isOwnTeam
+              ? "No wrestlers on your roster yet. Add wrestlers via the draft or free agent signings."
+              : "This faction has no wrestlers on the roster yet."}
+          </p>
+            )}
+          </MultiplierPickProvider>
+        ) : rosterTableRows.length > 0 ? (
+          <RosterCardGrid
+            wrestlers={rosterTableRows.map((w) => {
+              const stintPts = getFactionStintPointsFromAudit(teamScoringAudit, w.id);
+              const { rsPoints, plePoints, beltPoints } = stintPts;
+              const totalPoints = stintPts.total;
+              return {
+                id: w.id,
+                name: w.name,
+                brand: w.brand,
+                acquiredAt: rosterAcquiredAtById[w.id] ?? null,
+                rsPoints,
+                plePoints,
+                beltPoints,
+                totalPoints,
+                mw: w.mw ?? 0,
+                championBeltImageUrl: w.championBeltImageUrl,
+                image_url: w.image_url,
+                full_body_image_url: (w as { full_body_image_url?: string | null }).full_body_image_url ?? null,
+                salaryCapCost: salaryCapCostForWrestler(w.id),
+              };
+            })}
+            leagueSlug={slug}
+            teamUserId={userId}
+            viewerUserId={currentUser.id}
+            showDrop={isOwnTeam}
+            showTrade
+            isOwnTeam={isOwnTeam}
+            tradeLockedWrestlerIds={isOwnTeam ? tradeLockedWrestlerIds : undefined}
+            salaryCapMove={
+              isSalaryCapLeague && salaryCapRosterSummary && salaryCapWeeklyFaBudget
+                ? {
+                    budget: salaryCapRosterSummary.budget,
+                    spent: salaryCapRosterSummary.spent,
+                    weeklyAddRemaining: salaryCapWeeklyFaBudget.addRemaining,
+                    weeklyDropRemaining: salaryCapWeeklyFaBudget.dropRemaining,
+                  }
+                : null
+            }
+            multiplierUses={factionMultiplier?.ui.uses ?? null}
           />
         ) : (
           <p style={{ color: "#666", fontSize: 14 }}>

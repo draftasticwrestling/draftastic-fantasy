@@ -200,6 +200,7 @@ export default async function InternalAdminLeagueDetailPage({
         draft_date: league.draft_date,
         end_date: league.end_date,
         season_slug: league.season_slug,
+        slug: league.slug,
       }),
       league.end_date ?? ""
     );
