@@ -12,6 +12,7 @@ import { applyResultRegenerationToMatches } from "@/lib/boxscoreAdmin/regenerate
 import { buildEventResultsSlug } from "@/lib/event-results/eventResultsRoute";
 import { notifyEventScoresPublished } from "@/lib/email/leagueNotifications";
 import { scheduleTransactionalEmail } from "@/lib/email/scheduleTransactionalEmail";
+import { applyVacantTitleOutcomesFromMatches } from "@/lib/boxscoreAdmin/championshipVacancy";
 import { getAdminClient } from "@/lib/supabase/admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -220,6 +221,11 @@ export async function insertBoxscoreEventAction(
 
   const { error: insErr } = await persistEventRow(admin, "insert", sanitized);
 
+  if (!insErr) {
+    const vacancyResult = await applyVacantTitleOutcomesFromMatches(admin, { date, name }, preparedMatches);
+    if (vacancyResult.error) return { error: vacancyResult.error };
+  }
+
   if (insErr) {
     if (insErr.code === "23505") {
       return { error: "An event with this id already exists. Change the name/date or clear the custom id and try again." };
@@ -344,6 +350,9 @@ export async function updateBoxscoreEventAction(
 
   if (upErr) return { error: upErr.message };
 
+  const vacancyResult = await applyVacantTitleOutcomesFromMatches(admin, { date, name }, preparedMatches);
+  if (vacancyResult.error) return { error: vacancyResult.error };
+
   const previousStatus = String((existingRow as { status?: string | null }).status ?? "").trim();
   const becameCompleted = status === "completed" && previousStatus !== "completed";
 
@@ -416,7 +425,16 @@ export async function persistEventMatchesAction(
   const { error: updateErr } = await admin.from("events").update({ matches: prepared }).eq("id", id);
   if (updateErr) return { error: updateErr.message };
 
+  const vacancyResult = await applyVacantTitleOutcomesFromMatches(
+    admin,
+    { date: row.date, name: row.name },
+    prepared
+  );
+  if (vacancyResult.error) return { error: vacancyResult.error };
+
   revalidateAfterEventMatchesChange(id, row.name, row.date);
+  revalidatePath("/championship");
+  revalidatePath("/wrestlers");
   return { ok: true };
 }
 

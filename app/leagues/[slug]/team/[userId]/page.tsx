@@ -77,7 +77,7 @@ import {
 } from "@/lib/championshipCurrentFromChanges";
 import { getCurrentChampionsFromChampionshipsTable } from "@/lib/championshipCurrentFromTable";
 import { normalizeChampionshipHistoryRow } from "@/lib/championshipHistoryNormalize";
-import { resolveWrestlerChampionshipTitles } from "@/lib/wrestlerCurrentChampionships";
+import { resolveWrestlerChampionshipTitles, titleKeysCoveredByReignHistory } from "@/lib/wrestlerCurrentChampionships";
 import { getFactionStintPointsFromAudit, getTeamScoringAudit } from "@/lib/teamScoring";
 import { factionDisplayName } from "@/lib/factionName";
 import { getTodayTomorrowYmdET } from "@/lib/home/hubHomeEvents";
@@ -557,7 +557,8 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
         { id: w.id, name: w.name ?? "" },
         currentChampionsBySlug,
         currentFromTable,
-        currentFromChanges
+        currentFromChanges,
+        titleKeysCoveredByReignHistory(reigns)
       );
       const primaryTitle = titles[0] ?? null;
       const raw = w as Record<string, unknown>;

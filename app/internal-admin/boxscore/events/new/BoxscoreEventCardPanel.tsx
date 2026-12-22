@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { persistEventMatchesAction } from "../actions";
 import type { BoxscoreTagTeamDataMap, BoxscoreWrestlerRow } from "@/lib/boxscoreAdmin/boxscoreEditorData";
-import MatchEdit, { PromoMatchEdit } from "../../match-edit/MatchEdit";
+import MatchEdit, { PromoMatchEdit, VacancyMatchEdit } from "../../match-edit/MatchEdit";
 
 const EMPTY_WRESTLING_MATCH = {
   participants: "",
@@ -25,6 +25,9 @@ function matchSummary(m: Record<string, unknown>): string {
   if (m.matchType === "Promo") {
     return `Promo: ${(m.title as string) || "(untitled)"}`;
   }
+  if (String(m.titleOutcome ?? "") === "Vacant" || String(m.method ?? "") === "Vacated") {
+    return String(m.result || `Vacated: ${(m.title as string) || "title"}`);
+  }
   const p = m.participants;
   if (typeof p === "string") return p || "(no participants)";
   if (Array.isArray(p)) return p.filter(Boolean).join(", ") || "(no participants)";
@@ -35,6 +38,7 @@ type ModalState =
   | null
   | { kind: "new-wrestling" }
   | { kind: "new-promo" }
+  | { kind: "new-vacancy" }
   | { kind: "edit-wrestling"; index: number }
   | { kind: "edit-promo"; index: number };
 
@@ -107,7 +111,7 @@ export function BoxscoreEventCardPanel({
 
   const handleSaveWrestling = useCallback(
     async (updated: Record<string, unknown>) => {
-      if (!modal || modal.kind === "new-promo" || modal.kind === "edit-promo") return;
+      if (!modal || modal.kind === "new-promo" || modal.kind === "edit-promo" || modal.kind === "new-vacancy") return;
       const nextOrder =
         modal.kind === "edit-wrestling"
           ? Number((matches[modal.index] as { order?: number })?.order) || modal.index + 1
@@ -130,8 +134,8 @@ export function BoxscoreEventCardPanel({
   );
 
   const handleSavePromo = useCallback(
-    async (updated: Record<string, unknown>) => {
-      if (!modal || modal.kind === "new-wrestling" || modal.kind === "edit-wrestling") return;
+    async (updated: Record<string, unknown>, extraMatches?: Record<string, unknown>[]) => {
+      if (!modal || modal.kind === "new-wrestling" || modal.kind === "edit-wrestling" || modal.kind === "new-vacancy") return;
       const nextOrder =
         modal.kind === "edit-promo"
           ? Number((matches[modal.index] as { order?: number })?.order) || modal.index + 1
@@ -142,11 +146,27 @@ export function BoxscoreEventCardPanel({
         const copy = [...matches];
         copy[modal.index] = withOrder;
         nextMatches = copy;
-        setMatches(copy);
       } else {
         nextMatches = [...matches, withOrder];
-        setMatches(nextMatches);
       }
+      if (extraMatches?.length) {
+        nextMatches = [
+          ...nextMatches,
+          ...extraMatches.map((m, i) => ({ ...m, order: nextMatches.length + i + 1 })),
+        ];
+      }
+      setMatches(nextMatches);
+      closeModal();
+      await persistCardToDatabase(nextMatches);
+    },
+    [modal, matches, setMatches, closeModal, persistCardToDatabase]
+  );
+
+  const handleSaveVacancy = useCallback(
+    async (updated: Record<string, unknown>) => {
+      if (!modal || modal.kind !== "new-vacancy") return;
+      const nextMatches = [...matches, { ...updated, order: matches.length + 1 }];
+      setMatches(nextMatches);
       closeModal();
       await persistCardToDatabase(nextMatches);
     },
@@ -293,6 +313,13 @@ export function BoxscoreEventCardPanel({
         </button>
         <button type="button" onClick={() => setModal({ kind: "new-promo" })} style={isPromoModal ? pillActive : pillIdle}>
           Promo
+        </button>
+        <button
+          type="button"
+          onClick={() => setModal({ kind: "new-vacancy" })}
+          style={modal?.kind === "new-vacancy" ? pillActive : pillIdle}
+        >
+          Record Title Vacancy
         </button>
       </div>
 
@@ -466,6 +493,32 @@ export function BoxscoreEventCardPanel({
               onCancel={closeModal}
               wrestlers={wrestlers}
               variant={modal.kind === "new-promo" ? "add" : "edit"}
+            />
+          </div>
+        </div>
+      ) : null}
+
+      {modal && modal.kind === "new-vacancy" ? (
+        <div
+          ref={inlineEditorRef}
+          role="region"
+          aria-label="Title vacancy editor"
+          style={{ marginTop: matches.length > 0 ? 24 : 16 }}
+        >
+          <div
+            style={{
+              maxWidth: 640,
+              background: "#1a1a1a",
+              border: "1px solid #444",
+              borderRadius: 8,
+              padding: 20,
+              color: "#fff",
+            }}
+          >
+            <VacancyMatchEdit
+              onSave={handleSaveVacancy}
+              onCancel={closeModal}
+              wrestlers={wrestlers}
             />
           </div>
         </div>

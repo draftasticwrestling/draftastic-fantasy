@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { getChampionshipHistoryDataset } from "@/lib/championshipData";
+import { supabase } from "@/lib/supabase";
 import { getPwbsDisplayTitleForSlug } from "@/lib/pwbsChampionshipSlug.js";
 import { displayChampionshipDate, reignLengthDays } from "@/lib/championshipTitleHistory";
 import { getBeltImageUrlForTitle } from "@/lib/championshipBeltOverlay";
@@ -82,7 +83,7 @@ export default async function ChampionshipDetailPage({ params }: Props) {
         hasInterim: false,
         primaryMetaItem: null as ReturnType<typeof buildCurrentChampionDisplay>["primaryMetaItem"],
       }
-    : buildCurrentChampionDisplay(title, openItems.length > 0 ? openItems : items, {
+    : buildCurrentChampionDisplay(title, openItems, {
         wrestlerBySlug: data.wrestlerBySlug,
         wrestlerByNameKey: data.wrestlerByNameKey,
         tagTeamMonikerByMemberKey: data.tagTeamMonikerByMemberKey,
@@ -98,10 +99,22 @@ export default async function ChampionshipDetailPage({ params }: Props) {
   const retiredLabel = retiredAtYmd
     ? `Title retired ${displayChampionshipDate(retiredAtYmd)} — history below is preserved.`
     : "Title retired — history below is preserved.";
+  let vacationReason: string | null = null;
+  if (!retired && openItems.length === 0) {
+    const { data: champRow } = await supabase
+      .from("championships")
+      .select("vacation_reason")
+      .eq("id", slug)
+      .maybeSingle();
+    const rawReason = (champRow as { vacation_reason?: string | null } | null)?.vacation_reason;
+    vacationReason = rawReason != null && String(rawReason).trim() !== "" ? String(rawReason).trim() : null;
+  }
   const wonSubtitle = retired
     ? retiredLabel
     : metaItem == null
-      ? "Vacant"
+      ? vacationReason
+        ? `Vacated: ${vacationReason}`
+        : "No current champion"
       : metaItem.eventWon != null && String(metaItem.eventWon).trim() !== ""
         ? `Won ${displayChampionshipDate(metaItem.wonDate)} at ${metaItem.eventWon}`
         : `Won ${displayChampionshipDate(metaItem.wonDate)}`;

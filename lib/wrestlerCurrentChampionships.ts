@@ -6,7 +6,7 @@ import { getBeltImageUrlForTitle } from "@/lib/championshipBeltOverlay";
 import { getChampionshipHistoryDataset } from "@/lib/championshipData";
 import { compareChampionshipTitleNames } from "@/lib/championshipDisplayOrder";
 import { stripChampionshipTitleHolderSuffix, formatChampionshipTitleForHolder } from "@/lib/championshipReignKind";
-import { getPwbsChampionshipPage } from "@/lib/pwbsChampionshipSlug.js";
+import { getPwbsChampionshipPage, getPwbsReignGroupKey } from "@/lib/pwbsChampionshipSlug.js";
 import { getCurrentChampionsBySlug } from "@/lib/scoring/endOfMonthBeltPoints.js";
 import {
   mergeCurrentChampionTitleStrings,
@@ -73,11 +73,32 @@ function currentHolderSlugsByTitleKey(
   return byTitle;
 }
 
+export function titleKeysCoveredByReignHistory(
+  reigns: Array<{
+    championship_id?: string | null;
+    title?: string | null;
+    title_name?: string | null;
+  }>
+): Set<string> {
+  const keys = new Set<string>();
+  for (const reign of reigns ?? []) {
+    const cid = String(reign.championship_id ?? "").trim();
+    if (cid) keys.add(cid);
+    const rawTitle = String(reign.title ?? reign.title_name ?? "").trim();
+    if (!rawTitle) continue;
+    keys.add(titleKeyForChampionshipName(rawTitle));
+    const group = getPwbsReignGroupKey(rawTitle);
+    if (group) keys.add(group);
+  }
+  return keys;
+}
+
 function snapshotSupplementalTitles(
   w: { id: string; name: string },
   currentFromTable: Record<string, CurrentChampionFromChanges>,
   currentFromChanges: Record<string, CurrentChampionFromChanges>,
-  holderSlugsByTitle: Map<string, Set<string>>
+  holderSlugsByTitle: Map<string, Set<string>>,
+  historyCoveredTitleKeys: Set<string>
 ): string[] {
   const slugKey = w.id;
   const nameKey = w.name ? normalizeWrestlerName(w.name) : "";
@@ -91,8 +112,10 @@ function snapshotSupplementalTitles(
   if (!snap?.title) return [];
 
   const titleKey = titleKeyForChampionshipName(snap.title);
+  // Reign history is authoritative for any title it already covers, including vacated belts
+  // with no open reign. A stale championships snapshot must not restore a former champion.
+  if (historyCoveredTitleKeys.has(titleKey)) return [];
   const holders = holderSlugsByTitle.get(titleKey);
-  // Reign history is authoritative when it names a current holder; ignore stale table/change rows.
   if (holders && holders.size > 0) return [];
 
   return [snap.title];
@@ -103,7 +126,8 @@ export function resolveWrestlerChampionshipTitles(
   w: { id: string; name: string },
   currentChampionsBySlug: Record<string, string[]>,
   currentFromTable: Record<string, CurrentChampionFromChanges>,
-  currentFromChanges: Record<string, CurrentChampionFromChanges>
+  currentFromChanges: Record<string, CurrentChampionFromChanges>,
+  historyCoveredTitleKeys: Set<string> = new Set()
 ): string[] {
   const slugKey = w.id;
   const nameKey = w.name ? normalizeWrestlerName(w.name) : "";
@@ -127,7 +151,13 @@ export function resolveWrestlerChampionshipTitles(
   }
 
   const holderSlugsByTitle = currentHolderSlugsByTitleKey(currentChampionsBySlug);
-  const supplemental = snapshotSupplementalTitles(w, currentFromTable, currentFromChanges, holderSlugsByTitle);
+  const supplemental = snapshotSupplementalTitles(
+    w,
+    currentFromTable,
+    currentFromChanges,
+    holderSlugsByTitle,
+    historyCoveredTitleKeys
+  );
   return filterOutRetiredChampionshipTitles(
     dedupeChampionshipTitlesForDisplay([...titlesFromHistory, ...supplemental])
   );
@@ -137,9 +167,16 @@ function resolveTitlesForWrestler(
   w: { id: string; name: string },
   currentChampionsBySlug: Record<string, string[]>,
   currentFromTable: Record<string, CurrentChampionFromChanges>,
-  currentFromChanges: Record<string, CurrentChampionFromChanges>
+  currentFromChanges: Record<string, CurrentChampionFromChanges>,
+  historyCoveredTitleKeys: Set<string>
 ): string[] {
-  return resolveWrestlerChampionshipTitles(w, currentChampionsBySlug, currentFromTable, currentFromChanges);
+  return resolveWrestlerChampionshipTitles(
+    w,
+    currentChampionsBySlug,
+    currentFromTable,
+    currentFromChanges,
+    historyCoveredTitleKeys
+  );
 }
 
 /** Same championship resolution as free agents / league leaders. */
@@ -155,6 +192,7 @@ export async function loadWrestlerCurrentChampionshipContext(
   ]);
 
   const currentChampionsBySlug = getCurrentChampionsBySlug(reigns);
+  const historyCoveredTitleKeys = titleKeysCoveredByReignHistory(reigns);
 
   return {
     resolve(w) {
@@ -162,7 +200,8 @@ export async function loadWrestlerCurrentChampionshipContext(
         { id: w.id, name: w.name },
         currentChampionsBySlug,
         currentFromTable,
-        currentFromChanges
+        currentFromChanges,
+        historyCoveredTitleKeys
       );
       const primaryTitle = titles[0] ?? null;
       return {

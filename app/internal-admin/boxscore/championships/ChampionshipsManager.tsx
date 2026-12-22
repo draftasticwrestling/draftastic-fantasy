@@ -22,6 +22,7 @@ import {
   syncChampionshipFromHistoryAction,
   updateChampionshipAction,
   updateChampionshipHistoryAction,
+  vacateChampionshipAction,
   type ChampionshipActionState,
 } from "./actions";
 import { TitleFactsEditor } from "./TitleFactsEditor";
@@ -123,6 +124,7 @@ export function ChampionshipsManager({
   const [createHistoryState, createHistoryAction, createPending] = useActionState(createChampionshipHistoryAction, defaultState);
   const [updateHistoryState, updateHistoryAction, updatePending] = useActionState(updateChampionshipHistoryAction, defaultState);
   const [syncState, syncAction, syncPending] = useActionState(syncChampionshipFromHistoryAction, defaultState);
+  const [vacateState, vacateAction, vacatePending] = useActionState(vacateChampionshipAction, defaultState);
 
   const [showAddReign, setShowAddReign] = useState(false);
   const [addReignType, setAddReignType] = useState<ReignMode | null>(null);
@@ -288,7 +290,7 @@ export function ChampionshipsManager({
           >
             <div style={{ fontWeight: 600 }}>{c.title_name ?? c.id}</div>
             <div style={{ fontSize: 12, color: "var(--color-text-muted)" }}>
-              {c.brand ?? "Unassigned"} · {c.current_champion ?? "VACANT"}
+              {c.brand ?? "Unassigned"} · {c.current_champion && !/^vacant$/i.test(c.current_champion) ? c.current_champion : "VACANT"}
             </div>
           </button>
         ))}
@@ -377,10 +379,25 @@ export function ChampionshipsManager({
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 4 }}>
                 <h2 style={{ ...h2Style, marginBottom: 0 }}>Title History</h2>
                 {!reignPanelOpen ? (
-                  <button type="button" className="btn-primary" onClick={openAddReign}>
-                    + Add reign
-                  </button>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <button type="button" className="btn-primary" onClick={openAddReign}>
+                      + Add reign
+                    </button>
+                    {!selectedIsRetired ? (
+                      <form action={vacateAction} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                        <input type="hidden" name="championship_id" value={selected.id} />
+                        <input name="vacancy_date" type="date" required defaultValue="" style={{ padding: "6px 8px" }} />
+                        <input name="vacancy_event" type="text" placeholder="Event" style={{ padding: "6px 8px", minWidth: 120 }} />
+                        <input name="vacation_reason" type="text" placeholder="Reason (optional)" style={{ padding: "6px 8px", minWidth: 140 }} />
+                        <button type="submit" className="btn-secondary" disabled={vacatePending}>
+                          {vacatePending ? "Vacating…" : "Vacate title"}
+                        </button>
+                      </form>
+                    ) : null}
+                  </div>
                 ) : null}
+                {vacateState?.error ? <p style={{ color: "var(--color-red)", fontSize: 13 }}>{vacateState.error}</p> : null}
+                {vacateState?.success ? <p style={{ color: "var(--color-green)", fontSize: 13 }}>{vacateState.success}</p> : null}
               </div>
               <p style={{ margin: "0 0 12px", fontSize: 13, color: "var(--color-text-muted)" }}>
                 Most recent champion at top, chronological order.

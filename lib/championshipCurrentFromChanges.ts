@@ -14,6 +14,7 @@ import {
   parseTagTeamChampionToMemberSlugs,
 } from "@/lib/scoring/tagTeamMembers.js";
 import { isChampionshipRetiredAsOf } from "@/lib/retiredChampionships.js";
+import { isVacantChampionLabel } from "@/lib/boxscoreAdmin/championshipSync";
 
 /** Supabase table for title changes (synced from Boxscore). Used for UI + inferring reigns for scoring. */
 export const CHAMPIONSHIP_CHANGES_TABLE_NAME =
@@ -95,6 +96,7 @@ export async function getCurrentChampionsFromChanges(
       CHAMPIONSHIP_TYPE_TO_TITLE[typeKey] ??
       typeKey.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
     if (isChampionshipRetiredAsOf(typeKey) || isChampionshipRetiredAsOf(title)) continue;
+    if (isVacantChampionLabel(champion) && isVacantChampionLabel(champion_slug)) continue;
     const slugKey = champion_slug ? normalizeWrestlerName(champion_slug) : normalizeWrestlerName(champion);
     if (!slugKey) continue;
     const entry: CurrentChampionFromChanges = { title, wonDate: date };

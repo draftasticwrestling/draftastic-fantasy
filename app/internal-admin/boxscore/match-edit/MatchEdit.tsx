@@ -15,6 +15,7 @@ import {
   MAIN_ROSTER_CALL_UP_PROMO_OUTCOME,
 } from '@/lib/scoring/mainRosterCallUp.js';
 import { persistEventMatchCommentaryAction } from '@/app/internal-admin/boxscore/events/commentaryActions';
+import { buildVacancyMatch } from '@/lib/boxscoreAdmin/championshipVacancy';
 
 import WrestlerAutocomplete from './WrestlerAutocomplete';
 import VisualMatchBuilder from './VisualMatchBuilder';
@@ -67,7 +68,7 @@ export function PromoMatchEdit({
   variant = 'edit',
 }: {
   initialMatch?: Record<string, unknown>;
-  onSave: (match: Record<string, unknown>) => void;
+  onSave: (match: Record<string, unknown>, extraMatches?: Record<string, unknown>[]) => void;
   onCancel: () => void;
   wrestlers: { id: string; name: string }[];
   variant?: 'add' | 'edit';
@@ -84,6 +85,9 @@ export function PromoMatchEdit({
   const outcomeInit = getPromoOutcomeInitialState(initialMatch);
   const [promoOutcome, setPromoOutcome] = useState(() => outcomeInit.promoOutcome);
   const [promoOutcomeOther, setPromoOutcomeOther] = useState(() => outcomeInit.promoOutcomeOther);
+  const [vacancyTitle, setVacancyTitle] = useState('');
+  const [vacancyChampion, setVacancyChampion] = useState('');
+  const [vacancyReason, setVacancyReason] = useState('');
 
   const handleSavePromo = (e) => {
     if (e && typeof e.preventDefault === 'function') e.preventDefault();
@@ -97,6 +101,25 @@ export function PromoMatchEdit({
       promoOutcome === 'Other' && promoOutcomeOther.trim()
         ? promoOutcomeOther.trim()
         : (promoOutcome || 'None');
+
+    let vacancyMatch = null;
+    if (resolvedOutcome === 'Title Vacated') {
+      if (!vacancyTitle || vacancyTitle === 'None') {
+        alert('Please select the championship that was vacated.');
+        return;
+      }
+      if (!vacancyChampion) {
+        alert('Please enter the wrestler who vacated the title.');
+        return;
+      }
+      const championName = safeWrestlers.find(w => w.id === vacancyChampion)?.name || vacancyChampion;
+      vacancyMatch = buildVacancyMatch({
+        title: vacancyTitle,
+        championName,
+        championSlug: vacancyChampion,
+        reason: vacancyReason,
+      });
+    }
 
     const updatedMatch = {
       ...initialMatch,
@@ -115,7 +138,7 @@ export function PromoMatchEdit({
       defendingChampion: '',
     };
 
-    onSave(updatedMatch);
+    onSave(updatedMatch, vacancyMatch ? [vacancyMatch] : undefined);
   };
 
   return (
@@ -234,6 +257,11 @@ export function PromoMatchEdit({
               <option key={opt} value={opt}>{opt}</option>
             ))}
           </select>
+          {promoOutcome === 'Title Vacated' && (
+            <p style={{ margin: '0 0 8px', fontSize: 13, color: '#aaa', lineHeight: 1.45 }}>
+              Record which title was vacated and who gave it up. Saving this promo also adds the vacancy to the card and clears the current champion.
+            </p>
+          )}
           {promoOutcome === MAIN_ROSTER_CALL_UP_PROMO_OUTCOME && (
             <p style={{ margin: '8px 0 0', fontSize: 13, color: '#aaa', lineHeight: 1.45 }}>
               Each participant listed above receives a one-time <strong style={{ color: '#ddd' }}>{MAIN_ROSTER_CALL_UP_POINTS} fantasy points</strong> on this event date.
@@ -256,6 +284,40 @@ export function PromoMatchEdit({
           </div>
         )}
 
+        {promoOutcome === 'Title Vacated' && (
+          <div style={{ border: '1px solid #C6A04F', padding: 16, marginBottom: 16, borderRadius: 8, background: '#222' }}>
+            <h4 style={{ color: '#C6A04F', marginTop: 0, marginBottom: 16 }}>Record Title Vacancy</h4>
+            <label style={labelStyle}>Championship Title: *</label>
+            <select
+              value={vacancyTitle}
+              onChange={e => setVacancyTitle(e.target.value)}
+              style={inputStyle}
+            >
+              <option value="">Select championship...</option>
+              {TITLE_OPTIONS.filter(opt => opt !== 'None').map(opt => (
+                <option key={opt} value={opt}>{opt}</option>
+              ))}
+            </select>
+            <label style={labelStyle}>Previous Champion (who vacated): *</label>
+            <div style={{ marginBottom: 12 }}>
+              <WrestlerAutocomplete
+                wrestlers={safeWrestlers}
+                value={vacancyChampion}
+                onChange={val => setVacancyChampion(val || '')}
+                placeholder="Enter wrestler name..."
+              />
+            </div>
+            <label style={labelStyle}>Reason (optional):</label>
+            <input
+              type="text"
+              value={vacancyReason}
+              onChange={e => setVacancyReason(e.target.value)}
+              placeholder="e.g., injury, medical reasons, etc."
+              style={inputStyle}
+            />
+          </div>
+        )}
+
         <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
           <button
             type="button"
@@ -263,6 +325,92 @@ export function PromoMatchEdit({
             style={{ flex: 1, background: '#C6A04F', color: '#232323', border: 'none', borderRadius: 4, padding: 10, fontWeight: 700, cursor: 'pointer' }}
           >
             {isAdd ? 'Add Promo' : 'Save Promo'}
+          </button>
+          <button
+            type="button"
+            onClick={onCancel}
+            style={{ flex: 1, background: '#555', color: '#fff', border: 'none', borderRadius: 4, padding: 10, fontWeight: 600, cursor: 'pointer' }}
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function VacancyMatchEdit({
+  onSave,
+  onCancel,
+  wrestlers,
+}: {
+  onSave: (match: Record<string, unknown>) => void;
+  onCancel: () => void;
+  wrestlers: { id: string; name: string }[];
+}) {
+  const safeWrestlers = Array.isArray(wrestlers) ? wrestlers : [];
+  const [vacancyTitle, setVacancyTitle] = useState('');
+  const [vacancyChampion, setVacancyChampion] = useState('');
+  const [vacancyReason, setVacancyReason] = useState('');
+
+  const handleSave = (e) => {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    if (!vacancyTitle || vacancyTitle === 'None') {
+      alert('Please select a championship title.');
+      return;
+    }
+    if (!vacancyChampion) {
+      alert('Please enter the name of the wrestler who vacated the title.');
+      return;
+    }
+    const championName = safeWrestlers.find(w => w.id === vacancyChampion)?.name || vacancyChampion;
+    onSave(buildVacancyMatch({
+      title: vacancyTitle,
+      championName,
+      championSlug: vacancyChampion,
+      reason: vacancyReason,
+    }));
+  };
+
+  return (
+    <div>
+      <h3 style={{ color: gold, marginBottom: 16 }}>Record Title Vacancy</h3>
+      <div role="group" aria-label="Record title vacancy">
+        <label style={labelStyle}>Championship Title: *</label>
+        <select
+          value={vacancyTitle}
+          onChange={e => setVacancyTitle(e.target.value)}
+          style={inputStyle}
+        >
+          <option value="">Select championship...</option>
+          {TITLE_OPTIONS.filter(opt => opt !== 'None').map(opt => (
+            <option key={opt} value={opt}>{opt}</option>
+          ))}
+        </select>
+        <label style={labelStyle}>Previous Champion (who vacated): *</label>
+        <div style={{ marginBottom: 12 }}>
+          <WrestlerAutocomplete
+            wrestlers={safeWrestlers}
+            value={vacancyChampion}
+            onChange={val => setVacancyChampion(val || '')}
+            placeholder="Enter wrestler name..."
+          />
+        </div>
+        <label style={labelStyle}>Reason (optional):</label>
+        <input
+          type="text"
+          value={vacancyReason}
+          onChange={e => setVacancyReason(e.target.value)}
+          placeholder="e.g., injury, medical reasons, etc."
+          style={inputStyle}
+        />
+        <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
+          <button
+            type="button"
+            onClick={handleSave}
+            style={{ flex: 1, background: '#C6A04F', color: '#232323', border: 'none', borderRadius: 4, padding: 10, fontWeight: 700, cursor: 'pointer' }}
+          >
+            Record Vacancy
           </button>
           <button
             type="button"

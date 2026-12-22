@@ -55,7 +55,7 @@ import {
   stripChampionshipTitleHolderSuffix,
 } from "@/lib/championshipReignKind";
 import { isChampionshipRetiredAsOf } from "@/lib/retiredChampionships.js";
-import { resolveWrestlerChampionshipTitles } from "@/lib/wrestlerCurrentChampionships";
+import { resolveWrestlerChampionshipTitles, titleKeysCoveredByReignHistory } from "@/lib/wrestlerCurrentChampionships";
 import { factionDisplayName } from "@/lib/factionName";
 import { getCurrentChampionsFromChampionshipsTable } from "@/lib/championshipCurrentFromTable";
 import {
@@ -424,14 +424,13 @@ export default async function WrestlerProfilePage({
   // Keys in currentChampionsBySlug are canonical (normalizeWrestlerName); use same normalization for lookup
   const idKey = normalizeWrestlerName(String(wrestler.id));
   const slugKey = slug ? normalizeWrestlerName(slug) : "";
-  // History names the current holder. The championships snapshot is only a fallback when
-  // history has no open reign for that belt, so a stale current_champion cannot keep a former
-  // champion's belt on the profile.
+  // History is authoritative for every title it covers, including vacated belts with no open reign.
   const resolvedCurrentTitles = resolveWrestlerChampionshipTitles(
     { id: String(wrestler.id), name: wrestler.name ?? "" },
     currentChampionsBySlug,
     currentFromTable,
-    currentFromChanges
+    currentFromChanges,
+    titleKeysCoveredByReignHistory(reigns ?? [])
   );
   const rawPrimaryCurrentTitle = resolvedCurrentTitles[0] ?? null;
   const primaryTitleBase =

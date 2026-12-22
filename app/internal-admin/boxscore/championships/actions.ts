@@ -10,6 +10,7 @@ import {
   markOpenReignsInactiveInjured,
   resolveInterimToSoleChampion,
   syncChampionshipFromHistory,
+  vacateChampionship,
 } from "@/lib/boxscoreAdmin/championshipSync";
 import { PARTNER_SUBSTITUTION_EVENT_LABEL } from "@/lib/championshipPartnerSubstitution";
 import { getAdminClient } from "@/lib/supabase/admin";
@@ -32,6 +33,7 @@ async function revalidateChampionships() {
   revalidatePath("/internal-admin/boxscore/championships");
   revalidatePath("/championship");
   revalidatePath("/championships");
+  revalidatePath("/wrestlers");
 }
 
 export async function updateChampionshipAction(
@@ -321,6 +323,30 @@ export async function deleteChampionshipHistoryAction(formData: FormData): Promi
   const championshipId = (row as { championship_id?: string } | null)?.championship_id;
   if (championshipId) await syncChampionshipFromHistory(admin, championshipId);
   await revalidateChampionships();
+}
+
+export async function vacateChampionshipAction(
+  _prev: ChampionshipActionState,
+  formData: FormData
+): Promise<ChampionshipActionState> {
+  await requireSiteAdmin();
+  const admin = getAdminClient();
+  if (!admin) return { error: "Missing SUPABASE_SERVICE_ROLE_KEY." };
+  const championshipId = norm(formData.get("championship_id"));
+  const vacancyDate = norm(formData.get("vacancy_date"));
+  if (!championshipId || !vacancyDate) return { error: "Championship and vacancy date are required." };
+  const result = await vacateChampionship(
+    admin,
+    championshipId,
+    vacancyDate,
+    norm(formData.get("vacancy_event")),
+    norm(formData.get("vacation_reason"))
+  );
+  if (result.error) return { error: result.error };
+  await revalidateChampionships();
+  revalidatePath("/wrestlers");
+  revalidatePath(`/championship/${encodeURIComponent(championshipId)}`);
+  return { success: "Title vacated. Current champion cleared until a new reign is recorded." };
 }
 
 export async function syncChampionshipFromHistoryAction(

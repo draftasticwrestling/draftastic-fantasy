@@ -14,6 +14,7 @@ import {
   parseTagTeamChampionToMemberSlugs,
 } from "@/lib/scoring/tagTeamMembers.js";
 import { isChampionshipRetiredAsOf } from "@/lib/retiredChampionships.js";
+import { isVacantChampionLabel } from "@/lib/boxscoreAdmin/championshipSync";
 
 const TABLE_NAME = "championships";
 
@@ -65,6 +66,7 @@ export async function getCurrentChampionsFromChampionshipsTable(
     if (isChampionshipRetiredAsOf(id) || isChampionshipRetiredAsOf(title)) continue;
     const champion = (r.current_champion ?? "").toString().trim();
     const championSlug = (r.current_champion_slug ?? "").toString().trim() || null;
+    if (isVacantChampionLabel(champion) && isVacantChampionLabel(championSlug)) continue;
     const slugKey = championSlug ? normalizeWrestlerName(championSlug) : normalizeWrestlerName(champion);
     if (!title) continue;
 

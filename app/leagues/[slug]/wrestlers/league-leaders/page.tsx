@@ -45,7 +45,7 @@ import { getCurrentChampionsFromChanges } from "@/lib/championshipCurrentFromCha
 import { getCurrentChampionsFromChampionshipsTable } from "@/lib/championshipCurrentFromTable";
 import { getBeltImageUrlForTitle } from "@/lib/championshipBeltOverlay";
 import { normalizeChampionshipHistoryRow } from "@/lib/championshipHistoryNormalize";
-import { resolveWrestlerChampionshipTitles } from "@/lib/wrestlerCurrentChampionships";
+import { resolveWrestlerChampionshipTitles, titleKeysCoveredByReignHistory } from "@/lib/wrestlerCurrentChampionships";
 import {
   adjustRts2026LeagueAggregateBeltPoints,
   beltScoringLastMonthEndInclusive,
@@ -502,7 +502,8 @@ export default async function LeagueLeadersPage({
       { id: w.id, name: w.name ?? "" },
       currentChampionsBySlug,
       currentFromTable,
-      currentFromChanges
+      currentFromChanges,
+      titleKeysCoveredByReignHistory(reigns)
     );
     const primaryTitle = titles[0] ?? null;
     const raw = w as Record<string, unknown>;

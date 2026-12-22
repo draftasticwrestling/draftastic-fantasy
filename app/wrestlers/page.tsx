@@ -175,9 +175,22 @@ export default async function WrestlersPage() {
     .map((h) => {
       if (!h.items[0]) return null;
       if (isChampionshipRetiredAsOf(h.slug) || isChampionshipRetiredAsOf(h.title)) return null;
-      // Vacated / fully closed lineages are not current champions (no fallback to last reign).
       const openItems = h.items.filter((x) => x.lostDate == null || String(x.lostDate).trim() === "");
-      if (openItems.length === 0) return null;
+      if (openItems.length === 0) {
+        return {
+          slug: h.slug,
+          title: h.title,
+          champs: [],
+          secondaryChamps: [],
+          primaryLabel: "Vacant",
+          secondaryLabel: null,
+          tagTeamName: null,
+          hasTeamNameRow: false,
+          beltImageUrl: getBeltImageUrlForTitle(h.title),
+          hasHistory: true,
+          hasInterim: false,
+        };
+      }
       const itemsForDisplay = expandTagChampRows(dedupeChampionRows(openItems), h.title);
       const display = buildCurrentChampionDisplay(h.title, itemsForDisplay, {
         wrestlerBySlug,
@@ -216,6 +229,8 @@ export default async function WrestlersPage() {
   // (e.g. newly added titles before full championship_history backfill).
   const existingTitles = new Set(currentChampionCards.map((c) => c.title.trim().toLowerCase()));
   const existingSlugs = new Set(currentChampionCards.map((c) => c.slug.trim().toLowerCase()));
+  const historySlugs = new Set(historyCards.map((h) => h.slug.trim().toLowerCase()));
+  const historyTitles = new Set(historyCards.map((h) => h.title.trim().toLowerCase()));
   const { data: championshipRows } = await supabase
     .from("championships")
     .select("id, title_name, current_champion, current_champion_slug");
@@ -245,9 +260,13 @@ export default async function WrestlersPage() {
     if (!title) continue;
     if (isChampionshipRetiredAsOf(rowId) || isChampionshipRetiredAsOf(title)) continue;
     if (existingTitles.has(title.toLowerCase())) continue;
+    if (historySlugs.has(rowId.toLowerCase()) || historyTitles.has(title.toLowerCase())) continue;
 
     const rawChampion = (row.current_champion ?? "").trim();
     const rawChampionSlug = (row.current_champion_slug ?? "").trim();
+    if ((!rawChampion && !rawChampionSlug) || /^vacant$/i.test(rawChampion) || /^vacant$/i.test(rawChampionSlug)) {
+      continue;
+    }
     const normalizedSlug = rawChampionSlug ? normalizeWrestlerName(rawChampionSlug) : "";
     const champs: ChampionCardRow[] = [];
     const isTag = isTagTeamTitle(title);

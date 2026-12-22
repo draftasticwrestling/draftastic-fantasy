@@ -4,7 +4,7 @@ import { getCurrentChampionsFromChanges } from "@/lib/championshipCurrentFromCha
 import type { CurrentChampionFromChanges } from "@/lib/championshipCurrentFromChanges";
 import { getCurrentChampionsFromChampionshipsTable } from "@/lib/championshipCurrentFromTable";
 import { normalizeChampionshipHistoryRow } from "@/lib/championshipHistoryNormalize";
-import { resolveWrestlerChampionshipTitles } from "@/lib/wrestlerCurrentChampionships";
+import { resolveWrestlerChampionshipTitles, titleKeysCoveredByReignHistory } from "@/lib/wrestlerCurrentChampionships";
 import {
   allTimeLeadersStylePointBreakdown,
   loadLeagueLeadersAllTimeScoringBundle,
@@ -289,7 +289,8 @@ export async function loadPublicWrestlerStatistics(): Promise<PublicWrestlerStat
         { id: w.id, name: w.name ?? "" },
         currentChampionsBySlug,
         currentFromTable,
-        currentFromChanges
+        currentFromChanges,
+        titleKeysCoveredByReignHistory(reigns)
       );
       const primaryTitle = titles[0] ?? null;
       const raw = w as Record<string, unknown>;

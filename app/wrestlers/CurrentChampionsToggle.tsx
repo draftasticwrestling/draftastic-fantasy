@@ -167,7 +167,9 @@ export function CurrentChampionsToggle({ cards }: Props) {
                   isTagTeamCard(card.title) ? " wrestlers-champ-card__names--single-line" : ""
                 }${showInterim ? " wrestlers-champ-card__names--interim" : ""}`}
               >
-                {showInterim ? (
+                {card.champs.length === 0 ? (
+                  "Vacant"
+                ) : showInterim ? (
                   <>
                     <span className="wrestlers-champ-card__name-primary">
                       {card.champs.map((c) => c.champion).join(" & ")}
