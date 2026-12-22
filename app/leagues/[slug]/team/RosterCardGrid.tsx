@@ -9,6 +9,7 @@ import { WrestlerCardLegend } from "@/app/wrestlers/WrestlerTableLegend";
 import { SalaryCapDropChoice, type SalaryCapMoveRoom } from "@/app/wrestlers/SalaryCapDropChoice";
 import { MultiplierPickBox, type MultiplierWrestlerUse } from "../matchups/MultiplierPickControls";
 import { MultiplierAvailability } from "../matchups/MultiplierAvailability";
+import { MultiplierLockedMarks, type MultiplierLockedMark } from "../matchups/MultiplierLockedMarks";
 
 const SORT_OPTIONS = [
   { value: "rs", label: "R/S Points" },
@@ -119,6 +120,8 @@ type Props = {
   multiplierPick?: { kind: "multiply" | "block"; ownerId: string } | null;
   /** Remaining season multipliers and blocks for each wrestler. */
   multiplierUses?: Record<string, MultiplierWrestlerUse> | null;
+  /** Locked this-week 2x / Block marks for this roster. */
+  multiplierLockedMarks?: Record<string, MultiplierLockedMark> | null;
 };
 
 function WrestlerCard({
@@ -131,6 +134,7 @@ function WrestlerCard({
   onTradeClick,
   multiplierPick,
   multiplierUses,
+  multiplierLockedMarks,
 }: {
   w: RosterCardWrestler;
   leagueSlug: string;
@@ -142,6 +146,7 @@ function WrestlerCard({
   onTradeClick?: () => void;
   multiplierPick?: { kind: "multiply" | "block"; ownerId: string } | null;
   multiplierUses?: Record<string, MultiplierWrestlerUse> | null;
+  multiplierLockedMarks?: Record<string, MultiplierLockedMark> | null;
 }) {
   const acquiredLabel = w.acquiredAt && /^\d{4}-\d{2}-\d{2}$/.test(w.acquiredAt)
     ? (() => {
@@ -393,7 +398,11 @@ function WrestlerCard({
               <MultiplierAvailability uses={multiplierUses[w.id]} tone="onDark" />
             </span>
           ) : null}
-          {multiplierPick ? (
+          {multiplierLockedMarks?.[w.id] ? (
+            <span style={{ display: "inline-flex", marginTop: 6 }}>
+              <MultiplierLockedMarks marks={multiplierLockedMarks[w.id]} tone="onDark" />
+            </span>
+          ) : multiplierPick ? (
             <span
               onClick={(e) => {
                 e.preventDefault();
@@ -501,6 +510,7 @@ export function RosterCardGrid({
   salaryCapMove = null,
   multiplierPick = null,
   multiplierUses = null,
+  multiplierLockedMarks = null,
 }: Props) {
   const router = useRouter();
   const [sortBy, setSortBy] = useState<SortKey>("total");
@@ -638,6 +648,7 @@ export function RosterCardGrid({
             onTradeClick={() => handleTrade(w)}
             multiplierPick={multiplierPick}
             multiplierUses={multiplierUses}
+            multiplierLockedMarks={multiplierLockedMarks}
           />
         ))}
       </div>

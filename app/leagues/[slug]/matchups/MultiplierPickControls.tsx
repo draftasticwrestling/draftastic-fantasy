@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { saveMultiplierPickAction } from "./actions";
 
 export type MultiplierWrestlerUse = {
@@ -24,13 +24,19 @@ type Ctx = {
   locked: boolean;
   uses: Record<string, MultiplierWrestlerUse>;
   picks: PickState;
+  dirty: boolean;
   saving: boolean;
   message: string | null;
   toggleMultiply: (wrestlerId: string) => void;
   toggleBlock: (wrestlerId: string, ownerId: string) => void;
+  save: () => void;
 };
 
 const MultiplierPickContext = createContext<Ctx | null>(null);
+
+function samePicks(a: PickState, b: PickState) {
+  return a.multiplierId === b.multiplierId && a.blockId === b.blockId && a.blockOwnerId === b.blockOwnerId;
+}
 
 export function MultiplierPickProvider({
   leagueSlug,
@@ -55,17 +61,30 @@ export function MultiplierPickProvider({
   initialBlockOwnerId: string | null;
   children: ReactNode;
 }) {
-  const [picks, setPicks] = useState<PickState>({
+  const initial: PickState = {
     multiplierId: initialMultiplierId,
     blockId: initialBlockId,
     blockOwnerId: initialBlockOwnerId,
-  });
+  };
+  const [picks, setPicks] = useState<PickState>(initial);
+  const [savedPicks, setSavedPicks] = useState<PickState>(initial);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const dirty = !samePicks(picks, savedPicks);
 
-  async function persist(next: PickState) {
-    const previous = picks;
-    setPicks(next);
+  useEffect(() => {
+    if (!dirty) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty]);
+
+  async function persist() {
+    if (!open || saving || !dirty) return;
+    const next = picks;
     setSaving(true);
     setMessage(null);
     try {
@@ -77,14 +96,13 @@ export function MultiplierPickProvider({
         blockTargetUserId: next.blockOwnerId,
       });
       if (result.error) {
-        setPicks(previous);
         setMessage(result.error);
         return;
       }
+      setSavedPicks(next);
       setMessage("Saved. Hidden from opponents until Raw starts.");
     } catch (error) {
-      setPicks(previous);
-      setMessage(error instanceof Error ? error.message : "Could not save that pick.");
+      setMessage(error instanceof Error ? error.message : "Could not save those picks.");
     } finally {
       setSaving(false);
     }
@@ -98,21 +116,31 @@ export function MultiplierPickProvider({
     locked,
     uses,
     picks,
+    dirty,
     saving,
     message,
     toggleMultiply: (wrestlerId: string) => {
-      if (!open || saving) return;
-      const nextId = picks.multiplierId === wrestlerId ? null : wrestlerId;
-      void persist({ ...picks, multiplierId: nextId });
+      if (!open || saving || locked) return;
+      setMessage(null);
+      setPicks((current) => ({
+        ...current,
+        multiplierId: current.multiplierId === wrestlerId ? null : wrestlerId,
+      }));
     },
     toggleBlock: (wrestlerId: string, ownerId: string) => {
-      if (!open || saving) return;
-      const clearing = picks.blockId === wrestlerId && picks.blockOwnerId === ownerId;
-      void persist({
-        ...picks,
-        blockId: clearing ? null : wrestlerId,
-        blockOwnerId: clearing ? null : ownerId,
+      if (!open || saving || locked) return;
+      setMessage(null);
+      setPicks((current) => {
+        const clearing = current.blockId === wrestlerId && current.blockOwnerId === ownerId;
+        return {
+          ...current,
+          blockId: clearing ? null : wrestlerId,
+          blockOwnerId: clearing ? null : ownerId,
+        };
       });
+    },
+    save: () => {
+      void persist();
     },
   };
 
@@ -128,29 +156,50 @@ export function MultiplierPickStatus({
 }) {
   const ctx = useContext(MultiplierPickContext);
   if (!ctx) return null;
+  const hasSavedPick = Boolean(ctx.picks.multiplierId || ctx.picks.blockId);
   return (
     <div className="multiplier-pick-status">
       <p>
         {mode === "multiply" ? (
           <>
-            Check <strong>2x</strong> next to the wrestler you want to multiply this week.
+            Check <strong>2x</strong> next to the wrestler you want to multiply this week, then click <strong>Save</strong>.
           </>
         ) : mode === "block" ? (
           <>
-            Check <strong>Block</strong> next to the wrestler you want to block this week.
+            Check <strong>Block</strong> next to the wrestler you want to block this week, then click <strong>Save</strong>.
           </>
         ) : (
           <>
             Check <strong>2x</strong> next to one wrestler on your roster, and <strong>Block</strong> next to one
-            wrestler on your opponent&apos;s roster.
+            wrestler on your opponent&apos;s roster, then click <strong>Save</strong>.
           </>
         )}
         {lockLabel ? ` Picks lock at ${lockLabel}.` : ""}
       </p>
       {!ctx.open ? (
         <p>{ctx.locked ? "Picks are locked for this week." : "Picks open after the previous week's last show is completed."}</p>
-      ) : null}
-      {ctx.message ? <p>{ctx.message}</p> : null}
+      ) : (
+        <div className="multiplier-pick-status__actions">
+          <button
+            type="button"
+            className="multiplier-pick-save"
+            disabled={!ctx.dirty || ctx.saving}
+            onClick={() => ctx.save()}
+          >
+            {ctx.saving ? "Saving…" : "Save"}
+          </button>
+          {ctx.dirty ? (
+            <p className="multiplier-pick-status__unsaved">Unsaved changes. Click Save to finish.</p>
+          ) : ctx.message ? (
+            <p>{ctx.message}</p>
+          ) : hasSavedPick ? (
+            <p>Saved. Hidden from opponents until Raw starts.</p>
+          ) : (
+            <p>Picks are not saved until you click Save.</p>
+          )}
+        </div>
+      )}
+      {ctx.open && ctx.message && ctx.dirty ? <p>{ctx.message}</p> : null}
     </div>
   );
 }
@@ -167,7 +216,7 @@ export function MultiplierPickBox({
   kind: "multiply" | "block";
 }) {
   const ctx = useContext(MultiplierPickContext);
-  if (!ctx || !wrestlerId) return null;
+  if (!ctx || !wrestlerId || ctx.locked) return null;
   const uses = ctx.uses[wrestlerId];
   const checked =
     kind === "multiply"

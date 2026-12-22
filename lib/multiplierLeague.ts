@@ -274,13 +274,13 @@ export async function lockMultiplierWeekIfNeeded(params: {
   return getMultiplierPicksForWeek(params.leagueId, params.weekStart);
 }
 
-export function applyMultiplierWeekScores(params: {
-  pointsByUserId: Record<string, number>;
+/** Extra matchup points from a locked 2x, unless an opponent blocked that wrestler. */
+export function multiplierBonusByOwnerWrestler(params: {
   pointsByOwnerByWrestler: Record<string, Record<string, number>>;
   picks: MultiplierPick[];
   opponentIdsByUser: Record<string, string[]>;
-}): Record<string, number> {
-  const next = { ...params.pointsByUserId };
+}): Record<string, Record<string, number>> {
+  const out: Record<string, Record<string, number>> = {};
   const pickByUser = new Map(params.picks.map((pick) => [pick.user_id, pick]));
   for (const [userId, pick] of pickByUser) {
     if (!pick.locked_at) continue;
@@ -293,6 +293,22 @@ export function applyMultiplierWeekScores(params: {
     });
     if (blocked) continue;
     const extra = params.pointsByOwnerByWrestler[userId]?.[wrestlerId] ?? 0;
+    if (!extra) continue;
+    out[userId] = { ...(out[userId] ?? {}), [wrestlerId]: extra };
+  }
+  return out;
+}
+
+export function applyMultiplierWeekScores(params: {
+  pointsByUserId: Record<string, number>;
+  pointsByOwnerByWrestler: Record<string, Record<string, number>>;
+  picks: MultiplierPick[];
+  opponentIdsByUser: Record<string, string[]>;
+}): Record<string, number> {
+  const next = { ...params.pointsByUserId };
+  const bonus = multiplierBonusByOwnerWrestler(params);
+  for (const [userId, byWrestler] of Object.entries(bonus)) {
+    const extra = Object.values(byWrestler).reduce((sum, pts) => sum + pts, 0);
     if (extra) next[userId] = (next[userId] ?? 0) + extra;
   }
   return next;

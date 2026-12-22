@@ -7,6 +7,7 @@ import { RosterCardGrid, type RosterCardWrestler } from "./RosterCardGrid";
 import type { SalaryCapMoveRoom } from "@/app/wrestlers/SalaryCapDropChoice";
 import { MultiplierPickBox, type MultiplierWrestlerUse } from "../matchups/MultiplierPickControls";
 import { MultiplierAvailability } from "../matchups/MultiplierAvailability";
+import { MultiplierLockedMarks, type MultiplierLockedMark } from "../matchups/MultiplierLockedMarks";
 
 type ViewMode = "list" | "cards" | "matches";
 
@@ -47,6 +48,7 @@ type Props = {
   salaryCapMove?: SalaryCapMoveRoom | null;
   multiplierPick?: { kind: "multiply" | "block"; ownerId: string } | null;
   multiplierUses?: Record<string, MultiplierWrestlerUse> | null;
+  multiplierLockedMarks?: Record<string, MultiplierLockedMark> | null;
 };
 
 export function FactionSimpleRoster({
@@ -69,6 +71,7 @@ export function FactionSimpleRoster({
   salaryCapMove = null,
   multiplierPick = null,
   multiplierUses = null,
+  multiplierLockedMarks = null,
 }: Props) {
   const showSalaryCapCost = wrestlers.some((w) => w.salaryCapCost != null);
   const router = useRouter();
@@ -368,6 +371,7 @@ export function FactionSimpleRoster({
           salaryCapMove={salaryCapMove}
           multiplierPick={multiplierPick}
           multiplierUses={multiplierUses}
+          multiplierLockedMarks={multiplierLockedMarks}
         />
       ) : (
         <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
@@ -398,7 +402,11 @@ export function FactionSimpleRoster({
                           <MultiplierAvailability uses={multiplierUses[w.id]} />
                         </div>
                       ) : null}
-                      {multiplierPick ? (
+                      {multiplierLockedMarks?.[w.id] ? (
+                        <div style={{ marginTop: 4 }}>
+                          <MultiplierLockedMarks marks={multiplierLockedMarks[w.id]} />
+                        </div>
+                      ) : multiplierPick ? (
                         <div style={{ marginTop: 4 }}>
                           <MultiplierPickBox
                             wrestlerId={w.id}

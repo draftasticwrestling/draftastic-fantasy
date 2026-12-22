@@ -5578,6 +5578,18 @@ button.wrestler-card-add {
   line-height: 1.1;
 }
 
+.multiplier-bonus-pts {
+  font-size: 12px;
+  font-weight: 800;
+  color: #15803d;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.matchup-mobile-slot-pts .multiplier-bonus-pts {
+  font-size: 15px;
+}
+
 .matchup-mobile-slot-pts__belt {
   font-size: 12px;
   font-weight: 700;
@@ -11334,6 +11346,68 @@ button[data-nav-pending="true"]::after {
 }
 .multiplier-pick-status p {
   margin: 0 0 6px;
+}
+.multiplier-pick-status__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 4px;
+}
+.multiplier-pick-status__actions p {
+  margin: 0;
+}
+.multiplier-pick-status__unsaved {
+  color: #b45309;
+  font-weight: 700;
+}
+.multiplier-pick-save {
+  appearance: none;
+  border: 0;
+  border-radius: 6px;
+  background: #1a73e8;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  padding: 8px 16px;
+  cursor: pointer;
+}
+.multiplier-pick-save:disabled {
+  background: #9ca3af;
+  cursor: default;
+}
+.multiplier-locked-marks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.multiplier-locked-mark {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.multiplier-locked-mark--2x {
+  background: #166534;
+  color: #fff;
+}
+.multiplier-locked-mark--block {
+  background: #b91c1c;
+  color: #fff;
+}
+.multiplier-locked-marks--on-dark .multiplier-locked-mark--2x {
+  background: #4ade80;
+  color: #052e16;
+}
+.multiplier-locked-marks--on-dark .multiplier-locked-mark--block {
+  background: #f87171;
+  color: #450a0a;
 }
 .multiplier-pick-box {
   display: inline-flex;

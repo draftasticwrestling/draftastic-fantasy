@@ -701,6 +701,10 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
         salaryCapCost: salaryCapCostForWrestler(w.id),
       };
     });
+    const factionLockedMarks = factionMultiplier?.ui.locked
+      ? factionMultiplier.ui.lockedMarksByOwner[userId] ?? {}
+      : null;
+    const factionPicksEditable = Boolean(factionMultiplier?.pick && !factionMultiplier.ui.locked);
     const wrestlerNameByIdForSimple = Object.fromEntries(
       wrestlers.map((w) => [w.id, (w.name ?? w.id).trim()])
     );
@@ -748,7 +752,7 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
           lineHeight: 1.5,
         }}
       >
-        {factionMultiplier?.pick ? (
+        {factionPicksEditable && factionMultiplier?.pick ? (
           <MultiplierPickProvider
             leagueSlug={slug}
             weekStart={factionMultiplier.weekStart}
@@ -771,6 +775,7 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
           isOwnFaction={isOwnTeam}
           multiplierPick={factionMultiplier.pick}
           multiplierUses={factionMultiplier.ui.uses}
+          multiplierLockedMarks={factionLockedMarks}
           factionOptions={members.map((m) => ({
             userId: m.user_id,
             label: factionDisplayName(m, "Faction"),
@@ -809,12 +814,17 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
             />
           </MultiplierPickProvider>
         ) : (
+          <>
+          {factionMultiplier?.ui.locked ? (
+            <p className="multiplier-pick-status">Picks are locked for this week. 2x and Blocked marks show this week&apos;s multipliers and blocks.</p>
+          ) : null}
           <FactionSimpleRoster
             leagueSlug={slug}
             leagueName={league.name}
             teamUserId={userId}
             isOwnFaction={isOwnTeam}
             multiplierUses={factionMultiplier?.ui.uses ?? null}
+            multiplierLockedMarks={factionLockedMarks}
             factionOptions={members.map((m) => ({
               userId: m.user_id,
               label: factionDisplayName(m, "Faction"),
@@ -851,6 +861,7 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
             }))}
             initialLayout={initialLayout}
           />
+          </>
         )}
       </main>
     );
@@ -1223,7 +1234,10 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
             {rosterRules.minMale} male).
           </p>
         ) : null}
-        {factionMultiplier?.pick ? (
+        {factionMultiplier?.ui.locked ? (
+          <p className="multiplier-pick-status">Picks are locked for this week. 2x and Blocked marks show this week&apos;s multipliers and blocks.</p>
+        ) : null}
+        {factionMultiplier?.pick && !factionMultiplier.ui.locked ? (
           <MultiplierPickProvider
             leagueSlug={slug}
             weekStart={factionMultiplier.weekStart}
@@ -1280,6 +1294,7 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
             }
             multiplierPick={factionMultiplier.pick}
             multiplierUses={factionMultiplier.ui.uses}
+            multiplierLockedMarks={null}
           />
             ) : (
           <p style={{ color: "#666", fontSize: 14 }}>
@@ -1329,6 +1344,9 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
                 : null
             }
             multiplierUses={factionMultiplier?.ui.uses ?? null}
+            multiplierLockedMarks={
+              factionMultiplier?.ui.locked ? factionMultiplier.ui.lockedMarksByOwner[userId] ?? {} : null
+            }
           />
         ) : (
           <p style={{ color: "#666", fontSize: 14 }}>

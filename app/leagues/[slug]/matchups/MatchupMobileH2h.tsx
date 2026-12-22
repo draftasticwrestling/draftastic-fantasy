@@ -6,6 +6,7 @@ import type { LeagueMember } from "@/lib/leagues";
 import { MatchupOwnerAvatarRing } from "./MatchupOwnerHeading";
 import { MultiplierPickBox } from "./MultiplierPickControls";
 import { MultiplierAvailability } from "./MultiplierAvailability";
+import { MultiplierLockedMarks, type MultiplierLockedMark } from "./MultiplierLockedMarks";
 import type { MultiplierWrestlerUse } from "./MultiplierPickControls";
 
 export type MatchupMobileTeamMasthead = {
@@ -31,6 +32,7 @@ export type MatchupMobileRosterRow = {
   points: number;
   eventPts: number;
   monthlyPts: number;
+  multiplierBonusPts?: number;
   txnLines: string[];
   championTitles?: string | null;
   /** M/D when this wrestler was released during the selected week. */
@@ -199,6 +201,11 @@ function SlotPoints({ row }: { row: MatchupMobileRosterRow | undefined }) {
   return (
     <>
       <span className="matchup-mobile-slot-pts__event">{event > 0 ? `+${formatPts(event)}` : "0"}</span>
+      {(row.multiplierBonusPts ?? 0) > 0 ? (
+        <span className="multiplier-bonus-pts" title="2x bonus points">
+          +{formatPts(row.multiplierBonusPts ?? 0)}
+        </span>
+      ) : null}
       {belt > 0 ? <span className="matchup-mobile-slot-pts__belt">+{formatBeltPts(belt)} belt</span> : null}
     </>
   );
@@ -248,7 +255,9 @@ export function MatchupMobileH2hLineup({
   leagueSlug,
   wrestlerMeta,
   pickOwners = null,
+  rosterOwners = null,
   multiplierUses = null,
+  lockedMarksByOwner = null,
 }: {
   maxSlots: number;
   rowsLeft: MatchupMobileRosterRow[];
@@ -256,7 +265,9 @@ export function MatchupMobileH2hLineup({
   leagueSlug: string;
   wrestlerMeta: Record<string, { image_url?: string | null; brand?: string | null }>;
   pickOwners?: { left: string; right: string; viewerUserId: string } | null;
+  rosterOwners?: { left: string; right: string } | null;
   multiplierUses?: Record<string, MultiplierWrestlerUse> | null;
+  lockedMarksByOwner?: Record<string, Record<string, MultiplierLockedMark>> | null;
 }) {
   return (
     <div className="matchup-mobile-lineup">
@@ -309,7 +320,9 @@ export function MatchupMobileH2hLineup({
               </div>
             ) : null}
             <div className="matchup-mobile-slot-pts matchup-mobile-slot-pts--left">
-              {pickOwners && left?.wrestlerId ? (
+              {lockedMarksByOwner && rosterOwners && left?.wrestlerId ? (
+                <MultiplierLockedMarks marks={lockedMarksByOwner[rosterOwners.left]?.[left.wrestlerId]} />
+              ) : pickOwners && left?.wrestlerId ? (
                 <MultiplierPickBox
                   wrestlerId={left.wrestlerId}
                   ownerId={pickOwners.left}
@@ -359,7 +372,9 @@ export function MatchupMobileH2hLineup({
             </div>
             <div className="matchup-mobile-slot-pts matchup-mobile-slot-pts--right">
               <SlotPoints row={right} />
-              {pickOwners && right?.wrestlerId ? (
+              {lockedMarksByOwner && rosterOwners && right?.wrestlerId ? (
+                <MultiplierLockedMarks marks={lockedMarksByOwner[rosterOwners.right]?.[right.wrestlerId]} />
+              ) : pickOwners && right?.wrestlerId ? (
                 <MultiplierPickBox
                   wrestlerId={right.wrestlerId}
                   ownerId={pickOwners.right}

@@ -51,7 +51,8 @@ import { HistoryBackLink } from "@/app/components/HistoryBackButton";
 import { loadMultiplierWeekUi, MultiplierLeagueWeekSection } from "./MultiplierLeagueWeekSection";
 import { MultiplierPickBox, MultiplierPickProvider, MultiplierPickStatus } from "./MultiplierPickControls";
 import { MultiplierAvailability } from "./MultiplierAvailability";
-import { leagueUsesMultipliers } from "@/lib/multiplierLeague";
+import { MultiplierLockedMarks } from "./MultiplierLockedMarks";
+import { leagueUsesMultipliers, multiplierBonusByOwnerWrestler } from "@/lib/multiplierLeague";
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -80,6 +81,7 @@ type ScoreboardRosterRowLike = {
   points: number;
   eventPts: number;
   monthlyPts: number;
+  multiplierBonusPts?: number;
   txnLines: string[];
   championTitles?: string | null;
   /** M/D when this wrestler was released during the selected week. */
@@ -126,6 +128,7 @@ function scoreboardRowsToMobileLineup(rows: ScoreboardRosterRowLike[]): MatchupM
     points: r.points,
     eventPts: r.eventPts,
     monthlyPts: r.monthlyPts,
+    multiplierBonusPts: r.multiplierBonusPts ?? 0,
     txnLines: r.txnLines,
     championTitles: r.championTitles ?? null,
     releasedLabel: r.releasedLabel ?? null,
@@ -238,6 +241,7 @@ function RosterCell({
         points: number;
         eventPts?: number;
         monthlyPts?: number;
+        multiplierBonusPts?: number;
         wrestlerId?: string;
         txnLines?: string[];
         championTitles?: string | null;
@@ -258,6 +262,7 @@ function RosterCell({
   const pts = row?.points ?? 0;
   const monthlyPts = row?.monthlyPts ?? 0;
   const eventPts = row?.eventPts ?? (pts - monthlyPts);
+  const multiplierBonusPts = row?.multiplierBonusPts ?? 0;
   const txnLines = row?.txnLines ?? [];
   const releasedLabel = row?.releasedLabel?.trim() || null;
   const releaseTitle = releasedLabel
@@ -350,14 +355,27 @@ function RosterCell({
     ptsDisplay != null ? (
       <span
         style={{
+          display: "inline-flex",
+          alignItems: "baseline",
+          gap: 4,
           flexShrink: 0,
-          fontSize: 12,
-          fontWeight: 600,
-          color: "var(--color-red)",
           lineHeight: 1.25,
         }}
       >
-        {ptsDisplay}
+        <span
+          style={{
+            fontSize: 12,
+            fontWeight: 600,
+            color: "var(--color-red)",
+          }}
+        >
+          {ptsDisplay}
+        </span>
+        {multiplierBonusPts > 0 ? (
+          <span className="multiplier-bonus-pts" title="2x bonus points">
+            +{multiplierBonusPts}
+          </span>
+        ) : null}
       </span>
     ) : null;
 
@@ -685,6 +703,18 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
           wrestlerNames,
         })
       : null;
+  const multiplierBonusByOwner =
+    multiplierUi?.locked
+      ? multiplierBonusByOwnerWrestler({
+          pointsByOwnerByWrestler,
+          picks: multiplierUi.lockedPicks,
+          opponentIdsByUser: Object.fromEntries(
+            scheduledWeekMatchups.flatMap((game) =>
+              game.userIds.map((id) => [id, game.userIds.filter((other) => other !== id)])
+            )
+          ),
+        })
+      : {};
   const weekMatchups = viewerUserId
     ? [...scheduledWeekMatchups]
         .sort((a, b) => {
@@ -800,6 +830,9 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
         <p style={{ color: "var(--color-text-muted)" }}>Select a week above.</p>
       ) : (
         <div className="scoreboard-cards" style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+          {multiplierUi?.locked ? (
+            <p className="multiplier-pick-status">Picks are locked for this week. 2x and Blocked marks show on the rosters.</p>
+          ) : null}
           {weekMatchups.map((mu) => {
             const teamData = mu.userIds.map((uid) => {
               const eventPts = matchupForWeek?.pointsByUserId[uid] ?? 0;
@@ -827,6 +860,7 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
               points: number;
               eventPts: number;
               monthlyPts: number;
+              multiplierBonusPts: number;
               txnLines: string[];
               championTitles?: string | null;
               releasedLabel?: string | null;
@@ -857,6 +891,7 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
                   points: eventPts + monthlyPts,
                   eventPts,
                   monthlyPts,
+                  multiplierBonusPts: multiplierBonusByOwner[t.userId]?.[e.wrestler_id] ?? 0,
                   txnLines,
                   championTitles: championTitleByWrestlerId[e.wrestler_id] ?? null,
                   releasedLabel,
@@ -873,6 +908,7 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
                     points: 0,
                     eventPts: 0,
                     monthlyPts: 0,
+                    multiplierBonusPts: 0,
                     txnLines: [],
                     championTitles: null,
                     releasedLabel: null,
@@ -987,13 +1023,23 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
                               ) : null
                             }
                             pickControl={
-                              multiplierUi && viewerUserId && mu.userIds.includes(viewerUserId) && rosterByTeamSorted[0]?.[rowIdx]?.wrestlerId ? (
-                                <MultiplierPickBox
-                                  wrestlerId={rosterByTeamSorted[0]![rowIdx]!.wrestlerId!}
-                                  ownerId={teamData[0]!.userId}
-                                  wrestlerName={rosterByTeamSorted[0]![rowIdx]!.name}
-                                  kind={teamData[0]!.userId === viewerUserId ? "multiply" : "block"}
-                                />
+                              multiplierUi && rosterByTeamSorted[0]?.[rowIdx]?.wrestlerId ? (
+                                multiplierUi.locked ? (
+                                  <MultiplierLockedMarks
+                                    marks={
+                                      multiplierUi.lockedMarksByOwner[teamData[0]!.userId]?.[
+                                        rosterByTeamSorted[0]![rowIdx]!.wrestlerId!
+                                      ]
+                                    }
+                                  />
+                                ) : viewerUserId && mu.userIds.includes(viewerUserId) ? (
+                                  <MultiplierPickBox
+                                    wrestlerId={rosterByTeamSorted[0]![rowIdx]!.wrestlerId!}
+                                    ownerId={teamData[0]!.userId}
+                                    wrestlerName={rosterByTeamSorted[0]![rowIdx]!.name}
+                                    kind={teamData[0]!.userId === viewerUserId ? "multiply" : "block"}
+                                  />
+                                ) : null
                               ) : null
                             }
                           />
@@ -1014,13 +1060,23 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
                               ) : null
                             }
                             pickControl={
-                              multiplierUi && viewerUserId && mu.userIds.includes(viewerUserId) && rosterByTeamSorted[1]?.[rowIdx]?.wrestlerId ? (
-                                <MultiplierPickBox
-                                  wrestlerId={rosterByTeamSorted[1]![rowIdx]!.wrestlerId!}
-                                  ownerId={teamData[1]!.userId}
-                                  wrestlerName={rosterByTeamSorted[1]![rowIdx]!.name}
-                                  kind={teamData[1]!.userId === viewerUserId ? "multiply" : "block"}
-                                />
+                              multiplierUi && rosterByTeamSorted[1]?.[rowIdx]?.wrestlerId ? (
+                                multiplierUi.locked ? (
+                                  <MultiplierLockedMarks
+                                    marks={
+                                      multiplierUi.lockedMarksByOwner[teamData[1]!.userId]?.[
+                                        rosterByTeamSorted[1]![rowIdx]!.wrestlerId!
+                                      ]
+                                    }
+                                  />
+                                ) : viewerUserId && mu.userIds.includes(viewerUserId) ? (
+                                  <MultiplierPickBox
+                                    wrestlerId={rosterByTeamSorted[1]![rowIdx]!.wrestlerId!}
+                                    ownerId={teamData[1]!.userId}
+                                    wrestlerName={rosterByTeamSorted[1]![rowIdx]!.name}
+                                    kind={teamData[1]!.userId === viewerUserId ? "multiply" : "block"}
+                                  />
+                                ) : null
                               ) : null
                             }
                           />
@@ -1043,13 +1099,23 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
                               ) : null
                             }
                             pickControl={
-                              multiplierUi && viewerUserId && mu.userIds.includes(viewerUserId) && rosterByTeamSorted[colIdx]?.[rowIdx]?.wrestlerId ? (
-                                <MultiplierPickBox
-                                  wrestlerId={rosterByTeamSorted[colIdx]![rowIdx]!.wrestlerId!}
-                                  ownerId={t.userId}
-                                  wrestlerName={rosterByTeamSorted[colIdx]![rowIdx]!.name}
-                                  kind={t.userId === viewerUserId ? "multiply" : "block"}
-                                />
+                              multiplierUi && rosterByTeamSorted[colIdx]?.[rowIdx]?.wrestlerId ? (
+                                multiplierUi.locked ? (
+                                  <MultiplierLockedMarks
+                                    marks={
+                                      multiplierUi.lockedMarksByOwner[t.userId]?.[
+                                        rosterByTeamSorted[colIdx]![rowIdx]!.wrestlerId!
+                                      ]
+                                    }
+                                  />
+                                ) : viewerUserId && mu.userIds.includes(viewerUserId) ? (
+                                  <MultiplierPickBox
+                                    wrestlerId={rosterByTeamSorted[colIdx]![rowIdx]!.wrestlerId!}
+                                    ownerId={t.userId}
+                                    wrestlerName={rosterByTeamSorted[colIdx]![rowIdx]!.name}
+                                    kind={t.userId === viewerUserId ? "multiply" : "block"}
+                                  />
+                                ) : null
                               ) : null
                             }
                           />
@@ -1075,7 +1141,9 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
             const viewerMatchup = Boolean(viewerUserId && mu.userIds.includes(viewerUserId) && multiplierUi);
             const matchupCard = (
               <section key={mu.userIds.join("-")} style={{ display: "flex", flexDirection: "column", gap: 0 }}>
-                {viewerMatchup && multiplierUi ? <MultiplierPickStatus lockLabel={multiplierUi.lockLabel} /> : null}
+                {viewerMatchup && multiplierUi && !multiplierUi.locked ? (
+                  <MultiplierPickStatus lockLabel={multiplierUi.lockLabel} />
+                ) : null}
                 {h2hReady ? (
                   <div className="scoreboard-card scoreboard-card--h2h" style={cardShellStyle}>
                     <div className="matchups-scoreboard-h2h-masthead">
@@ -1119,11 +1187,17 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
                         wrestlerMeta={wrestlerMeta}
                         defaultOpen={viewerMatchup}
                         pickOwners={
-                          viewerMatchup && viewerUserId
+                          viewerMatchup && viewerUserId && multiplierUi && !multiplierUi.locked
                             ? { left: teamData[0]!.userId, right: teamData[1]!.userId, viewerUserId }
                             : null
                         }
+                        rosterOwners={
+                          multiplierUi
+                            ? { left: teamData[0]!.userId, right: teamData[1]!.userId }
+                            : null
+                        }
                         multiplierUses={multiplierUi?.uses ?? null}
+                        lockedMarksByOwner={multiplierUi?.locked ? multiplierUi.lockedMarksByOwner : null}
                       />
                     </div>
                     <div className="matchups-scoreboard-table-wrap matchup-roster-desktop-wrap">{scoreboardTable}</div>
@@ -1135,7 +1209,7 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
                 )}
               </section>
             );
-            if (viewerMatchup && multiplierUi && user && selectedWeekStart) {
+            if (viewerMatchup && multiplierUi && user && selectedWeekStart && !multiplierUi.locked) {
               return (
                 <MultiplierPickProvider
                   key={mu.userIds.join("-")}

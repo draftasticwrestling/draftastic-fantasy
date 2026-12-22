@@ -18,6 +18,7 @@ import {
   type MultiplierPick,
 } from "@/lib/multiplierLeague";
 import type { MultiplierWrestlerUse } from "./MultiplierPickControls";
+import type { MultiplierLockedMark } from "./MultiplierLockedMarks";
 
 export type MultiplierWeekUi = {
   open: boolean;
@@ -26,7 +27,29 @@ export type MultiplierWeekUi = {
   uses: Record<string, MultiplierWrestlerUse>;
   myPick: MultiplierPick | null;
   revealed: { ownerName: string; multiplierName: string | null; blockName: string | null }[];
+  lockedMarksByOwner: Record<string, Record<string, MultiplierLockedMark>>;
+  lockedPicks: MultiplierPick[];
 };
+
+export function lockedMarksByOwnerFromPicks(
+  picks: MultiplierPick[]
+): Record<string, Record<string, MultiplierLockedMark>> {
+  const out: Record<string, Record<string, MultiplierLockedMark>> = {};
+  const mark = (ownerId: string, wrestlerId: string, key: keyof MultiplierLockedMark) => {
+    const owner = out[ownerId] ?? {};
+    const current = owner[wrestlerId] ?? { multiplied: false, blocked: false };
+    current[key] = true;
+    owner[wrestlerId] = current;
+    out[ownerId] = owner;
+  };
+  for (const pick of picks) {
+    if (pick.multiplier_wrestler_id) mark(pick.user_id, pick.multiplier_wrestler_id, "multiplied");
+    if (pick.block_wrestler_id && pick.block_target_user_id) {
+      mark(pick.block_target_user_id, pick.block_wrestler_id, "blocked");
+    }
+  }
+  return out;
+}
 
 export async function loadMultiplierWeekUi({
   league,
@@ -137,6 +160,8 @@ export async function loadMultiplierWeekUi({
     uses,
     myPick,
     revealed,
+    lockedMarksByOwner: window.locked ? lockedMarksByOwnerFromPicks(picks) : {},
+    lockedPicks: window.locked ? picks : [],
   };
 }
 
