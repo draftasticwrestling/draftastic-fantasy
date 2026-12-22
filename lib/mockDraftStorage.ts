@@ -64,7 +64,11 @@ export function readMockDrafts(): SavedMockDraft[] {
 
 export function writeMockDrafts(drafts: SavedMockDraft[]) {
   if (typeof window === "undefined") return;
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(drafts.slice(0, MAX_SAVED)));
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(drafts.slice(0, MAX_SAVED)));
+  } catch {
+    /* private mode or blocked storage */
+  }
 }
 
 export function upsertMockDraft(drafts: SavedMockDraft[], draft: SavedMockDraft): SavedMockDraft[] {

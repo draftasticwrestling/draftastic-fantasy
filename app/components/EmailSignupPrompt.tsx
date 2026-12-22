@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
+import { readLocalStorage, writeLocalStorage } from "@/lib/client/safeStorage";
 import { CONSTANT_CONTACT_SIGNUP_URL } from "@/lib/constantContact";
 import { siteLogoHref } from "@/lib/siteLogo";
 const PROMPT_DISMISS_KEY = "draftastic_email_prompt_dismissed_until";
@@ -40,13 +41,13 @@ export default function EmailSignupPrompt() {
   useEffect(() => {
     if (suppressed || typeof window === "undefined") return;
 
-    const submitted = window.localStorage.getItem(PROMPT_SUBMITTED_KEY) === "1";
+    const submitted = readLocalStorage(PROMPT_SUBMITTED_KEY) === "1";
     if (submitted) return;
 
-    const dismissedUntil = Number(window.localStorage.getItem(PROMPT_DISMISS_KEY) ?? "0");
+    const dismissedUntil = Number(readLocalStorage(PROMPT_DISMISS_KEY) ?? "0");
     if (Number.isFinite(dismissedUntil) && dismissedUntil > Date.now()) return;
 
-    const shownAlready = window.localStorage.getItem(PROMPT_SHOWN_KEY) === "1";
+    const shownAlready = readLocalStorage(PROMPT_SHOWN_KEY) === "1";
     if (shownAlready) return;
 
     let shown = false;
@@ -82,7 +83,7 @@ export default function EmailSignupPrompt() {
 
   useEffect(() => {
     if (!open || typeof window === "undefined") return;
-    window.localStorage.setItem(PROMPT_SHOWN_KEY, "1");
+    writeLocalStorage(PROMPT_SHOWN_KEY, "1");
     trackSignupPrompt("email_prompt_shown");
   }, [open]);
 
@@ -91,7 +92,7 @@ export default function EmailSignupPrompt() {
   const dismiss = () => {
     if (typeof window !== "undefined") {
       const next = Date.now() + DISMISS_DAYS * 24 * 60 * 60 * 1000;
-      window.localStorage.setItem(PROMPT_DISMISS_KEY, String(next));
+      writeLocalStorage(PROMPT_DISMISS_KEY, String(next));
     }
     trackSignupPrompt("email_prompt_dismissed");
     setOpen(false);
@@ -99,7 +100,7 @@ export default function EmailSignupPrompt() {
 
   const onCtaClick = () => {
     if (typeof window !== "undefined") {
-      window.localStorage.setItem(PROMPT_SUBMITTED_KEY, "1");
+      writeLocalStorage(PROMPT_SUBMITTED_KEY, "1");
     }
     trackSignupPrompt("email_prompt_cta_clicked");
     setOpen(false);

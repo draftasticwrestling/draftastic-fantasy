@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { unstable_noStore as noStore } from "next/cache";
 import { WrestlerMatchStatsDisclaimer } from "@/app/components/WrestlerMatchStatsDisclaimer";
 import { getServerAuth } from "@/lib/supabase/serverAuth";
 import { getLeagueBySlug, getRostersForLeague, getEffectiveLeagueStartDate } from "@/lib/leagues";
@@ -103,6 +104,7 @@ export default async function WrestlersFreeAgentsPage({
   const { slug } = await params;
   const sp = searchParams ? await searchParams : {};
   const spendDrop = typeof sp.spendDrop === "string" ? sp.spendDrop.trim() : "";
+  if (spendDrop) noStore();
   const { supabase, user } = await getServerAuth();
   const league = await getLeagueBySlug(slug);
   if (!league) {
@@ -372,6 +374,9 @@ export default async function WrestlersFreeAgentsPage({
       })),
       tradeLockedWrestlerIds
     );
+    if (spendDrop && !salaryCapRosterActions.myRosterIds.includes(spendDrop)) {
+      redirect(`/leagues/${slug}/wrestlers/free-agents`);
+    }
   }
 
   return (

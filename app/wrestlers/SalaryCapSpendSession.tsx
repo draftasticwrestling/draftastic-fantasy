@@ -135,6 +135,10 @@ export function SalaryCapSpendSession({ leagueSlug, dropId, config, children }: 
         if (result.error) {
           setError(result.error);
           reportSiteIssue({ kind: "action_failed", section: "Salary cap spend", message: result.error });
+          if (/not on your roster/i.test(result.error)) {
+            router.replace(`/leagues/${encodeURIComponent(leagueSlug)}/wrestlers/free-agents`);
+            router.refresh();
+          }
           return;
         }
         try {
@@ -148,6 +152,7 @@ export function SalaryCapSpendSession({ leagueSlug, dropId, config, children }: 
         const message = err instanceof Error ? err.message : "That move failed. Try again.";
         setError(message);
         reportSiteIssue({ kind: "action_failed", section: "Salary cap spend", message });
+        router.refresh();
       }
     });
   }

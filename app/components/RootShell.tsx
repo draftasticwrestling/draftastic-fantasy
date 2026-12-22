@@ -9,6 +9,7 @@ import NavigationProgress from "./NavigationProgress";
 import PageLayout from "./PageLayout";
 import LoginNudges from "./LoginNudges";
 import { getOrCreateVisitorKey } from "@/lib/client/visitorKey";
+import { readLocalStorage, writeLocalStorage } from "@/lib/client/safeStorage";
 import { startNavigationHistoryTracking, syncNavigationHistory } from "./navigationOrigin";
 import type { RecentEvent } from "@/lib/eventsRecent";
 
@@ -35,9 +36,9 @@ export default function RootShell({ children, recentEvents }: RootShellProps) {
 
     const SESSION_KEY = "draftastic_logged_in_session_last_seen_ms";
     const now = Date.now();
-    const lastSeenMs = Number(window.localStorage.getItem(SESSION_KEY) ?? "0");
+    const lastSeenMs = Number(readLocalStorage(SESSION_KEY) ?? "0");
     const newSession = !Number.isFinite(lastSeenMs) || now - lastSeenMs > 30 * 60 * 1000;
-    window.localStorage.setItem(SESSION_KEY, String(now));
+    writeLocalStorage(SESSION_KEY, String(now));
 
     fetch("/api/engagement/page-view", {
       method: "POST",
@@ -49,17 +50,13 @@ export default function RootShell({ children, recentEvents }: RootShellProps) {
 
     const utcDay = new Date().toISOString().slice(0, 10);
     const xpDayKey = "draftastic_xp_daily_award_utc";
-    try {
-      if (window.localStorage.getItem(xpDayKey) !== utcDay) {
-        window.localStorage.setItem(xpDayKey, utcDay);
-        fetch("/api/xp/daily-login", {
-          method: "POST",
-          credentials: "same-origin",
-          keepalive: true,
-        }).catch(() => {});
-      }
-    } catch {
-      /* ignore */
+    if (readLocalStorage(xpDayKey) !== utcDay) {
+      writeLocalStorage(xpDayKey, utcDay);
+      fetch("/api/xp/daily-login", {
+        method: "POST",
+        credentials: "same-origin",
+        keepalive: true,
+      }).catch(() => {});
     }
   }, [pathname, isInternalAdminShell]);
 

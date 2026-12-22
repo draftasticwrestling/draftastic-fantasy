@@ -45,9 +45,15 @@ export function WrestlerPointsPeriodSelector({ currentPeriod, leagueSlug, compac
   function handleChange(period: PointsPeriod) {
     const params = new URLSearchParams();
     params.set("period", period);
-    const leagueToUse = period === "sinceStart"
-      ? (leagueSlug || (typeof window !== "undefined" ? localStorage.getItem(LAST_LEAGUE_KEY) : null)?.trim() || null)
-      : leagueSlug;
+    let lastLeague: string | null = null;
+    if (!leagueSlug && typeof window !== "undefined") {
+      try {
+        lastLeague = localStorage.getItem(LAST_LEAGUE_KEY)?.trim() || null;
+      } catch {
+        lastLeague = null;
+      }
+    }
+    const leagueToUse = period === "sinceStart" ? leagueSlug || lastLeague : leagueSlug;
     if (leagueToUse) params.set("league", leagueToUse);
     const q = params.toString();
     router.push(q ? `${pathname}?${q}` : pathname);
