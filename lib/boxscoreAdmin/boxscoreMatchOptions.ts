@@ -12,7 +12,8 @@ export const MATCH_TYPE_OPTIONS = [
   "6-team Tag Team",
   "6-person Tag Team",
   "8-person Tag Team",
-  "10-man Tag Team",
+  "10-person Tag Team",
+  "12-person Tag Team",
   "Battle Royal",
   "Royal Rumble",
   "Elimination Chamber",
@@ -33,6 +34,16 @@ export const MATCH_TYPE_OPTIONS = [
   "Survivor Series-style 10-man Tag Team Elimination match",
   "Cash In Match",
 ] as const;
+
+/** Stored 5-vs-5 tags used this label before the menu rename. */
+export const LEGACY_TEN_PERSON_TAG_MATCH_TYPE = "10-man Tag Team";
+export const TEN_PERSON_TAG_MATCH_TYPE = "10-person Tag Team";
+
+export function normalizeMatchTypeLabel(matchType?: string | null): string {
+  const value = String(matchType ?? "").trim();
+  if (value === LEGACY_TEN_PERSON_TAG_MATCH_TYPE) return TEN_PERSON_TAG_MATCH_TYPE;
+  return value;
+}
 
 export const STIPULATION_OPTIONS = [
   "None",

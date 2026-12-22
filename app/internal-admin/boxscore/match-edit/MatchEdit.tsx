@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   MATCH_TYPE_OPTIONS,
+  normalizeMatchTypeLabel,
   STIPULATION_OPTIONS,
   METHOD_OPTIONS,
   TITLE_OPTIONS,
@@ -66,12 +67,14 @@ export function PromoMatchEdit({
   onCancel,
   wrestlers,
   variant = 'edit',
+  existingVacancyMatch = null,
 }: {
   initialMatch?: Record<string, unknown>;
   onSave: (match: Record<string, unknown>, extraMatches?: Record<string, unknown>[]) => void;
   onCancel: () => void;
   wrestlers: { id: string; name: string }[];
   variant?: 'add' | 'edit';
+  existingVacancyMatch?: Record<string, unknown> | null;
 }) {
   const isAdd = variant === 'add';
   const safeWrestlers = Array.isArray(wrestlers) ? wrestlers : [];
@@ -85,9 +88,15 @@ export function PromoMatchEdit({
   const outcomeInit = getPromoOutcomeInitialState(initialMatch);
   const [promoOutcome, setPromoOutcome] = useState(() => outcomeInit.promoOutcome);
   const [promoOutcomeOther, setPromoOutcomeOther] = useState(() => outcomeInit.promoOutcomeOther);
-  const [vacancyTitle, setVacancyTitle] = useState('');
-  const [vacancyChampion, setVacancyChampion] = useState('');
-  const [vacancyReason, setVacancyReason] = useState('');
+  const [vacancyTitle, setVacancyTitle] = useState(() => String(existingVacancyMatch?.title ?? ''));
+  const [vacancyChampion, setVacancyChampion] = useState(() =>
+    String(existingVacancyMatch?.defendingChampion ?? existingVacancyMatch?.participants ?? '')
+  );
+  const [vacancyReason, setVacancyReason] = useState(() => {
+    const notes = String(existingVacancyMatch?.notes ?? '');
+    const prefixed = notes.match(/^Vacated due to:\s*(.+)$/i);
+    return (prefixed?.[1] ?? '').trim();
+  });
 
   const handleSavePromo = (e) => {
     if (e && typeof e.preventDefault === 'function') e.preventDefault();
@@ -259,7 +268,7 @@ export function PromoMatchEdit({
           </select>
           {promoOutcome === 'Title Vacated' && (
             <p style={{ margin: '0 0 8px', fontSize: 13, color: '#aaa', lineHeight: 1.45 }}>
-              Record which title was vacated and who gave it up. Saving this promo also adds the vacancy to the card and clears the current champion.
+              Record which title was vacated and who gave it up. Saving this promo records the vacancy on the card and clears the current champion. Saving again updates that vacancy instead of adding another one.
             </p>
           )}
           {promoOutcome === MAIN_ROSTER_CALL_UP_PROMO_OUTCOME && (
@@ -340,18 +349,26 @@ export function PromoMatchEdit({
 }
 
 export function VacancyMatchEdit({
+  initialMatch,
   onSave,
   onCancel,
   wrestlers,
 }: {
+  initialMatch?: Record<string, unknown>;
   onSave: (match: Record<string, unknown>) => void;
   onCancel: () => void;
   wrestlers: { id: string; name: string }[];
 }) {
   const safeWrestlers = Array.isArray(wrestlers) ? wrestlers : [];
-  const [vacancyTitle, setVacancyTitle] = useState('');
-  const [vacancyChampion, setVacancyChampion] = useState('');
-  const [vacancyReason, setVacancyReason] = useState('');
+  const [vacancyTitle, setVacancyTitle] = useState(() => String(initialMatch?.title ?? ''));
+  const [vacancyChampion, setVacancyChampion] = useState(() =>
+    String(initialMatch?.defendingChampion ?? initialMatch?.participants ?? '')
+  );
+  const [vacancyReason, setVacancyReason] = useState(() => {
+    const notes = String(initialMatch?.notes ?? '');
+    const prefixed = notes.match(/^Vacated due to:\s*(.+)$/i);
+    return (prefixed?.[1] ?? '').trim();
+  });
 
   const handleSave = (e) => {
     if (e && typeof e.preventDefault === 'function') e.preventDefault();
@@ -477,6 +494,7 @@ export default function MatchEdit({
     status: initialMatch.status || defaultStatusFromEvent || 'completed',
     cardType: initialMatch.cardType || 'Undercard',
     ...initialMatch,
+    matchType: normalizeMatchTypeLabel(initialMatch.matchType) || initialMatch.matchType || 'Singles Match',
   });
   const [status, setStatus] = useState(initialMatch.status || defaultStatusFromEvent || 'completed');
   const [resultType, setResultType] = useState('');
@@ -994,6 +1012,7 @@ export default function MatchEdit({
     
     const updatedMatch = {
       ...match,
+      matchType: normalizeMatchTypeLabel(match.matchType) || match.matchType,
       result,
       status: saveStatus,
       // Live state must come from the explicit isLive flag (status dropdown / Begin Match),
@@ -1274,9 +1293,15 @@ export default function MatchEdit({
           { type: 'team', participants: ['', '', '', ''], name: '' }
         ];
       case '10-man Tag Team':
+      case '10-person Tag Team':
         return [
           { type: 'team', participants: ['', '', '', '', ''], name: '' },
           { type: 'team', participants: ['', '', '', '', ''], name: '' }
+        ];
+      case '12-person Tag Team':
+        return [
+          { type: 'team', participants: ['', '', '', '', '', ''], name: '' },
+          { type: 'team', participants: ['', '', '', '', '', ''], name: '' }
         ];
       case 'Fatal Four-way match':
         return [
@@ -1405,8 +1430,9 @@ export default function MatchEdit({
             match.matchType.includes('Tag Team') || 
             match.matchType.includes('6-Man') || 
             match.matchType.includes('8-Man') || 
-            (match.matchType.includes('10-Man') || match.matchType.includes('10-man')) || 
+            (match.matchType.includes('10-Man') || match.matchType.includes('10-man') || match.matchType.includes('10-person')) || 
             match.matchType.includes('12-Man') ||
+            match.matchType.includes('12-person') ||
             match.matchType.includes('WarGames') ||
             match.matchType.includes('Survivor Series')
           );
@@ -1435,7 +1461,7 @@ export default function MatchEdit({
   console.log('🔵 MatchEdit RENDER - isBattleRoyal:', isBattleRoyal);
   
   return (
-    <div style={{ background: '#181818', padding: 24, borderRadius: 8, maxWidth: 500 }}>
+    <div style={{ background: '#181818', padding: 12, borderRadius: 8, width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}>
       {/* Live Match Status Indicator */}
       {isLive && (
         <div style={{ marginBottom: 16, padding: '8px 12px', background: '#27ae60', borderRadius: 4, display: 'flex', alignItems: 'center' }}>
@@ -1476,7 +1502,7 @@ export default function MatchEdit({
         <label style={labelStyle}>Match Type:</label>
         <select
           style={inputStyle}
-          value={match.matchType}
+          value={normalizeMatchTypeLabel(match.matchType) || match.matchType}
           onChange={e => {
             const nextType = e.target.value;
             const structure = getMatchStructureFromMatchType(nextType);

@@ -152,6 +152,7 @@ export function buildChronologicalWrestlerMatchList(events, wrestlerSlug, wrestl
     for (let i = 0; i < sortedMatches.length; i++) {
       const match = sortedMatches[i];
       if (match.matchType === 'Promo') continue;
+      if (String(match.titleOutcome ?? '').trim().toLowerCase() === 'vacant' || String(match.method ?? '').trim().toLowerCase() === 'vacated') continue;
       if (match.status != null && match.status !== 'completed') continue;
       if (!didWrestlerParticipate(match, wrestlerSlug, wrestlerMap)) continue;
       list.push({ event, match, matchIndex: i });
@@ -328,6 +329,7 @@ export function getMatchesForWrestlerForYear(events, wrestlerSlug, year, wrestle
     for (let i = 0; i < sortedMatches.length; i++) {
       const match = sortedMatches[i];
       if (match.matchType === 'Promo') continue;
+      if (String(match.titleOutcome ?? '').trim().toLowerCase() === 'vacant' || String(match.method ?? '').trim().toLowerCase() === 'vacated') continue;
       if (match.status != null && match.status !== 'completed') continue;
       if (!didWrestlerParticipate(match, wrestlerSlug, wrestlerMap)) continue;
       results.push({ event, match, matchIndex: i });
@@ -350,6 +352,7 @@ export function getMatchRecordStatsForYear(events, wrestlerSlug, year, wrestlerM
     const sortedMatches = getSortedMatchesForEvent(event);
     for (const match of sortedMatches) {
       if (match.matchType === 'Promo') continue;
+      if (String(match.titleOutcome ?? '').trim().toLowerCase() === 'vacant' || String(match.method ?? '').trim().toLowerCase() === 'vacated') continue;
       if (match.status != null && match.status !== 'completed') continue;
       if (!didWrestlerParticipate(match, wrestlerSlug, wrestlerMap)) continue;
       mw++;

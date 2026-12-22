@@ -44,6 +44,15 @@ function isScoredMatchOnCompletedEvent(match: unknown): boolean {
     (m.matchType && String(m.matchType).toLowerCase() === "promo") ||
     (m.stipulation && String(m.stipulation).toLowerCase() === "promo");
   if (isPromo) return false;
+  const titleOutcome = String((match as { titleOutcome?: unknown; title_outcome?: unknown }).titleOutcome
+    ?? (match as { title_outcome?: unknown }).title_outcome
+    ?? "")
+    .trim()
+    .toLowerCase();
+  const method = String((match as { method?: unknown }).method ?? "")
+    .trim()
+    .toLowerCase();
+  if (titleOutcome === "vacant" || method === "vacated") return false;
 
   if (!m.participants && !m.result) return false;
 

@@ -67,6 +67,8 @@ const vsStyle = {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
+  alignSelf: 'center',
+  flex: '0 0 auto',
 };
 
 const suggestionStyle = {
@@ -111,6 +113,14 @@ function isAllTagTeamsOfTwo(structure) {
     structure.every((side) => side.type === 'team') &&
     structure.every((side) => side.participants && side.participants.length === 2)
   );
+}
+
+function twoSideTagMatchType(participantsPerSide) {
+  if (participantsPerSide === 3) return '6-person Tag Team';
+  if (participantsPerSide === 4) return '8-person Tag Team';
+  if (participantsPerSide === 5) return '10-person Tag Team';
+  if (participantsPerSide === 6) return '12-person Tag Team';
+  return 'Tag Team';
 }
 
 export default function VisualMatchBuilder({ 
@@ -706,18 +716,12 @@ export default function VisualMatchBuilder({
         if (hasInd && hasTm) {
           matchType = 'Handicap Match (singles)';
         } else if (hasTeamsInStructure) {
-          if (participantsPerSide === 3) matchType = '6-person Tag Team';
-          else if (participantsPerSide === 4) matchType = '8-person Tag Team';
-          else if (participantsPerSide === 5) matchType = '10-man Tag Team';
-          else matchType = 'Tag Team';
+          matchType = twoSideTagMatchType(participantsPerSide);
         } else {
           matchType = 'Singles Match';
         }
       } else if (hasTeamsInStructure) {
-        if (participantsPerSide === 3) matchType = '6-person Tag Team';
-        else if (participantsPerSide === 4) matchType = '8-person Tag Team';
-        else if (participantsPerSide === 5) matchType = '10-man Tag Team';
-        else matchType = 'Tag Team';
+        matchType = twoSideTagMatchType(participantsPerSide);
       } else {
         matchType = 'Singles Match';
       }
@@ -984,13 +988,13 @@ export default function VisualMatchBuilder({
   // Render side (opponent/team)
   const renderSide = (side, sideIndex) => {
     const isTeam = side.type === 'team' || side.participants.length > 1;
-    const canAddTeammate = side.participants.length < 4; // Max 4 per team
+    const canAddTeammate = side.participants.length < 6; // Max 6 per team (12-person tag)
     const sideIdentifier = getSideIdentifier(side);
     const isDefendingChampion = isTitleMatch && sideIdentifier && defendingChampion && 
       sideIdentifier.trim().toLowerCase() === defendingChampion.trim().toLowerCase();
 
     return (
-      <div key={sideIndex} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: '140px', maxWidth: '140px', position: 'relative' }}>
+      <div key={sideIndex} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flex: '1 1 130px', minWidth: 0, maxWidth: '100%', position: 'relative' }}>
         {/* Champion "C" button - only show for title matches */}
         {isTitleMatch && sideIdentifier && (
           <button
@@ -1102,11 +1106,11 @@ export default function VisualMatchBuilder({
     return (
       <div style={{ 
         display: 'flex', 
-        alignItems: 'center', 
-        justifyContent: 'center', 
+        alignItems: 'flex-start', 
+        justifyContent: 'space-evenly', 
         flexWrap: 'wrap',
-        gap: '4px',
-        maxWidth: '100%'
+        gap: '8px 10px',
+        width: '100%'
       }}>
         {Array.isArray(matchStructure) && matchStructure.map((side, sideIndex) => (
           <React.Fragment key={sideIndex}>

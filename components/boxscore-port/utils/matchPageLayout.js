@@ -2,6 +2,7 @@
  * Match page layout helpers: headline text (not championship "None") and
  * which match types get the full-image hero on the dedicated match page.
  */
+import { normalizeMatchTypeLabel } from "@/lib/boxscoreAdmin/boxscoreMatchOptions";
 
 /**
  * Build a single "A vs B vs …" string from match.participants whether stored as
@@ -273,7 +274,7 @@ export function shouldUseEnhancedMatchPage(match, wrestlerMap = {}) {
 
 /** Human-readable page title — never uses championship "None" as the main headline. */
 export function buildMatchPageHeadline(match) {
-  let headlineMatchType = match.matchType;
+  let headlineMatchType = normalizeMatchTypeLabel(match.matchType) || match.matchType;
   if (headlineMatchType === "Fatal Four-way match") {
     const sideCount = getSidesFromMatchParticipants(match).length;
     if (sideCount === 5) headlineMatchType = "5-way Match";

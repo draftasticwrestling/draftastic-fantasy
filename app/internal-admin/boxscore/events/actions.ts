@@ -12,7 +12,11 @@ import { applyResultRegenerationToMatches } from "@/lib/boxscoreAdmin/regenerate
 import { buildEventResultsSlug } from "@/lib/event-results/eventResultsRoute";
 import { notifyEventScoresPublished } from "@/lib/email/leagueNotifications";
 import { scheduleTransactionalEmail } from "@/lib/email/scheduleTransactionalEmail";
-import { applyVacantTitleOutcomesFromMatches } from "@/lib/boxscoreAdmin/championshipVacancy";
+import {
+  applyVacantTitleOutcomesFromMatches,
+  dedupeVacancyMatches,
+  placeVacancyRowsAfterTitleVacatedPromos,
+} from "@/lib/boxscoreAdmin/championshipVacancy";
 import { getAdminClient } from "@/lib/supabase/admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -116,7 +120,9 @@ async function prepareMatchesForEventSave(
   status: string
 ): Promise<Record<string, unknown>[]> {
   const { data: wrestlers } = await admin.from("wrestlers").select("id, name");
-  return applyResultRegenerationToMatches(matches, wrestlers ?? [], status);
+  return placeVacancyRowsAfterTitleVacatedPromos(
+    dedupeVacancyMatches(applyResultRegenerationToMatches(matches, wrestlers ?? [], status))
+  );
 }
 
 async function persistEventRow(

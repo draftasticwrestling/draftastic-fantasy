@@ -20,6 +20,8 @@ import {
 import { buildEventResultsSlug, eventResultsHref } from '@/lib/event-results/eventResultsRoute';
 import MatchCardTabsSection from './MatchCardTabsSection';
 import { isMatchPageMobileViewport } from './matchPageMobile';
+import { isVacancyMatch } from '@/lib/scoring/extractors/matches.js';
+import { normalizeMatchTypeLabel } from '@/lib/boxscoreAdmin/boxscoreMatchOptions';
 
 // Helper functions
 function getSpecialWinnerIcon(specialWinnerType) {
@@ -705,7 +707,7 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
           overflow: 'hidden',
           textOverflow: 'ellipsis',
         }}>
-          {[match.matchType, displayStipulation !== 'None' ? displayStipulation : null, match.title && match.title !== 'None' ? match.title : null].filter(Boolean).join(' — ')}
+          {[normalizeMatchTypeLabel(match.matchType) || match.matchType, displayStipulation !== 'None' ? displayStipulation : null, match.title && match.title !== 'None' ? match.title : null].filter(Boolean).join(' — ')}
         </div>
         
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
@@ -1052,7 +1054,7 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
           overflow: 'hidden',
           textOverflow: 'ellipsis',
         }}>
-          {[match.matchType, displayStipulation !== 'None' ? displayStipulation : null, match.title && match.title !== 'None' ? match.title : null].filter(Boolean).join(' — ')}
+          {[normalizeMatchTypeLabel(match.matchType) || match.matchType, displayStipulation !== 'None' ? displayStipulation : null, match.title && match.title !== 'None' ? match.title : null].filter(Boolean).join(' — ')}
         </div>
         
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
@@ -1299,7 +1301,7 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
   const labelParts = [];
   
   if (match.matchType && match.matchType !== 'Singles Match' && match.matchType !== 'Promo') {
-    labelParts.push(match.matchType);
+    labelParts.push(normalizeMatchTypeLabel(match.matchType) || match.matchType);
   }
   
   if (displayStipulation && displayStipulation !== 'None' && match.matchType !== 'Promo') {
@@ -1329,6 +1331,37 @@ export default function MatchCard({ match, event, wrestlerMap, isClickable = tru
       match.participants.includes(' → ') &&
       !hasGauntletProgressionOrResult);
   const isTwoSide = teams.length === 2 && !isMultiSide;
+
+  if (isVacancyMatch(match)) {
+    return (
+      <div
+        className="match-card"
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          background: 'var(--match-card-bg, #232323)',
+          borderRadius: 12,
+          boxShadow: '0 0 12px var(--match-card-accent-glow, #C6A04F22)',
+          padding: '18px 24px',
+          border: '1px solid var(--match-card-border, #444)',
+          minHeight: 120,
+          marginBottom: 2,
+        }}
+      >
+        <div style={{ fontWeight: 800, color: 'var(--match-card-accent, #C6A04F)', fontSize: 14, textAlign: 'center', letterSpacing: 0.5 }}>
+          TITLE VACATED
+        </div>
+        {match.title ? (
+          <div style={{ color: 'var(--match-card-text, #fff)', fontSize: 16, marginTop: 8, textAlign: 'center', fontWeight: 700 }}>
+            {match.title}
+          </div>
+        ) : null}
+        <div style={{ color: 'var(--match-card-muted, #bbb)', fontSize: 15, marginTop: 8, textAlign: 'center' }}>
+          {match.result || 'Title vacated'}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

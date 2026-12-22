@@ -16,6 +16,7 @@ import {
   normalizeParticipantsToVersusString,
   shouldUseTagTeamMultiGrid,
 } from './utils/matchPageLayout';
+import { normalizeMatchTypeLabel } from '@/lib/boxscoreAdmin/boxscoreMatchOptions';
 
 const gold = 'var(--match-card-accent, #C6A04F)';
 
@@ -427,7 +428,7 @@ export default function MatchPageHero({ match, event, wrestlerMap, events, match
 
       <div style={{ textAlign: 'center', marginBottom: 16 }}>
         <div style={{ fontSize: 13, color: gold, fontWeight: 700, marginBottom: 6 }}>
-          {[match.matchType, displayStipulation && displayStipulation !== 'None' ? displayStipulation : null, match.title && match.title !== 'None' ? match.title : null]
+          {[normalizeMatchTypeLabel(match.matchType) || match.matchType, displayStipulation && displayStipulation !== 'None' ? displayStipulation : null, match.title && match.title !== 'None' ? match.title : null]
             .filter(Boolean)
             .join(' — ')}
         </div>

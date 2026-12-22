@@ -67,7 +67,11 @@ export function eventCardPerformerNames(
   const seen = new Set<string>();
   for (const match of matches ?? []) {
     if (!match || typeof match !== "object") continue;
-    const participants = (match as { participants?: unknown }).participants;
+    const row = match as { participants?: unknown; titleOutcome?: unknown; title_outcome?: unknown; method?: unknown };
+    const outcome = String(row.titleOutcome ?? row.title_outcome ?? "").trim().toLowerCase();
+    const method = String(row.method ?? "").trim().toLowerCase();
+    if (outcome === "vacant" || method === "vacated") continue;
+    const participants = row.participants;
     const parsed = parseParticipants(participants) as { type?: string; name?: string }[];
     for (const person of parsed) {
       if (person?.type === "team") continue;

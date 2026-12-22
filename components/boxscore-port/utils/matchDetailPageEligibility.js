@@ -4,6 +4,10 @@
  * or the standard MatchCard fallback.
  */
 export function shouldUseMatchDetailPage(match) {
-  return Boolean(match && typeof match === "object");
+  if (!match || typeof match !== "object") return false;
+  const outcome = String(match.titleOutcome ?? match.title_outcome ?? "").trim().toLowerCase();
+  const method = String(match.method ?? "").trim().toLowerCase();
+  if (outcome === "vacant" || method === "vacated") return false;
+  return true;
 }
 

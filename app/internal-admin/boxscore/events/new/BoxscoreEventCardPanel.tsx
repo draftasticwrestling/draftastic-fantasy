@@ -4,6 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { persistEventMatchesAction } from "../actions";
 import type { BoxscoreTagTeamDataMap, BoxscoreWrestlerRow } from "@/lib/boxscoreAdmin/boxscoreEditorData";
 import MatchEdit, { PromoMatchEdit, VacancyMatchEdit } from "../../match-edit/MatchEdit";
+import {
+  isVacancyMatch,
+  placeVacancyRowsAfterTitleVacatedPromos,
+  upsertVacancyMatch,
+} from "@/lib/boxscoreAdmin/championshipVacancy";
 
 const EMPTY_WRESTLING_MATCH = {
   participants: "",
@@ -40,7 +45,8 @@ type ModalState =
   | { kind: "new-promo" }
   | { kind: "new-vacancy" }
   | { kind: "edit-wrestling"; index: number }
-  | { kind: "edit-promo"; index: number };
+  | { kind: "edit-promo"; index: number }
+  | { kind: "edit-vacancy"; index: number };
 
 function renumberMatchOrders(items: Record<string, unknown>[]): Record<string, unknown>[] {
   return items.map((m, i) => ({ ...m, order: i + 1 }));
@@ -111,7 +117,7 @@ export function BoxscoreEventCardPanel({
 
   const handleSaveWrestling = useCallback(
     async (updated: Record<string, unknown>) => {
-      if (!modal || modal.kind === "new-promo" || modal.kind === "edit-promo" || modal.kind === "new-vacancy") return;
+      if (!modal || modal.kind === "new-promo" || modal.kind === "edit-promo" || modal.kind === "new-vacancy" || modal.kind === "edit-vacancy") return;
       const nextOrder =
         modal.kind === "edit-wrestling"
           ? Number((matches[modal.index] as { order?: number })?.order) || modal.index + 1
@@ -135,7 +141,7 @@ export function BoxscoreEventCardPanel({
 
   const handleSavePromo = useCallback(
     async (updated: Record<string, unknown>, extraMatches?: Record<string, unknown>[]) => {
-      if (!modal || modal.kind === "new-wrestling" || modal.kind === "edit-wrestling" || modal.kind === "new-vacancy") return;
+      if (!modal || modal.kind === "new-wrestling" || modal.kind === "edit-wrestling" || modal.kind === "new-vacancy" || modal.kind === "edit-vacancy") return;
       const nextOrder =
         modal.kind === "edit-promo"
           ? Number((matches[modal.index] as { order?: number })?.order) || modal.index + 1
@@ -150,10 +156,10 @@ export function BoxscoreEventCardPanel({
         nextMatches = [...matches, withOrder];
       }
       if (extraMatches?.length) {
-        nextMatches = [
-          ...nextMatches,
-          ...extraMatches.map((m, i) => ({ ...m, order: nextMatches.length + i + 1 })),
-        ];
+        for (const extra of extraMatches) {
+          nextMatches = upsertVacancyMatch(nextMatches, extra);
+        }
+        nextMatches = placeVacancyRowsAfterTitleVacatedPromos(nextMatches);
       }
       setMatches(nextMatches);
       closeModal();
@@ -164,8 +170,12 @@ export function BoxscoreEventCardPanel({
 
   const handleSaveVacancy = useCallback(
     async (updated: Record<string, unknown>) => {
-      if (!modal || modal.kind !== "new-vacancy") return;
-      const nextMatches = [...matches, { ...updated, order: matches.length + 1 }];
+      if (!modal || (modal.kind !== "new-vacancy" && modal.kind !== "edit-vacancy")) return;
+      const base =
+        modal.kind === "edit-vacancy"
+          ? matches.map((match, index) => (index === modal.index ? updated : match))
+          : matches;
+      const nextMatches = upsertVacancyMatch(base, updated);
       setMatches(nextMatches);
       closeModal();
       await persistCardToDatabase(nextMatches);
@@ -202,9 +212,13 @@ export function BoxscoreEventCardPanel({
       ? `edit-${modal.index}`
       : modal?.kind === "new-wrestling"
         ? "new-w"
-        : modal?.kind === "new-promo"
+          : modal?.kind === "new-promo"
           ? "new-p"
-          : "closed";
+          : modal?.kind === "edit-vacancy"
+            ? `edit-v-${modal.index}`
+            : modal?.kind === "new-vacancy"
+              ? "new-v"
+              : "closed";
 
   const matchOrderForModal =
     modal?.kind === "edit-wrestling"
@@ -331,6 +345,7 @@ export function BoxscoreEventCardPanel({
         <ol style={{ margin: 0, padding: 0, listStyle: "none", fontSize: 14, lineHeight: 1.6 }}>
           {matches.map((m, i) => {
             const isPromo = m.matchType === "Promo";
+            const isVacancy = isVacancyMatch(m);
             return (
               <li
                 key={`${i}-${String(m.order ?? i + 1)}`}
@@ -361,11 +376,11 @@ export function BoxscoreEventCardPanel({
                         padding: "2px 6px",
                         borderRadius: 4,
                         marginRight: 8,
-                        background: isPromo ? "#555" : "var(--color-accent, #c6a04f)",
-                        color: isPromo ? "#fff" : "#111",
+                        background: isPromo ? "#555" : isVacancy ? "#7c5cbf" : "var(--color-accent, #c6a04f)",
+                        color: isPromo || isVacancy ? "#fff" : "#111",
                       }}
                     >
-                      {isPromo ? "PROMO" : "MATCH"}
+                      {isPromo ? "PROMO" : isVacancy ? "VACANCY" : "MATCH"}
                     </span>
                     <span style={{ color: "var(--color-text)" }}>{matchSummary(m)}</span>
                     <span style={{ color: "var(--color-text-muted)", marginLeft: 8 }}>
@@ -406,7 +421,11 @@ export function BoxscoreEventCardPanel({
                         color: "var(--color-blue)",
                       }}
                       onClick={() =>
-                        isPromo ? setModal({ kind: "edit-promo", index: i }) : setModal({ kind: "edit-wrestling", index: i })
+                        isPromo
+                          ? setModal({ kind: "edit-promo", index: i })
+                          : isVacancy
+                            ? setModal({ kind: "edit-vacancy", index: i })
+                            : setModal({ kind: "edit-wrestling", index: i })
                       }
                     >
                       Edit
@@ -446,7 +465,7 @@ export function BoxscoreEventCardPanel({
               background: "#1a1a1a",
               border: "1px solid #444",
               borderRadius: 8,
-              padding: 20,
+              padding: 10,
               color: "#fff",
             }}
           >
@@ -493,12 +512,15 @@ export function BoxscoreEventCardPanel({
               onCancel={closeModal}
               wrestlers={wrestlers}
               variant={modal.kind === "new-promo" ? "add" : "edit"}
+              existingVacancyMatch={
+                [...matches].reverse().find((match) => isVacancyMatch(match)) ?? null
+              }
             />
           </div>
         </div>
       ) : null}
 
-      {modal && modal.kind === "new-vacancy" ? (
+      {modal && (modal.kind === "new-vacancy" || modal.kind === "edit-vacancy") ? (
         <div
           ref={inlineEditorRef}
           role="region"
@@ -516,6 +538,7 @@ export function BoxscoreEventCardPanel({
             }}
           >
             <VacancyMatchEdit
+              initialMatch={modal.kind === "edit-vacancy" ? matches[modal.index] : undefined}
               onSave={handleSaveVacancy}
               onCancel={closeModal}
               wrestlers={wrestlers}
