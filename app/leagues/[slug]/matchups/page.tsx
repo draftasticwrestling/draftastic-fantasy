@@ -52,7 +52,7 @@ import { loadMultiplierWeekUi, MultiplierLeagueWeekSection } from "./MultiplierL
 import { MultiplierPickBox, MultiplierPickProvider, MultiplierPickStatus } from "./MultiplierPickControls";
 import { MultiplierAvailability } from "./MultiplierAvailability";
 import { MultiplierLockedMarks } from "./MultiplierLockedMarks";
-import { leagueUsesMultipliers, multiplierBonusByOwnerWrestler } from "@/lib/multiplierLeague";
+import { blockedWrestlerIdsByOwner, leagueUsesMultipliers, multiplierBonusByOwnerWrestler } from "@/lib/multiplierLeague";
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -703,15 +703,29 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
           wrestlerNames,
         })
       : null;
+  const multiplierOpponentIdsByUser = Object.fromEntries(
+    scheduledWeekMatchups.flatMap((game) =>
+      game.userIds.map((id) => [id, game.userIds.filter((other) => other !== id)])
+    )
+  );
   const multiplierBonusByOwner =
     multiplierUi?.locked
       ? multiplierBonusByOwnerWrestler({
           pointsByOwnerByWrestler,
           picks: multiplierUi.lockedPicks,
-          opponentIdsByUser: Object.fromEntries(
-            scheduledWeekMatchups.flatMap((game) =>
-              game.userIds.map((id) => [id, game.userIds.filter((other) => other !== id)])
-            )
+          opponentIdsByUser: multiplierOpponentIdsByUser,
+        })
+      : {};
+  const blockedByOwner =
+    multiplierUi?.locked
+      ? blockedWrestlerIdsByOwner({
+          picks: multiplierUi.lockedPicks,
+          opponentIdsByUser: multiplierOpponentIdsByUser,
+          ownerWrestlerIds: Object.fromEntries(
+            Object.entries(rosters).map(([userId, entries]) => [
+              userId,
+              entries.map((entry) => entry.wrestler_id),
+            ])
           ),
         })
       : {};
@@ -813,11 +827,17 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
             Each week (Monday–Sunday) teams face off. Most event points wins the matchup and gets{" "}
             <strong>+15 pts</strong>. Draftastic Championship: <strong>+5</strong> to win the belt,{" "}
             <strong>+4</strong> to retain.
+            {leagueUsesMultipliers(league.slug)
+              ? " A 2x doubles that wrestler's event points for the week. A block keeps that wrestler from earning any points that week."
+              : ""}
           </>
         ) : (
           <>
             Each week (Monday–Sunday) teams face off. Weekly matchups use event points plus title-hold points, and
             standings are based on win-loss-draw record.
+            {leagueUsesMultipliers(league.slug)
+              ? " A 2x doubles that wrestler's event points for the week. A block keeps that wrestler from earning any points that week."
+              : ""}
           </>
         )}
       </p>
@@ -831,7 +851,7 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
       ) : (
         <div className="scoreboard-cards" style={{ display: "flex", flexDirection: "column", gap: 24 }}>
           {multiplierUi?.locked ? (
-            <p className="multiplier-pick-status">Picks are locked for this week. 2x and Blocked marks show on the rosters.</p>
+            <p className="multiplier-pick-status">Picks are locked for this week. 2x and Blocked marks show on the rosters. A blocked wrestler earns no points this week.</p>
           ) : null}
           {weekMatchups.map((mu) => {
             const teamData = mu.userIds.map((uid) => {
@@ -870,13 +890,16 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
               const entries = rosters[t.userId] ?? [];
               const byWrestler = pointsByOwnerByWrestler[t.userId] ?? {};
               return entries.map((e): ScoreboardRosterRow => {
-                const eventPts = byWrestler[e.wrestler_id] ?? 0;
-                const monthlyPts = titleHoldPointsForRosterEntry(
-                  titleHold,
-                  t.userId,
-                  e,
-                  wrestlerNames[e.wrestler_id]
-                );
+                const blocked = Boolean(blockedByOwner[t.userId]?.has(e.wrestler_id));
+                const eventPts = blocked ? 0 : (byWrestler[e.wrestler_id] ?? 0);
+                const monthlyPts = blocked
+                  ? 0
+                  : titleHoldPointsForRosterEntry(
+                      titleHold,
+                      t.userId,
+                      e,
+                      wrestlerNames[e.wrestler_id]
+                    );
                 const releasedLabel =
                   selectedWeekStart && beltWeekEndSunday
                     ? matchupReleasedThisWeekLabel(selectedWeekStart, beltWeekEndSunday, e)
@@ -891,7 +914,7 @@ export default async function LeagueMatchupsPage({ params, searchParams }: Props
                   points: eventPts + monthlyPts,
                   eventPts,
                   monthlyPts,
-                  multiplierBonusPts: multiplierBonusByOwner[t.userId]?.[e.wrestler_id] ?? 0,
+                  multiplierBonusPts: blocked ? 0 : (multiplierBonusByOwner[t.userId]?.[e.wrestler_id] ?? 0),
                   txnLines,
                   championTitles: championTitleByWrestlerId[e.wrestler_id] ?? null,
                   releasedLabel,

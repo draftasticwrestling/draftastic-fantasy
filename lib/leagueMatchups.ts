@@ -756,6 +756,14 @@ async function computeLeagueWeeklyMatchups(
   for (const weekStart of weeks) {
     const weekEnd = getWeekEndForWeekStart(weekStart, start);
     let pointsByUserId = await getPointsByOwnerForLeagueForWeek(leagueId, weekStart, supabase);
+    const beltPointsByOwnerByWrestler: Record<string, Record<string, number>> = {};
+    const addBeltPoints = (userId: string, wrestlerId: string, pts: number) => {
+      if (pts <= 0) return;
+      pointsByUserId[userId] = (pointsByUserId[userId] ?? 0) + pts;
+      const byWrestler = beltPointsByOwnerByWrestler[userId] ?? {};
+      byWrestler[wrestlerId] = (byWrestler[wrestlerId] ?? 0) + pts;
+      beltPointsByOwnerByWrestler[userId] = byWrestler;
+    };
 
     if (includeMonthlyBeltInMatchup && reigns.length > 0) {
       if (useWeeklyBelt) {
@@ -808,10 +816,7 @@ async function computeLeagueWeeklyMatchups(
               monthlyBeltNameByWrestler[s.wrestler_id],
               beltLockYmd
             );
-            if (pts > 0) {
-              pointsByUserId[s.user_id] =
-                (pointsByUserId[s.user_id] ?? 0) + pts;
-            }
+            addBeltPoints(s.user_id, s.wrestler_id, pts);
           }
         }
       } else {
@@ -843,10 +848,7 @@ async function computeLeagueWeeklyMatchups(
               monthlyBeltNameByWrestler[s.wrestler_id],
               monthEndInWeek
             );
-            if (pts > 0) {
-              pointsByUserId[s.user_id] =
-                (pointsByUserId[s.user_id] ?? 0) + pts;
-            }
+            addBeltPoints(s.user_id, s.wrestler_id, pts);
           }
         }
 
@@ -877,10 +879,7 @@ async function computeLeagueWeeklyMatchups(
               monthlyBeltNameByWrestler[s.wrestler_id],
               RTS_2026_LEAGUE_END_DATE
             );
-            if (pts > 0) {
-              pointsByUserId[s.user_id] =
-                (pointsByUserId[s.user_id] ?? 0) + pts;
-            }
+            addBeltPoints(s.user_id, s.wrestler_id, pts);
           }
         }
       }
@@ -929,6 +928,7 @@ async function computeLeagueWeeklyMatchups(
         pointsByUserId = applyMultiplierWeekScores({
           pointsByUserId,
           pointsByOwnerByWrestler: byWrestler,
+          beltPointsByOwnerByWrestler,
           picks,
           opponentIdsByUser,
         });

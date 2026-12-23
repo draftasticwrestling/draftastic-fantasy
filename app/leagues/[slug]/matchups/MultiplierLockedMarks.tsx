@@ -20,7 +20,7 @@ export function MultiplierLockedMarks({
         </span>
       ) : null}
       {marks.blocked ? (
-        <span className="multiplier-locked-mark multiplier-locked-mark--block" title="Blocked this week">
+        <span className="multiplier-locked-mark multiplier-locked-mark--block" title="Blocked this week — earns no points">
           Blocked
         </span>
       ) : null}

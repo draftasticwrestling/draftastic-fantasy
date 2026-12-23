@@ -817,7 +817,7 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
         ) : (
           <>
           {factionMultiplier?.ui.locked ? (
-            <p className="multiplier-pick-status">Picks are locked for this week. 2x and Blocked marks show this week&apos;s multipliers and blocks.</p>
+            <p className="multiplier-pick-status">Picks are locked for this week. 2x and Blocked marks show this week&apos;s multipliers and blocks. A blocked wrestler earns no points this week.</p>
           ) : null}
           <FactionSimpleRoster
             leagueSlug={slug}
@@ -1236,7 +1236,7 @@ export default async function TeamUserIdPage({ params, searchParams }: Props) {
           </p>
         ) : null}
         {factionMultiplier?.ui.locked ? (
-          <p className="multiplier-pick-status">Picks are locked for this week. 2x and Blocked marks show this week&apos;s multipliers and blocks.</p>
+          <p className="multiplier-pick-status">Picks are locked for this week. 2x and Blocked marks show this week&apos;s multipliers and blocks. A blocked wrestler earns no points this week.</p>
         ) : null}
         {factionMultiplier?.pick && !factionMultiplier.ui.locked ? (
           <MultiplierPickProvider

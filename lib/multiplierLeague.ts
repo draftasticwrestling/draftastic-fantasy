@@ -1,6 +1,7 @@
 /**
  * Multiplier and block rules for Multiplier Test RTWM h2h only.
  * Season totals stay at normal value. Doubled points count only in that week's matchup score.
+ * A locked block zeros that wrestler's event and title-hold points for the week.
  */
 
 import { getAdminClient } from "@/lib/supabase/admin";
@@ -274,6 +275,36 @@ export async function lockMultiplierWeekIfNeeded(params: {
   return getMultiplierPicksForWeek(params.leagueId, params.weekStart);
 }
 
+function opponentBlockedWrestler(
+  pickByUser: Map<string, MultiplierPick>,
+  opponentIds: string[],
+  wrestlerId: string
+): boolean {
+  return opponentIds.some((oid) => {
+    const opponentPick = pickByUser.get(oid);
+    return Boolean(opponentPick?.locked_at) && opponentPick?.block_wrestler_id === wrestlerId;
+  });
+}
+
+/** Wrestlers whose locked opponent block zeros their points for this week. */
+export function blockedWrestlerIdsByOwner(params: {
+  picks: MultiplierPick[];
+  opponentIdsByUser: Record<string, string[]>;
+  ownerWrestlerIds: Record<string, string[]>;
+}): Record<string, Set<string>> {
+  const out: Record<string, Set<string>> = {};
+  const pickByUser = new Map(params.picks.map((pick) => [pick.user_id, pick]));
+  for (const [userId, wrestlerIds] of Object.entries(params.ownerWrestlerIds)) {
+    const opponents = params.opponentIdsByUser[userId] ?? [];
+    const blocked = new Set<string>();
+    for (const wrestlerId of wrestlerIds) {
+      if (opponentBlockedWrestler(pickByUser, opponents, wrestlerId)) blocked.add(wrestlerId);
+    }
+    if (blocked.size > 0) out[userId] = blocked;
+  }
+  return out;
+}
+
 /** Extra matchup points from a locked 2x, unless an opponent blocked that wrestler. */
 export function multiplierBonusByOwnerWrestler(params: {
   pointsByOwnerByWrestler: Record<string, Record<string, number>>;
@@ -287,11 +318,7 @@ export function multiplierBonusByOwnerWrestler(params: {
     const wrestlerId = pick.multiplier_wrestler_id;
     if (!wrestlerId) continue;
     const opponents = params.opponentIdsByUser[userId] ?? [];
-    const blocked = opponents.some((oid) => {
-      const opponentPick = pickByUser.get(oid);
-      return Boolean(opponentPick?.locked_at) && opponentPick?.block_wrestler_id === wrestlerId;
-    });
-    if (blocked) continue;
+    if (opponentBlockedWrestler(pickByUser, opponents, wrestlerId)) continue;
     const extra = params.pointsByOwnerByWrestler[userId]?.[wrestlerId] ?? 0;
     if (!extra) continue;
     out[userId] = { ...(out[userId] ?? {}), [wrestlerId]: extra };
@@ -302,10 +329,37 @@ export function multiplierBonusByOwnerWrestler(params: {
 export function applyMultiplierWeekScores(params: {
   pointsByUserId: Record<string, number>;
   pointsByOwnerByWrestler: Record<string, Record<string, number>>;
+  beltPointsByOwnerByWrestler?: Record<string, Record<string, number>>;
   picks: MultiplierPick[];
   opponentIdsByUser: Record<string, string[]>;
 }): Record<string, number> {
   const next = { ...params.pointsByUserId };
+  const ownerWrestlerIds: Record<string, string[]> = {};
+  for (const userId of new Set([
+    ...Object.keys(params.pointsByOwnerByWrestler),
+    ...Object.keys(params.beltPointsByOwnerByWrestler ?? {}),
+    ...Object.keys(params.opponentIdsByUser),
+  ])) {
+    ownerWrestlerIds[userId] = [
+      ...new Set([
+        ...Object.keys(params.pointsByOwnerByWrestler[userId] ?? {}),
+        ...Object.keys(params.beltPointsByOwnerByWrestler?.[userId] ?? {}),
+      ]),
+    ];
+  }
+  const blocked = blockedWrestlerIdsByOwner({
+    picks: params.picks,
+    opponentIdsByUser: params.opponentIdsByUser,
+    ownerWrestlerIds,
+  });
+  for (const [userId, wrestlerIds] of Object.entries(blocked)) {
+    let lost = 0;
+    for (const wrestlerId of wrestlerIds) {
+      lost += params.pointsByOwnerByWrestler[userId]?.[wrestlerId] ?? 0;
+      lost += params.beltPointsByOwnerByWrestler?.[userId]?.[wrestlerId] ?? 0;
+    }
+    if (lost) next[userId] = (next[userId] ?? 0) - lost;
+  }
   const bonus = multiplierBonusByOwnerWrestler(params);
   for (const [userId, byWrestler] of Object.entries(bonus)) {
     const extra = Object.values(byWrestler).reduce((sum, pts) => sum + pts, 0);

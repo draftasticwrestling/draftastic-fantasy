@@ -166,12 +166,12 @@ export function MultiplierPickStatus({
           </>
         ) : mode === "block" ? (
           <>
-            Check <strong>Block</strong> next to the wrestler you want to block this week, then click <strong>Save</strong>.
+            Check <strong>Block</strong> next to the wrestler you want to keep from scoring this week, then click <strong>Save</strong>.
           </>
         ) : (
           <>
             Check <strong>2x</strong> next to one wrestler on your roster, and <strong>Block</strong> next to one
-            wrestler on your opponent&apos;s roster, then click <strong>Save</strong>.
+            wrestler on your opponent&apos;s roster to keep them from scoring this week, then click <strong>Save</strong>.
           </>
         )}
         {lockLabel ? ` Picks lock at ${lockLabel}.` : ""}
@@ -232,7 +232,7 @@ export function MultiplierPickBox({
       className={`multiplier-pick-box multiplier-pick-box--${kind}`}
       title={
         eligible
-          ? `${kind === "multiply" ? "Multiply" : "Block"} ${wrestlerName}. ${used}.`
+          ? `${kind === "multiply" ? `Multiply ${wrestlerName}` : `Block ${wrestlerName} so they earn no points this week`}. ${used}.`
           : `${wrestlerName} cannot be ${kind === "multiply" ? "multiplied" : "blocked"}. ${used}.`
       }
     >
